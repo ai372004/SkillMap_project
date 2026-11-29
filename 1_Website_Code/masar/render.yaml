@@ -1,8 +1,9 @@
 # Render blueprint: one web service that builds the React app and runs the API.
+# The database is PostgreSQL (for example a free Neon project); see DEPLOY.md.
 # In the Render dashboard: New > Blueprint > pick this repository.
 services:
   - type: web
-    name: masar
+    name: skillmap
     runtime: node
     plan: free
     buildCommand: npm run build
@@ -15,10 +16,10 @@ services:
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 7d
-      - key: MONGO_URI
-        sync: false   # paste the MongoDB Atlas connection string in the dashboard
+      - key: DATABASE_URL
+        sync: false   # paste the PostgreSQL connection string (Neon) in the dashboard
       - key: CLIENT_URL
-        sync: false   # the service's own address, e.g. https://masar.onrender.com
+        sync: false   # the service's own address, e.g. https://skillmap.onrender.com
       - key: ADMIN_NAME
         sync: false
       - key: ADMIN_EMAIL

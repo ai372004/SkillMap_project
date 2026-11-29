@@ -1,24 +1,24 @@
-# مسار | Masar
+# skillmap
 
 منصة توجّه الطالب إلى المسار التقني المناسب له: يجيب عن أسئلة تحديد المسار، ثم يختبر مستواه، ثم يحصل على خطة تطوير ومهام عملية يسلّمها ويراجعها المشرف. الموقع بالعربية والإنجليزية.
 
 **المسارات:** UI/UX، Front-end، Back-end، Data.
-**التقنيات:** React + Vite (الواجهة)، Node.js + Express (الخادم)، MongoDB + Mongoose (قاعدة البيانات).
+**التقنيات:** React + Vite (الواجهة)، Node.js + Express (الخادم)، PostgreSQL (قاعدة البيانات).
 
 ---
 
 ## التشغيل على جهازك
 
-**المطلوب:** Node.js 20 أو أحدث، و MongoDB (محليًا أو حساب مجاني على MongoDB Atlas).
+**المطلوب:** Node.js 20 أو أحدث، و PostgreSQL 14 أو أحدث (على الجهاز، أو مشروع مجاني على Neon).
 
 ### 1. الخادم
 
 ```bash
+createdb skillmap        # قاعدة بيانات فارغة (أو أنشئها من pgAdmin)
 cd server
 npm install
-cp .env.example .env      # ثم عدّل MONGO_URI و JWT_SECRET
-npm run create-admin      # ينشئ حساب المشرف من بيانات ADMIN_* في .env
-npm run dev               # يعمل على http://localhost:5000
+cp .env.example .env      # ثم عدّل DATABASE_URL و JWT_SECRET
+npm run dev               # ينشئ الجداول ويملأ المحتوى، ويعمل على http://localhost:5000
 ```
 
 ### 2. الواجهة (في نافذة أخرى)
@@ -35,11 +35,34 @@ npm run dev               # يعمل على http://localhost:5173
 
 ```bash
 cd server
-npm test                                                    # بدون قاعدة بيانات
-MONGO_URI_TEST=mongodb://127.0.0.1:27017/masar_test npm test   # الرحلة الكاملة على قاعدة اختبار فارغة
+npm test                                    # بدون قاعدة بيانات
+createdb skillmap_test
+DATABASE_URL_TEST=postgres://postgres:postgres@localhost:5432/skillmap_test npm test   # الرحلة الكاملة
 ```
 
-الجزء الثاني يمسح قاعدة الاختبار في البداية والنهاية، فلا تستخدم معه قاعدة البيانات الحقيقية.
+الجزء الثاني يمسح قاعدة الاختبار في البداية، ولذلك لا يعمل إلا على قاعدة اسمها فيه كلمة `test`. لا تستخدم معه قاعدة البيانات الحقيقية.
+
+---
+
+## قاعدة البيانات (PostgreSQL)
+
+كل الجداول مكتوبة بلغة SQL في ملف واحد: `server/src/db/schema.sql` (21 جدولًا، وعرض `latest_level_results`، ومُطلِق يحدّث `updated_at`).
+
+| المجموعة | الجداول |
+|---|---|
+| المحتوى | `levels`، `tracks`، `track_tools`، `site_texts`، `quiz_questions`، `quiz_options`، `quiz_option_points`، `level_questions`، `level_options`، `tasks`، `plans`، `plan_steps`، `resources` |
+| بيانات المنصة | `users`، `track_results`، `track_result_answers`، `track_result_scores`، `level_results`، `level_result_answers`، `submissions`، `plan_progress` |
+
+ملفات المحتوى (`server/src/content/*.json`) هي النسخة التي يعدّلها كل فريق مسار، والخادم ينسخها إلى جداول المحتوى عند كل تشغيل ثم يقرأ المحتوى من قاعدة البيانات.
+
+```bash
+npm run db:migrate   # ينشئ الجداول أو يحدّثها
+npm run db:seed      # ينسخ ملفات المحتوى إلى الجداول
+npm run db:setup     # الاثنان معًا
+npm run create-admin # ينشئ حساب المشرف من ADMIN_* في .env
+```
+
+الاستعلامات مكتوبة بـ SQL مباشرة في ملفات `server/src/db/` (ملف لكل مجموعة جداول)، وكل القيم تُمرَّر كمعاملات (`$1`، `$2`) فلا يمكن حقن SQL.
 
 ---
 
@@ -105,7 +128,7 @@ MONGO_URI_TEST=mongodb://127.0.0.1:27017/masar_test npm test   # الرحلة ا
 
 ## النشر على الإنترنت
 
-الخطوات كاملة في [DEPLOY.md](DEPLOY.md): قاعدة بيانات مجانية على MongoDB Atlas، وخدمة واحدة على Render تبني الواجهة وتشغّل الخادم (ملف `render.yaml` جاهز)، أو Docker.
+الخطوات كاملة في [DEPLOY.md](DEPLOY.md): قاعدة بيانات PostgreSQL مجانية على Neon، وخدمة واحدة على Render تبني الواجهة وتشغّل الخادم (ملف `render.yaml` جاهز)، أو Docker.
 
 عند أول تشغيل في الإنتاج يُنشأ حساب المشرف تلقائيًا من `ADMIN_*` إن لم يوجد مشرف.
 
@@ -125,10 +148,10 @@ masar/
 │   │   │   ├── backend.json
 │   │   │   └── data.json
 │   │   ├── services/scoring.js   ← طريقة حساب النقاط والمستويات (فريق Data)
-│   │   ├── models/               ← User, TrackResult, LevelResult, Submission
+│   │   ├── db/                   ← schema.sql (الجداول) والاستعلامات (users, results, submissions…)
 │   │   ├── routes/               ← auth, content, student, admin
 │   │   ├── middleware/           ← التحقق من الدخول ومعالجة الأخطاء
-│   │   └── scripts/createAdmin.js
+│   │   └── scripts/              ← createAdmin.js و db.js (migrate / seed)
 │   └── test/
 └── client/
     └── src/
@@ -145,7 +168,8 @@ masar/
 |---|---|
 | UI/UX | `client/src/styles.css` (الألوان والمسافات في أول الملف)، ومراجعة الشاشات |
 | Front-end | `client/src/pages/` و `client/src/components/` و `client/src/i18n/dict.js` |
-| Back-end | `server/src/routes/` و `server/src/models/` و `server/src/middleware/` |
+| Back-end | `server/src/routes/` و `server/src/middleware/` و `server/src/services/` |
+| Database | `server/src/db/` (`schema.sql` والاستعلامات) |
 | Data | `server/src/services/scoring.js` و `server/test/scoring.test.js` |
 | كل مسار | ملف المسار في `server/src/content/` (الأسئلة والمهام والخطط والمصادر) |
 | طالب التست | `server/test/` وتجربة الشاشات كلها |
@@ -233,15 +257,7 @@ masar/
 
 ## الرفع على الإنترنت
 
-أسهل طريقة: خدمة واحدة على Render تشغّل الخادم وتعرض الواجهة معًا.
-
-1. أنشئ قاعدة بيانات مجانية على **MongoDB Atlas** وانسخ رابط الاتصال.
-2. ارفع المشروع على GitHub.
-3. على **Render** أنشئ Web Service من المستودع بالإعدادات التالية:
-   - **Build Command:** `cd client && npm install --include=dev && npm run build && cd ../server && npm install`
-   - **Start Command:** `cd server && npm start`
-   - **Environment:** `MONGO_URI`، `JWT_SECRET` (نص طويل عشوائي)، `NODE_ENV=production`
-4. لإنشاء حساب المشرف: ضع رابط Atlas في `MONGO_URI` داخل `.env` على جهازك، ثم شغّل `npm run create-admin` من مجلد `server`.
+أسهل طريقة: قاعدة PostgreSQL مجانية على Neon، وخدمة واحدة على Render تشغّل الخادم وتعرض الواجهة معًا. الخطوات كاملة في [DEPLOY.md](DEPLOY.md).
 
 لو أردتم رفع الواجهة منفصلة (Vercel أو Netlify): ضعوا `VITE_API_URL` برابط الخادم في إعدادات الواجهة، وأضيفوا رابط الواجهة إلى `CLIENT_URL` في إعدادات الخادم.
 

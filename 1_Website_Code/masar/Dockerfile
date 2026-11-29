@@ -1,4 +1,4 @@
-# Runs Masar as one container: builds the React app, then the API serves it.
+# Runs skillmap as one container: builds the React app, then the API serves it.
 FROM node:20-alpine AS build
 WORKDIR /app
 COPY package.json ./

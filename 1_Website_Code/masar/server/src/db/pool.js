@@ -4,11 +4,16 @@ import { env } from '../config/env.js';
 
 let pool = null;
 
+// Neon's connection strings end with sslmode=require. pg already checks the
+// server's certificate for it (as verify-full); saying so explicitly keeps that
+// behaviour in later versions of pg and silences its warning about the change.
+export const strictSsl = (url) => url?.replace(/([?&]sslmode=)(prefer|require|verify-ca)(?=&|$)/, '$1verify-full');
+
 // The pool is opened on first use, so importing the app (for example in tests
 // that never touch the database) doesn't connect to anything.
 export function getPool() {
   pool ??= new pg.Pool({
-    connectionString: env.databaseUrl,
+    connectionString: strictSsl(env.databaseUrl),
     max: Number(process.env.PG_POOL_MAX) || 10,
     connectionTimeoutMillis: 10_000,
   });
