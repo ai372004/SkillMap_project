@@ -1,12 +1,14 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
-import { User } from '../models/User.js';
+import * as users from '../db/users.js';
 import { forbidden, unauthorized } from '../utils/httpError.js';
 
 const SEEN_EVERY_MS = 60 * 60 * 1000;
 
 export function signToken(user) {
-  return jwt.sign({ sub: user.id, role: user.role, v: user.tokenVersion || 0 }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
+  return jwt.sign({ sub: String(user.id), role: user.role, v: user.tokenVersion || 0 }, env.jwtSecret, {
+    expiresIn: env.jwtExpiresIn,
+  });
 }
 
 // Reads "Authorization: Bearer <token>" and loads the user into req.user.
@@ -22,15 +24,15 @@ export async function requireAuth(req, _res, next) {
     throw unauthorized('INVALID_TOKEN', 'Session expired, please log in again');
   }
 
-  const user = await User.findById(payload.sub).select('+tokenVersion');
+  const id = /^[1-9]\d{0,8}$/.test(String(payload.sub)) ? Number(payload.sub) : null;
+  const user = id && (await users.findById(id));
   if (!user) throw unauthorized('INVALID_TOKEN', 'Account no longer exists');
-  // A password change or reset raises tokenVersion and signs out older sessions.
-  if ((payload.v || 0) !== (user.tokenVersion || 0)) throw unauthorized('INVALID_TOKEN', 'Session expired, please log in again');
+  // A password change or reset raises token_version and signs out older sessions.
+  if ((payload.v || 0) !== user.tokenVersion) throw unauthorized('INVALID_TOKEN', 'Session expired, please log in again');
 
   // Record activity, but write at most once an hour per student.
   if (!user.lastSeenAt || Date.now() - user.lastSeenAt.getTime() > SEEN_EVERY_MS) {
-    user.lastSeenAt = new Date();
-    await User.updateOne({ _id: user._id }, { $set: { lastSeenAt: user.lastSeenAt } });
+    user.lastSeenAt = (await users.touchLastSeen(user.id)).lastSeenAt;
   }
 
   req.user = user;

@@ -1,13 +1,13 @@
 // Everything a logged-in student does: quizzes, tests, tasks and plans.
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
-import { TrackResult } from '../models/TrackResult.js';
-import { User } from '../models/User.js';
-import { LevelResult } from '../models/LevelResult.js';
-import { Submission } from '../models/Submission.js';
+import * as users from '../db/users.js';
+import * as results from '../db/results.js';
+import * as submissions from '../db/submissions.js';
+import * as planProgress from '../db/planProgress.js';
 import { findTask, getTrack, getTrackContent, isTrack, publicLevelTest } from '../content/index.js';
-import { explainTrack, levelRetakeAt, scoreLevelTest, scoreTrackQuiz } from '../services/scoring.js';
-import { HttpError, badRequest, notFound } from '../utils/httpError.js';
+import { explainTrack, scoreLevelTest, scoreTrackQuiz } from '../services/scoring.js';
+import { badRequest, notFound } from '../utils/httpError.js';
 import { computeBadges } from '../services/badges.js';
 import { planSummary } from '../services/plan.js';
 
@@ -27,83 +27,55 @@ function isHttpUrl(value) {
   }
 }
 
-// The four badges for one student. Only the first attempt of each kind matters,
-// so the quiz and test lookups fetch a single date each.
-async function badgesFor(userId, submissions) {
-  const [firstTrackResult, firstLevelResult, subs] = await Promise.all([
-    TrackResult.findOne({ user: userId }).sort({ createdAt: 1 }).select('createdAt'),
-    LevelResult.findOne({ user: userId }).sort({ createdAt: 1 }).select('createdAt'),
-    submissions ?? Submission.find({ user: userId }).select('createdAt status reviewedAt updatedAt'),
-  ]);
+// The four badges for one student, worked out from the dates already stored.
+async function badgesFor(userId, subs) {
+  const [first, list] = await Promise.all([results.firstAttempts(userId), subs ?? submissions.forUser(userId)]);
   return computeBadges({
-    trackResults: firstTrackResult ? [firstTrackResult] : [],
-    levelResults: firstLevelResult ? [firstLevelResult] : [],
-    submissions: subs,
+    trackResults: first.trackQuiz ? [{ createdAt: first.trackQuiz }] : [],
+    levelResults: first.levelTest ? [{ createdAt: first.levelTest }] : [],
+    submissions: list,
   });
 }
 
-async function latestLevelResults(userId) {
-  const results = await LevelResult.find({ user: userId }).sort({ createdAt: -1 }).select('-answers');
-  const latest = {};
-  for (const r of results) if (!latest[r.track]) latest[r.track] = r;
-  return latest;
+// A track result as the client sees it: the stored answers are replaced by
+// the few that explain the recommendation.
+function withReasons(result) {
+  if (!result) return null;
+  const { answers, ...rest } = result;
+  return { ...rest, reasons: explainTrack(answers, rest.recommendedTrack) };
 }
 
 // ---- Track quiz ----
 
 router.post('/track-quiz/submit', async (req, res) => {
   const result = scoreTrackQuiz(req.body?.answers);
-
-  const saved = await TrackResult.create({ user: req.user._id, ...result });
-  req.user.recommendedTrack = result.recommendedTrack;
-  if (!req.user.chosenTrack) req.user.chosenTrack = result.recommendedTrack;
-  await req.user.save();
-
-  res.status(201).json({ result: withReasons(saved), user: req.user });
+  const { trackResult, user } = await results.saveTrackResult(req.user.id, result);
+  res.status(201).json({ result: withReasons(trackResult), user });
 });
-
-// A track result as the client sees it: the stored answers are replaced by
-// the few that explain the recommendation.
-function withReasons(doc) {
-  if (!doc) return null;
-  const { answers, ...rest } = doc.toJSON();
-  return { ...rest, reasons: explainTrack(answers, rest.recommendedTrack) };
-}
 
 router.put('/me/track', async (req, res) => {
   const track = req.body?.track;
   assertTrack(track);
-  req.user.chosenTrack = track;
-  await req.user.save();
-  res.json({ user: req.user });
+  const user = await users.setChosenTrack(req.user.id, track);
+  res.json({ user });
 });
 
 // ---- Level test ----
 
-// A level test can be retaken only after LEVEL_RETAKE_DAYS, checked both when
-// the questions are opened and when answers are submitted.
-async function assertCanTakeLevelTest(userId, track) {
-  const last = await LevelResult.findOne({ user: userId, track }).sort({ createdAt: -1 }).select('createdAt');
-  const retakeAt = levelRetakeAt(last?.createdAt);
-  if (retakeAt && retakeAt > new Date()) {
-    throw new HttpError(429, 'RETAKE_TOO_SOON', 'You can retake this level test later', { retakeAt });
-  }
-}
-
 router.get('/tracks/:track/level-test', async (req, res) => {
   assertTrack(req.params.track);
-  await assertCanTakeLevelTest(req.user._id, req.params.track);
+  await results.assertCanTakeLevelTest(req.user.id, req.params.track);
   res.json({ track: getTrack(req.params.track), questions: publicLevelTest(req.params.track) });
 });
 
 router.post('/tracks/:track/level-test/submit', async (req, res) => {
   const { track } = req.params;
   assertTrack(track);
-  await assertCanTakeLevelTest(req.user._id, track);
-  const { review, ...result } = scoreLevelTest(track, req.body?.answers);
-
-  const saved = await LevelResult.create({ user: req.user._id, track, ...result });
-  res.status(201).json({ result: saved, review });
+  await results.assertCanTakeLevelTest(req.user.id, track);
+  const scored = scoreLevelTest(track, req.body?.answers);
+  // Checked again inside the transaction, in case two submits arrive together.
+  const result = await results.saveLevelResult(req.user.id, track, scored, getTrackContent(track).levelTest);
+  res.status(201).json({ result, review: scored.review });
 });
 
 // ---- Tasks ----
@@ -111,8 +83,8 @@ router.post('/tracks/:track/level-test/submit', async (req, res) => {
 router.get('/tracks/:track/tasks', async (req, res) => {
   const { track } = req.params;
   assertTrack(track);
-  const submissions = await Submission.find({ user: req.user._id, track });
-  const byTask = Object.fromEntries(submissions.map((s) => [s.taskId, s]));
+  const mine = await submissions.forUser(req.user.id, { track });
+  const byTask = Object.fromEntries(mine.map((s) => [s.taskId, s]));
   const tasks = getTrackContent(track).tasks.map((t) => ({ ...t, submission: byTask[t.id] || null }));
   res.json({ track: getTrack(track), tasks });
 });
@@ -125,14 +97,7 @@ router.post('/tasks/:taskId/submissions', async (req, res) => {
   const notes = String(req.body?.notes || '').trim().slice(0, 1000);
   if (!isHttpUrl(link) || link.length > 500) throw badRequest('INVALID_LINK', 'Please add a valid link that starts with http or https');
 
-  const submission = await Submission.findOneAndUpdate(
-    { user: req.user._id, taskId: task.id },
-    {
-      $set: { track: task.track, level: task.level, link, notes, status: 'pending', feedback: '', reviewedBy: null, reviewedAt: null, seenByStudent: true },
-    },
-    { upsert: true, new: true, runValidators: true }
-  );
-
+  const submission = await submissions.save(req.user.id, task.id, { link, notes });
   res.status(201).json({ submission });
 });
 
@@ -141,12 +106,7 @@ router.post('/tasks/:taskId/submissions', async (req, res) => {
 // Unseen supervisor replies, plus the earned badges so the app can celebrate
 // a badge the moment it is earned (the app remembers which ones it has shown).
 router.get('/me/notifications', async (req, res) => {
-  const [unseen, badges] = await Promise.all([
-    Submission.find({ user: req.user._id, seenByStudent: false })
-      .sort({ reviewedAt: -1 })
-      .select('taskId track status reviewedAt'),
-    badgesFor(req.user._id),
-  ]);
+  const [unseen, badges] = await Promise.all([submissions.unseenFor(req.user.id), badgesFor(req.user.id)]);
   res.json({
     unseenReviews: unseen.length,
     items: unseen,
@@ -155,34 +115,35 @@ router.get('/me/notifications', async (req, res) => {
 });
 
 router.post('/me/notifications/seen', async (req, res) => {
-  await Submission.updateMany({ user: req.user._id, seenByStudent: false }, { $set: { seenByStudent: true } });
+  await submissions.markSeen(req.user.id);
   res.json({ unseenReviews: 0 });
 });
 
 // ---- Progress and plan ----
 
 router.get('/me/progress', async (req, res) => {
-  const [trackResult, levels, submissions] = await Promise.all([
-    TrackResult.findOne({ user: req.user._id }).sort({ createdAt: -1 }),
-    latestLevelResults(req.user._id),
-    Submission.find({ user: req.user._id }).sort({ updatedAt: -1 }),
+  const [trackResult, levels, mine, planDone] = await Promise.all([
+    results.latestTrackResult(req.user.id),
+    results.latestLevelResults(req.user.id),
+    submissions.forUser(req.user.id),
+    planProgress.doneKeys(req.user.id),
   ]);
 
-  const count = (status) => submissions.filter((s) => s.status === status).length;
+  const count = (status) => mine.filter((s) => s.status === status).length;
 
   res.json({
     user: req.user,
     trackResult: withReasons(trackResult),
     levelResults: levels,
-    submissions,
-    plan: planSummary(req.user, levels, submissions),
+    submissions: mine,
+    plan: planSummary({ chosenTrack: req.user.chosenTrack, planDone }, levels, mine),
     summary: {
-      submitted: submissions.length,
+      submitted: mine.length,
       approved: count('approved'),
       pending: count('pending'),
       needsRevision: count('needs_revision'),
     },
-    badges: await badgesFor(req.user._id, submissions),
+    badges: await badgesFor(req.user.id, mine),
   });
 });
 
@@ -194,29 +155,31 @@ async function currentPlan(req) {
   if (!track) return { needs: 'track' };
   assertTrack(track);
 
-  const levelResult = await LevelResult.findOne({ user: req.user._id, track }).sort({ createdAt: -1 }).select('-answers');
+  const levelResult = await results.latestLevelResult(req.user.id, track);
   if (!levelResult) return { needs: 'level', track };
 
   const content = getTrackContent(track);
   const plan = content.plans[levelResult.level];
-  const prefix = `${track}:${levelResult.level}:`;
-  const done = (req.user.planDone || []).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
-  return { track, levelResult, content, plan, prefix, done };
+  const done = await planProgress.doneSteps(req.user.id, track, levelResult.level);
+  return { track, levelResult, content, plan, done };
 }
+
+// Steps in the plan's own order.
+const inPlanOrder = (plan, done) => plan.steps.map((s) => s.id).filter((id) => done.includes(id));
 
 router.get('/me/plan', async (req, res) => {
   const current = await currentPlan(req);
   if (current.needs) return res.json({ needs: current.needs, track: current.track ? getTrack(current.track) : null });
   const { track, levelResult, content, plan, done } = current;
-  const submissions = await Submission.find({ user: req.user._id, track });
-  const byTask = Object.fromEntries(submissions.map((s) => [s.taskId, s]));
+  const mine = await submissions.forUser(req.user.id, { track });
+  const byTask = Object.fromEntries(mine.map((s) => [s.taskId, s]));
 
   res.json({
     track: getTrack(track),
     level: levelResult.level,
     levelResult,
     plan,
-    done: plan.steps.map((s) => s.id).filter((id) => done.includes(id)),
+    done: inPlanOrder(plan, done),
     tasks: content.tasks.map((t) => ({ ...t, recommended: t.level === levelResult.level, submission: byTask[t.id] || null })),
     resources: content.resources,
   });
@@ -230,14 +193,12 @@ router.put('/me/plan/steps/:stepId', async (req, res) => {
   const current = await currentPlan(req);
   if (current.needs === 'track') throw badRequest('NO_TRACK', 'Take the track quiz or choose a track first');
   if (current.needs === 'level') throw badRequest('NO_LEVEL', 'Take the level test for this track first');
-  const { plan, prefix } = current;
+  const { track, levelResult, plan } = current;
   if (!plan.steps.some((s) => s.id === req.params.stepId)) throw notFound('UNKNOWN_STEP', 'Unknown plan step');
 
-  const key = prefix + req.params.stepId;
-  await User.updateOne({ _id: req.user._id }, done ? { $addToSet: { planDone: key } } : { $pull: { planDone: key } });
-  const user = await User.findById(req.user._id).select('planDone');
-  const ids = user.planDone.filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
-  res.json({ done: plan.steps.map((s) => s.id).filter((id) => ids.includes(id)) });
+  await planProgress.setStep(req.user.id, track, levelResult.level, req.params.stepId, done);
+  const ticked = await planProgress.doneSteps(req.user.id, track, levelResult.level);
+  res.json({ done: inPlanOrder(plan, ticked) });
 });
 
 export default router;

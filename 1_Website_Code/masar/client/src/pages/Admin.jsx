@@ -671,7 +671,7 @@ function ExportButton() {
     setBusy(true);
     setError(null);
     try {
-      await apiDownload(`/admin/export.csv?lang=${lang}`, 'masar-students.csv');
+      await apiDownload(`/admin/export.csv?lang=${lang}`, 'skillmap-students.csv');
     } catch (err) {
       setError(err);
     } finally {

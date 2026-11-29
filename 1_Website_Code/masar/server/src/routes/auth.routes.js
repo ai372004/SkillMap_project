@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
-import { User } from '../models/User.js';
+import * as users from '../db/users.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import { badRequest, conflict, unauthorized } from '../utils/httpError.js';
 
@@ -28,12 +28,21 @@ router.post('/register', authLimiter, async (req, res) => {
   if (name.length < 2 || name.length > 80) fields.push('name');
   if (!EMAIL_RE.test(email) || email.length > 120) fields.push('email');
   if (password.length < 8 || password.length > 72) fields.push('password');
+  if (university.length > 120) fields.push('university');
+  if (academicYear.length > 40) fields.push('academicYear');
   if (fields.length) throw badRequest('VALIDATION', 'Invalid data', { fields });
 
-  if (await User.exists({ email })) throw conflict('EMAIL_TAKEN', 'This email is already registered');
+  if (await users.emailTaken(email)) throw conflict('EMAIL_TAKEN', 'This email is already registered');
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const user = await User.create({ name, email, passwordHash, university, academicYear, lastSeenAt: new Date() });
+  let user;
+  try {
+    user = await users.create({ name, email, passwordHash, university, academicYear });
+  } catch (err) {
+    // Two sign-ups with the same email at the same moment: the UNIQUE key refuses the second.
+    if (err.code === '23505') throw conflict('EMAIL_TAKEN', 'This email is already registered');
+    throw err;
+  }
 
   res.status(201).json({ token: signToken(user), user });
 });
@@ -43,12 +52,11 @@ router.post('/login', authLimiter, async (req, res) => {
   const password = String(req.body?.password || '');
   if (!email || !password) throw badRequest('VALIDATION', 'Email and password are required', { fields: ['email', 'password'] });
 
-  const user = await User.findOne({ email }).select('+passwordHash +tokenVersion');
-  const ok = user && (await bcrypt.compare(password, user.passwordHash));
+  const found = await users.findByEmail(email, { withPassword: true });
+  const ok = found && (await bcrypt.compare(password, found.passwordHash));
   if (!ok) throw unauthorized('INVALID_CREDENTIALS', 'Wrong email or password');
 
-  user.lastSeenAt = new Date();
-  await User.updateOne({ _id: user._id }, { $set: { lastSeenAt: user.lastSeenAt } });
+  const user = await users.touchLastSeen(found.id);
   res.json({ token: signToken(user), user });
 });
 
@@ -68,9 +76,8 @@ router.patch('/me', requireAuth, async (req, res) => {
   if (academicYear.length > 40) fields.push('academicYear');
   if (fields.length) throw badRequest('VALIDATION', 'Invalid data', { fields });
 
-  Object.assign(req.user, { name, university, academicYear });
-  await req.user.save();
-  res.json({ user: req.user });
+  const user = await users.updateProfile(req.user.id, { name, university, academicYear });
+  res.json({ user });
 });
 
 // Change your password. Other sessions are signed out; this one gets a fresh token.
@@ -79,18 +86,15 @@ router.post('/change-password', authLimiter, requireAuth, async (req, res) => {
   const newPassword = String(req.body?.newPassword || '');
   if (newPassword.length < 8 || newPassword.length > 72) throw badRequest('VALIDATION', 'Invalid data', { fields: ['newPassword'] });
 
-  const user = await User.findById(req.user._id).select('+passwordHash +tokenVersion');
-  if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+  const hash = await users.passwordHashOf(req.user.id);
+  if (!(await bcrypt.compare(currentPassword, hash))) {
     throw badRequest('WRONG_PASSWORD', 'Current password is wrong', { fields: ['currentPassword'] });
   }
-  if (await bcrypt.compare(newPassword, user.passwordHash)) {
+  if (await bcrypt.compare(newPassword, hash)) {
     throw badRequest('SAME_PASSWORD', 'Choose a password different from the current one', { fields: ['newPassword'] });
   }
 
-  user.passwordHash = await bcrypt.hash(newPassword, 10);
-  user.tokenVersion = (user.tokenVersion || 0) + 1;
-  user.mustChangePassword = false;
-  await user.save();
+  const user = await users.setPassword(req.user.id, await bcrypt.hash(newPassword, 10), { mustChange: false });
   res.json({ token: signToken(user), user });
 });
 

@@ -1,20 +1,24 @@
 // API tests.
 // Part 1 runs without a database.
-// Part 2 (the full student and admin journey) runs only when MONGO_URI_TEST
-// points to an empty test database, for example:
-//   MONGO_URI_TEST=mongodb://127.0.0.1:27017/masar_test npm test
+// Part 2 (the full student and admin journey) runs only when DATABASE_URL_TEST
+// points to a PostgreSQL test database. Its name must contain "test", because
+// the tests empty it first. For example:
+//   DATABASE_URL_TEST=postgres://postgres:postgres@localhost:5432/skillmap_test npm test
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import mongoose from 'mongoose';
 
+const TEST_DB = process.env.DATABASE_URL_TEST;
 process.env.JWT_SECRET ||= 'test-secret';
-process.env.MONGO_URI ||= 'mongodb://127.0.0.1:27017/masar_test';
 process.env.AUTH_RATE_LIMIT ||= '1000';
+if (TEST_DB) process.env.DATABASE_URL = TEST_DB;
 
 const { createApp } = await import('../src/app.js');
-const { TRACK_QUIZ, getTrackContent } = await import('../src/content/index.js');
-const { User } = await import('../src/models/User.js');
+const content = await import('../src/content/index.js');
+const { readContentFiles } = await import('../src/content/files.js');
+const { query, closePool } = await import('../src/db/pool.js');
+const { migrate, seed, prepareDatabase } = await import('../src/db/setup.js');
+const { loadContentFromDb } = await import('../src/db/content.js');
 
 const app = createApp();
 
@@ -59,23 +63,54 @@ describe('without a database', () => {
   });
 });
 
-const TEST_DB = process.env.MONGO_URI_TEST;
+describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, () => {
+  const strict = { error: (message) => assert.fail(message) };
 
-describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST to run' }, () => {
   before(async () => {
-    await mongoose.connect(TEST_DB);
-    await mongoose.connection.db.dropDatabase();
-    await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).syncIndexes()));
+    const name = new URL(TEST_DB).pathname.slice(1);
+    assert.match(name, /test/, 'DATABASE_URL_TEST must point to a database whose name contains "test"');
+    await query('DROP SCHEMA IF EXISTS public CASCADE');
+    await query('CREATE SCHEMA public');
+    await prepareDatabase({ log: strict });
   });
 
   after(async () => {
-    await mongoose.connection.db.dropDatabase();
-    await mongoose.disconnect();
+    await closePool();
   });
+
+  const idOf = async (email) => (await query('SELECT id FROM users WHERE email = $1', [email])).rows[0].id;
 
   let studentToken;
   let adminToken;
   let submissionId;
+
+  test('the tables hold the content, and setting up again changes nothing', async () => {
+    const count = async (table) => (await query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n;
+    const before = { tracks: await count('tracks'), options: await count('level_options'), steps: await count('plan_steps') };
+    assert.deepEqual(before, { tracks: 4, options: 240, steps: 48 });
+
+    await migrate();
+    await seed();
+    assert.deepEqual({ tracks: await count('tracks'), options: await count('level_options'), steps: await count('plan_steps') }, before);
+
+    const fromDb = await loadContentFromDb();
+    const files = readContentFiles();
+    assert.deepEqual(fromDb.tracks, files.tracks);
+    assert.deepEqual(fromDb.quiz, files.quiz);
+    assert.deepEqual(fromDb.byTrack, files.byTrack);
+  });
+
+  test('the pages read the content from the database', async () => {
+    await query("UPDATE tracks SET name_en = 'Data (from SQL)' WHERE id = 'data'");
+    await prepareDatabase({ seedContent: false, log: strict });
+    const changed = await request(app).get('/api/tracks').expect(200);
+    assert.equal(changed.body.tracks.find((t) => t.id === 'data').name.en, 'Data (from SQL)');
+
+    // Seeding again puts the files' content back.
+    await prepareDatabase({ log: strict });
+    const restored = await request(app).get('/api/tracks').expect(200);
+    assert.equal(restored.body.tracks.find((t) => t.id === 'data').name.en, 'Data Science & Analytics');
+  });
 
   test('register, duplicate email, login', async () => {
     const reg = await request(app)
@@ -84,6 +119,11 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
       .expect(201);
     assert.equal(reg.body.user.email, 'sara@example.com');
     assert.equal(reg.body.user.passwordHash, undefined);
+    assert.equal(reg.body.user.tokenVersion, undefined);
+    assert.equal(typeof reg.body.user.id, 'number');
+
+    const stored = await query('SELECT password_hash FROM users WHERE email = $1', ['sara@example.com']);
+    assert.match(stored.rows[0].password_hash, /^\$2[aby]\$10\$/, 'only a bcrypt hash is stored');
 
     await request(app).post('/api/auth/register').send({ name: 'Sara', email: 'sara@example.com', password: 'secret123' }).expect(409);
     await request(app).post('/api/auth/login').send({ email: 'sara@example.com', password: 'wrong-pass' }).expect(401);
@@ -93,7 +133,9 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
   });
 
   test('track quiz recommends a track and sets it as chosen', async () => {
-    const answers = Object.fromEntries(TRACK_QUIZ.questions.map((q) => [q.id, q.options.find((o) => o.points.data === 3).id]));
+    const answers = Object.fromEntries(
+      content.TRACK_QUIZ.questions.map((q) => [q.id, q.options.find((o) => o.points.data === 3).id])
+    );
     await request(app).post('/api/track-quiz/submit').set('Authorization', `Bearer ${studentToken}`).send({ answers: { tq1: 'a' } }).expect(400);
 
     const res = await request(app).post('/api/track-quiz/submit').set('Authorization', `Bearer ${studentToken}`).send({ answers }).expect(201);
@@ -101,6 +143,14 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
     assert.equal(res.body.result.reasons.length, 3);
     assert.equal(res.body.result.recommendedTrack, 'data');
     assert.equal(res.body.user.chosenTrack, 'data');
+
+    // The attempt is stored as rows: 15 answers and a ranked score for each track.
+    const id = res.body.result.id;
+    const answerRows = await query('SELECT count(*)::int AS n FROM track_result_answers WHERE result_id = $1', [id]);
+    assert.equal(answerRows.rows[0].n, 15);
+    const scoreRows = await query('SELECT track_id, rank, percent FROM track_result_scores WHERE result_id = $1 ORDER BY rank', [id]);
+    assert.deepEqual(scoreRows.rows.map((r) => r.rank), [1, 2, 3, 4]);
+    assert.deepEqual(scoreRows.rows[0], { track_id: 'data', rank: 1, percent: 100 });
   });
 
   test('level test hides answers, then scores and returns a plan', async () => {
@@ -117,7 +167,7 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
     assert.equal(early.body.track.id, 'data');
     await request(app).put('/api/me/plan/steps/s1').set('Authorization', `Bearer ${studentToken}`).send({ done: true }).expect(400);
 
-    const questions = getTrackContent('data').levelTest;
+    const questions = content.getTrackContent('data').levelTest;
     const answers = Object.fromEntries(questions.map((q) => [q.id, q.difficulty === 'hard' ? q.options.find((o) => o.id !== q.answer).id : q.answer]));
     const res = await request(app).post('/api/tracks/data/level-test/submit').set('Authorization', `Bearer ${studentToken}`).send({ answers }).expect(201);
     assert.equal(res.body.result.percent, 50);
@@ -151,16 +201,37 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
     const again = await request(app).get('/api/me/plan').set(auth).expect(200);
     assert.deepEqual(again.body.done, [first]);
 
-    // The dashboard gets a short summary of the same plan and the next task to do.
-    const summary = (await request(app).get('/api/me/progress').set(auth).expect(200)).body.plan;
-    const levelTasks = getTrackContent('data').tasks.filter((t) => t.level === 'intermediate');
+    // The dashboard gets a short summary of the same plan and the next task to do,
+    // and the level result's score by difficulty comes from the stored answers.
+    const progress = (await request(app).get('/api/me/progress').set(auth).expect(200)).body;
+    const summary = progress.plan;
+    const levelTasks = content.getTrackContent('data').tasks.filter((t) => t.level === 'intermediate');
     assert.equal(summary.stepsDone, 1);
     assert.equal(summary.stepsTotal, plan.body.plan.steps.length);
     assert.equal(summary.tasksTotal, levelTasks.length);
     assert.equal(summary.nextTask.id, levelTasks[0].id);
     assert.equal(summary.nextTask.status, null);
+    assert.deepEqual(progress.levelResults.data.byDifficulty, {
+      easy: { correct: 5, total: 5 },
+      medium: { correct: 5, total: 5 },
+      hard: { correct: 0, total: 5 },
+    });
     const me = await request(app).get('/api/auth/me').set(auth).expect(200);
     assert.equal(me.body.user.planDone, undefined);
+  });
+
+  test('two level test submits at the same moment: only one is saved', async () => {
+    const reg = await request(app).post('/api/auth/register').send({ name: 'Lina Fast', email: 'lina@example.com', password: 'secret123' }).expect(201);
+    const auth = { Authorization: `Bearer ${reg.body.token}` };
+    await request(app).put('/api/me/track').set(auth).send({ track: 'frontend' }).expect(200);
+    const answers = Object.fromEntries(content.getTrackContent('frontend').levelTest.map((q) => [q.id, q.answer]));
+    const both = await Promise.all(
+      [1, 2].map(() => request(app).post('/api/tracks/frontend/level-test/submit').set(auth).send({ answers }))
+    );
+    assert.deepEqual(both.map((r) => r.status).sort(), [201, 429]);
+    const saved = await query('SELECT count(*)::int AS n FROM level_results WHERE user_id = $1', [reg.body.user.id]);
+    assert.equal(saved.rows[0].n, 1);
+    await query('DELETE FROM users WHERE id = $1', [reg.body.user.id]);
   });
 
   test('task submission and resubmission', async () => {
@@ -173,6 +244,8 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
       .send({ link: 'https://colab.research.google.com/drive/abc', notes: 'first try' })
       .expect(201);
     submissionId = first.body.submission.id;
+    assert.equal(first.body.submission.track, 'data');
+    assert.equal(first.body.submission.level, 'intermediate');
 
     const again = await request(app)
       .post('/api/tasks/da-t3/submissions')
@@ -183,13 +256,21 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
     assert.equal(again.body.submission.link, 'https://github.com/sara/eda');
   });
 
+  test('a task that students submitted cannot disappear from the content', async () => {
+    const files = readContentFiles();
+    files.byTrack.data.tasks = files.byTrack.data.tasks.filter((t) => t.id !== 'da-t3');
+    await assert.rejects(seed(files), /foreign key/i);
+    const still = await query("SELECT count(*)::int AS n FROM tasks WHERE id = 'da-t3'");
+    assert.equal(still.rows[0].n, 1, 'the sync was cancelled as a whole');
+  });
+
   test('students cannot open admin routes', async () => {
     await request(app).get('/api/admin/stats').set('Authorization', `Bearer ${studentToken}`).expect(403);
   });
 
   test('admin sees stats and reviews a submission', async () => {
     await request(app).post('/api/auth/register').send({ name: 'Admin', email: 'admin@example.com', password: 'adminpass1' }).expect(201);
-    await User.updateOne({ email: 'admin@example.com' }, { role: 'admin' });
+    await query("UPDATE users SET role = 'admin' WHERE email = $1", ['admin@example.com']);
     const login = await request(app).post('/api/auth/login').send({ email: 'admin@example.com', password: 'adminpass1' }).expect(200);
     adminToken = login.body.token;
 
@@ -210,17 +291,22 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
     assert.equal(empty.body.pages, 1);
     assert.equal(list.body.students[0].level, 'intermediate');
     assert.ok(Date.parse(list.body.students[0].lastSeenAt), 'last activity is recorded');
+    // % and _ in a search are plain characters, not SQL wildcards.
+    const wildcard = await request(app).get('/api/admin/students?search=%25').set('Authorization', `Bearer ${adminToken}`).expect(200);
+    assert.equal(wildcard.body.total, 0);
 
     // The supervisor sees the student's plan progress and next task.
     const details = await request(app).get(`/api/admin/students/${list.body.students[0].id}`).set('Authorization', `Bearer ${adminToken}`).expect(200);
     assert.equal(details.body.plan.stepsDone, 1);
     assert.equal(details.body.plan.stepsTotal, 4);
     assert.ok(details.body.plan.nextTask);
+    await request(app).get('/api/admin/students/not-a-number').set('Authorization', `Bearer ${adminToken}`).expect(400);
+    await request(app).get('/api/admin/students/999999').set('Authorization', `Bearer ${adminToken}`).expect(404);
 
     // A student who hasn't been back for ten days shows up as gone quiet.
     await request(app).post('/api/auth/register').send({ name: 'Omar Quiet', email: 'omar@example.com', password: 'secret123' }).expect(201);
     const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
-    await User.collection.updateOne({ email: 'omar@example.com' }, { $set: { lastSeenAt: tenDaysAgo, createdAt: tenDaysAgo } });
+    await query('UPDATE users SET last_seen_at = $2, created_at = $2 WHERE email = $1', ['omar@example.com', tenDaysAgo]);
     const quietStats = await request(app).get('/api/admin/stats').set('Authorization', `Bearer ${adminToken}`).expect(200);
     assert.equal(quietStats.body.quiet, 1);
     assert.equal(quietStats.body.funnel.registered, 2);
@@ -235,12 +321,14 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
     assert.equal(subs.body.total, 1);
 
     await request(app).patch(`/api/admin/submissions/${submissionId}`).set('Authorization', `Bearer ${adminToken}`).send({ status: 'done' }).expect(400);
+    await request(app).patch('/api/admin/submissions/999999').set('Authorization', `Bearer ${adminToken}`).send({ status: 'approved' }).expect(404);
     const reviewed = await request(app)
       .patch(`/api/admin/submissions/${submissionId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ status: 'approved', feedback: 'Great work' })
       .expect(200);
     assert.equal(reviewed.body.submission.status, 'approved');
+    assert.equal(reviewed.body.submission.user.name, 'Sara Test');
 
     // The student is told about the reply until they open their tasks.
     const studentAuth = { Authorization: `Bearer ${studentToken}` };
@@ -269,8 +357,8 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
     await request(app).get('/api/admin/export.csv').set('Authorization', `Bearer ${studentToken}`).expect(403);
     const res = await request(app).get('/api/admin/export.csv').set('Authorization', `Bearer ${adminToken}`).expect(200);
     assert.match(res.headers['content-type'], /text\/csv/);
-    assert.match(res.headers['content-disposition'], /attachment; filename="masar-students-/);
-    assert.ok(res.text.startsWith('\uFEFF'), 'starts with a BOM so Excel reads Arabic');
+    assert.match(res.headers['content-disposition'], /attachment; filename="skillmap-students-/);
+    assert.ok(res.text.startsWith('﻿'), 'starts with a BOM so Excel reads Arabic');
     const lines = res.text.trim().split('\r\n');
     assert.equal(lines.length, 3, 'header + two students (admins are not exported)');
     assert.match(lines[0], /الاسم/);
@@ -278,7 +366,7 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
     const sara = lines.find((l) => l.includes('sara@example.com'));
     assert.match(sara, /4\/4/);
     const en = await request(app).get('/api/admin/export.csv?lang=en').set('Authorization', `Bearer ${adminToken}`).expect(200);
-    assert.match(en.text, /^\uFEFFName,Email/);
+    assert.match(en.text, /^﻿Name,Email/);
   });
 
   test('student updates profile and changes password; old sessions end', async () => {
@@ -302,13 +390,13 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
 
   test('admin resets a forgotten password with a temporary one', async () => {
     const admin = { Authorization: `Bearer ${adminToken}` };
-    const sara = await User.findOne({ email: 'sara@example.com' });
-    const adminUser = await User.findOne({ email: 'admin@example.com' });
+    const saraId = await idOf('sara@example.com');
+    const adminId = await idOf('admin@example.com');
 
-    await request(app).post(`/api/admin/students/${sara.id}/reset-password`).set('Authorization', `Bearer ${studentToken}`).expect(403);
-    await request(app).post(`/api/admin/students/${adminUser.id}/reset-password`).set(admin).expect(404);
+    await request(app).post(`/api/admin/students/${saraId}/reset-password`).set('Authorization', `Bearer ${studentToken}`).expect(403);
+    await request(app).post(`/api/admin/students/${adminId}/reset-password`).set(admin).expect(404);
 
-    const reset = await request(app).post(`/api/admin/students/${sara.id}/reset-password`).set(admin).expect(200);
+    const reset = await request(app).post(`/api/admin/students/${saraId}/reset-password`).set(admin).expect(200);
     const temp = reset.body.temporaryPassword;
     assert.match(temp, /^[A-Za-z2-9]{10}$/);
 
@@ -322,5 +410,20 @@ describe('full journey with a database', { skip: !TEST_DB && 'set MONGO_URI_TEST
       .send({ currentPassword: temp, newPassword: 'mynewpass9' })
       .expect(200);
     assert.equal(changed.body.user.mustChangePassword, false);
+  });
+
+  test('the database itself refuses bad data', async () => {
+    await assert.rejects(
+      query("INSERT INTO users (name, email, password_hash) VALUES ('X', 'sara@example.com', 'h')"),
+      /duplicate key/
+    );
+    await assert.rejects(
+      query("UPDATE submissions SET status = 'done' WHERE id = $1", [submissionId]),
+      /check constraint/
+    );
+    await assert.rejects(
+      query("INSERT INTO users (name, email, password_hash) VALUES ('X', 'Upper@Example.com', 'h')"),
+      /check constraint/
+    );
   });
 });

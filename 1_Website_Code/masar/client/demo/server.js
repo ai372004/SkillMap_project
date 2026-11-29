@@ -752,7 +752,7 @@ route(
           `${earned}/4`,
         ];
       });
-    return { csv: toCsv([header, ...rows]), filename: `masar-students-${now().slice(0, 10)}.csv` };
+    return { csv: toCsv([header, ...rows]), filename: `skillmap-students-${now().slice(0, 10)}.csv` };
   },
   'admin'
 );

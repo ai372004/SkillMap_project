@@ -1,12 +1,15 @@
 {
-  "name": "masar-server",
+  "name": "skillmap-server",
   "version": "1.0.0",
-  "description": "Masar student track guidance platform - API",
+  "description": "skillmap student track guidance platform - API (Node.js, Express, PostgreSQL)",
   "type": "module",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "db:migrate": "node src/scripts/db.js migrate",
+    "db:seed": "node src/scripts/db.js seed",
+    "db:setup": "node src/scripts/db.js setup",
     "create-admin": "node src/scripts/createAdmin.js",
     "test": "node --test \"test/**/*.test.js\""
   },
@@ -22,7 +25,7 @@
     "express-rate-limit": "^7.4.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.8.0"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "supertest": "^7.0.0"

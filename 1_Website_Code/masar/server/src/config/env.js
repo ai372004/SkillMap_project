@@ -1,6 +1,6 @@
 import 'dotenv/config';
 
-const required = ['MONGO_URI', 'JWT_SECRET'];
+const required = ['DATABASE_URL', 'JWT_SECRET'];
 
 export function checkEnv() {
   const missing = required.filter((key) => !process.env[key]);
@@ -17,7 +17,8 @@ export function checkEnv() {
 
 export const env = {
   port: Number(process.env.PORT) || 5000,
-  mongoUri: process.env.MONGO_URI,
+  // PostgreSQL connection string, e.g. postgres://user:password@host:5432/skillmap
+  databaseUrl: process.env.DATABASE_URL,
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   clientUrls: (process.env.CLIENT_URL || 'http://localhost:5173')

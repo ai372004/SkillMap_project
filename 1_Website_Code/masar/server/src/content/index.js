@@ -1,15 +1,27 @@
-// Loads the platform content (tracks, questions, tasks, plans, resources)
-// from the JSON files in this folder, and prepares safe public versions of it.
-// Each track team edits its own JSON file only.
-import { readFileSync } from 'node:fs';
+// The platform content (tracks, questions, tasks, plans, resources) held in
+// memory, and safe public versions of it.
+//
+// On start-up the server loads the content from the database and calls
+// useContent() (see src/db/content.js). Until then, and in unit tests, it holds
+// the same content read from the JSON files the database is seeded from.
+import { readContentFiles } from './files.js';
 
-const load = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
+// These are live bindings: modules that import them always see the content
+// passed to the latest useContent() call.
+export let TRACKS = [];
+export let TRACK_IDS = [];
+export let TRACK_QUIZ = { info: { ar: '', en: '' }, questions: [] };
+let trackContent = {};
 
-export const TRACKS = load('./tracks.json');
-export const TRACK_IDS = TRACKS.map((t) => t.id);
-export const TRACK_QUIZ = load('./track-quiz.json');
+/** Replaces the content in memory. `byTrack` maps a track id to its test, tasks, plans and resources. */
+export function useContent({ tracks, quiz, byTrack }) {
+  TRACKS = tracks;
+  TRACK_IDS = tracks.map((t) => t.id);
+  TRACK_QUIZ = quiz;
+  trackContent = byTrack;
+}
 
-const trackContent = Object.fromEntries(TRACK_IDS.map((id) => [id, load(`./${id}.json`)]));
+useContent(readContentFiles());
 
 export const isTrack = (id) => TRACK_IDS.includes(id);
 

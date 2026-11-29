@@ -5,7 +5,7 @@ import compression from 'compression';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import mongoose from 'mongoose';
+import { query } from './db/pool.js';
 import { env } from './config/env.js';
 import authRoutes from './routes/auth.routes.js';
 import contentRoutes from './routes/content.routes.js';
@@ -42,8 +42,14 @@ export function createApp() {
   app.use(cors({ origin: env.clientUrls }));
   app.use(express.json({ limit: '100kb' }));
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected' });
+  app.get('/api/health', async (_req, res) => {
+    let db = 'connected';
+    try {
+      await query('SELECT 1');
+    } catch {
+      db = 'disconnected';
+    }
+    res.json({ ok: true, db });
   });
 
   app.use('/api/auth', authRoutes);
