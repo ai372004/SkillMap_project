@@ -13,7 +13,7 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
-    console.error('Masar page crashed:', error, info?.componentStack);
+    console.error('skillmap page crashed:', error, info?.componentStack);
   }
 
   componentDidUpdate(prevProps) {
