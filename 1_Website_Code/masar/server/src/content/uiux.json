@@ -197,7 +197,7 @@
     },
     {
       "id": "ux-t3", "level": "intermediate",
-      "title": { "ar": "شخصية مستخدم ورحلة استخدام لمنصة مسار", "en": "Persona and user journey for the Masar platform" },
+      "title": { "ar": "شخصية مستخدم ورحلة استخدام لمنصة skillmap", "en": "Persona and user journey for the skillmap platform" },
       "description": { "ar": "قابل 3 طلاب على الأقل واسألهم كيف اختاروا تخصصهم، ثم اصنع Persona واحدة وخريطة رحلة المستخدم (User Journey Map) من التسجيل حتى استلام خطة التطوير.", "en": "Interview at least 3 students about how they chose their field, then build one persona and a user journey map from sign-up to receiving the development plan." },
       "deliverable": { "ar": "رابط FigJam أو ملف PDF يتضمن ملخص المقابلات", "en": "A FigJam link or PDF including a summary of the interviews" }
     },

@@ -1,4 +1,4 @@
-// Small wrapper around fetch for the Masar API.
+// Small wrapper around fetch for the skillmap API.
 const BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '') + '/api';
 const TOKEN_KEY = 'masar.token';
 

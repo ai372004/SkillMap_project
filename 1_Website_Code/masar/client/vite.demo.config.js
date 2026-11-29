@@ -12,7 +12,7 @@ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 // browser they get the same JSON through demo/content.js instead.
 function browserContent() {
   return {
-    name: 'masar-demo-content',
+    name: 'skillmap-demo-content',
     enforce: 'pre',
     resolveId(source, importer) {
       if (source === '../content/index.js' && importer?.includes('/server/src/')) return here('./demo/content.js');
@@ -26,7 +26,7 @@ function browserContent() {
 function singleFile() {
   const escapeScript = (code) => code.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
   return {
-    name: 'masar-demo-single-file',
+    name: 'skillmap-demo-single-file',
     enforce: 'post',
     transformIndexHtml(html) {
       const theme = readFileSync(here('./public/theme-init.js'), 'utf8');

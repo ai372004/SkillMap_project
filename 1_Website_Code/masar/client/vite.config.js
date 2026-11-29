@@ -8,7 +8,7 @@ const PRELOAD_FONTS = [/readex-pro-arabic-wght-normal-.*\.woff2$/, /inter-latin-
 
 function preloadFonts() {
   return {
-    name: 'masar-preload-fonts',
+    name: 'skillmap-preload-fonts',
     apply: 'build',
     transformIndexHtml(_html, ctx) {
       return Object.keys(ctx.bundle || {})

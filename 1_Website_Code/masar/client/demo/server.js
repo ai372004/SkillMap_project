@@ -1,4 +1,4 @@
-// The Masar API, running inside the browser for the offline demo.
+// The skillmap API, running inside the browser for the offline demo.
 //
 // It answers the same routes as server/src/routes with the same JSON shapes
 // and error codes, and it reuses the server's own scoring, badge, plan and CSV
