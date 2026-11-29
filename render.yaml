@@ -1,11 +1,15 @@
 # Render blueprint: one web service that builds the React app and runs the API.
-# The database is PostgreSQL (for example a free Neon project); see DEPLOY.md.
-# In the Render dashboard: New > Blueprint > pick this repository.
+# The database is PostgreSQL (for example a free Neon project); see
+# 1_Website_Code/masar/DEPLOY.md.
+# In the Render dashboard: New > Blueprint > pick this repository and branch.
+# Render reads this file from the top of the repository; the app itself is in
+# 1_Website_Code/masar, so the build and start commands run there.
 services:
   - type: web
     name: skillmap
     runtime: node
     plan: free
+    rootDir: 1_Website_Code/masar
     buildCommand: npm run build
     startCommand: npm start
     healthCheckPath: /api/health
