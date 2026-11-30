@@ -137,7 +137,7 @@ npm run create-admin # ينشئ حساب المشرف من ADMIN_* في .env
 ## هيكل المشروع
 
 ```
-masar/
+skillmap/
 ├── server/
 │   ├── src/
 │   │   ├── content/          ← محتوى المسارات (JSON) — تعدّله فرق المحتوى
