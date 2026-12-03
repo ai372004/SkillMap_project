@@ -205,6 +205,12 @@ export async function latestLevelResult(userId, track) {
   return rows.length ? (await withDifficulty(rows))[0] : null;
 }
 
+/** How many level test attempts a student made in a track (picks the next attempt's questions). */
+export async function levelAttemptCount(userId, track) {
+  const { rows } = await query('SELECT count(*)::int AS n FROM level_results WHERE user_id = $1 AND track_id = $2', [userId, track]);
+  return rows[0].n;
+}
+
 /** Every level test attempt of a student, newest first. */
 export async function levelResultsFor(userId) {
   const { rows } = await query('SELECT * FROM level_results WHERE user_id = $1 ORDER BY created_at DESC, id DESC', [userId]);

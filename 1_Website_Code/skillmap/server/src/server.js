@@ -17,6 +17,14 @@ try {
 
 await ensureAdmin();
 
+// SAMPLE_DATA_ON_START=true adds the ten sample students (once), so a fresh
+// deploy has numbers on the supervisor's dashboard. Remove them later with
+// "npm run sample-data -- remove".
+if (process.env.SAMPLE_DATA_ON_START === 'true') {
+  const { addSampleStudents } = await import('./services/sampleData.js');
+  await addSampleStudents().catch((err) => console.error(`Could not add the sample students: ${err.message}`));
+}
+
 createApp().listen(env.port, () => {
   console.log(`skillmap API running on http://localhost:${env.port}`);
 });

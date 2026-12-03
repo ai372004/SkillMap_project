@@ -5,7 +5,9 @@
 //    A track's match percentage = points it got / most points it could get.
 //    The track with the highest percentage is recommended.
 //
-// 2) Level test: questions are weighted by difficulty
+// 2) Level test: each track has a bank of questions (10 easy, 10 medium,
+//    10 hard). Every attempt draws 5 of each difficulty (pickLevelTest), so a
+//    retake gets different questions. Questions are weighted by difficulty
 //    (easy = 1, medium = 2, hard = 3, so 15 questions = 30 points).
 //    The weighted percentage decides the level.
 import { TRACK_IDS, TRACK_QUIZ, getTrackContent } from '../content/index.js';
@@ -49,6 +51,55 @@ function findMissing(questions, answers) {
 // Keeps only the answers to known questions (safe to store).
 function cleanAnswers(questions, answers) {
   return Object.fromEntries(questions.map((q) => [q.id, answers[q.id]]));
+}
+
+// ---------- Drawing a level test from the bank ----------
+
+export const QUESTIONS_PER_DIFFICULTY = 5;
+const DIFFICULTIES = ['easy', 'medium', 'hard'];
+
+// A small string hash (cyrb53) and a seeded generator (mulberry32). The same
+// seed always gives the same questions, so a student who reloads the page in
+// the middle of a test keeps the questions (and the answers saved for them).
+function hashSeed(text) {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  return h1 >>> 0;
+}
+
+function seededRandom(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * The questions of one attempt: QUESTIONS_PER_DIFFICULTY of each difficulty,
+ * easy first. `seed` decides which ones (the server builds it from the
+ * student, the track and how many attempts they already made).
+ */
+export function pickLevelTest(trackId, seed = String(Math.random())) {
+  const content = getTrackContent(trackId);
+  if (!content) throw new ScoringError('Unknown track');
+  const random = seededRandom(hashSeed(String(seed)));
+  return DIFFICULTIES.flatMap((difficulty) => {
+    const pool = content.levelTest.filter((q) => q.difficulty === difficulty);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, QUESTIONS_PER_DIFFICULTY);
+  });
 }
 
 export function levelFromPercent(percent) {
@@ -112,11 +163,11 @@ export function scoreTrackQuiz(answers, quiz = TRACK_QUIZ) {
   };
 }
 
-export function scoreLevelTest(trackId, answers) {
+/** Scores the answers to `questions` (the ones drawn for this attempt; the whole bank if omitted). */
+export function scoreLevelTest(trackId, answers, questions) {
   const content = getTrackContent(trackId);
   if (!content) throw new ScoringError('Unknown track');
-
-  const questions = content.levelTest;
+  questions ??= content.levelTest;
   const missing = findMissing(questions, answers);
   if (missing.length) throw new ScoringError('Please answer every question', { missing });
 

@@ -50,8 +50,8 @@ export function publicTrackQuiz() {
   };
 }
 
-export function publicLevelTest(trackId) {
+export function publicLevelTest(trackId, questions) {
   const content = getTrackContent(trackId);
   if (!content) return null;
-  return content.levelTest.map((q) => ({ id: q.id, difficulty: q.difficulty, q: q.q, options: shuffle(q.options) }));
+  return (questions ?? content.levelTest).map((q) => ({ id: q.id, difficulty: q.difficulty, q: q.q, options: shuffle(q.options) }));
 }

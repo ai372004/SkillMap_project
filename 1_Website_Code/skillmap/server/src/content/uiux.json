@@ -180,6 +180,186 @@
       ],
       "answer": "a",
       "explain": { "ar": "الأول سريع ورخيص، والثاني يكشف مشكلات لا يتوقعها الخبراء. الأفضل استخدامهما معًا.", "en": "The first is quick and cheap; the second finds problems experts don't expect. Use both." }
+    },
+    {
+      "id": "ux16", "difficulty": "easy",
+      "q": { "ar": "ما معنى الاختصار UI؟", "en": "What does \"UI\" stand for?" },
+      "options": [
+        { "id": "a", "text": { "ar": "User Interface", "en": "User Interface" } },
+        { "id": "b", "text": { "ar": "User Integration", "en": "User Integration" } },
+        { "id": "c", "text": { "ar": "Unique Identifier", "en": "Unique Identifier" } },
+        { "id": "d", "text": { "ar": "Universal Input", "en": "Universal Input" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "UI هي واجهة المستخدم: الشاشات والأزرار والعناصر التي يتعامل معها المستخدم.", "en": "UI is the user interface: the screens, buttons and elements the user interacts with." }
+    },
+    {
+      "id": "ux17", "difficulty": "easy",
+      "q": { "ar": "ما الفرق بين النموذج منخفض الدقة (Low-fidelity) والنموذج عالي الدقة (High-fidelity)؟", "en": "What is the difference between a low-fidelity and a high-fidelity prototype?" },
+      "options": [
+        { "id": "a", "text": { "ar": "منخفض الدقة يُصنع بالكود، وعالي الدقة يُرسم باليد", "en": "Low-fidelity is built in code; high-fidelity is drawn by hand" } },
+        { "id": "b", "text": { "ar": "منخفض الدقة يوضح الفكرة والهيكل ببساطة، وعالي الدقة قريب من الشكل النهائي", "en": "Low-fidelity shows the idea and structure simply; high-fidelity is close to the final look" } },
+        { "id": "c", "text": { "ar": "لا فرق بينهما إلا في حجم الشاشة", "en": "The only difference is the screen size" } },
+        { "id": "d", "text": { "ar": "منخفض الدقة للهاتف فقط، وعالي الدقة للحاسوب فقط", "en": "Low-fidelity is for phones only; high-fidelity is for computers only" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "النموذج منخفض الدقة سريع وبسيط لاختبار الفكرة، والعالي الدقة يشبه المنتج النهائي في الألوان والتفاصيل.", "en": "A low-fidelity prototype is quick and simple for testing the idea; a high-fidelity one looks like the final product." }
+    },
+    {
+      "id": "ux18", "difficulty": "easy",
+      "q": { "ar": "ماذا يعني أن يكون التصميم متجاوبًا (Responsive)؟", "en": "What does it mean for a design to be responsive?" },
+      "options": [
+        { "id": "a", "text": { "ar": "أن يرد على رسائل المستخدمين بسرعة", "en": "It replies to users' messages quickly" } },
+        { "id": "b", "text": { "ar": "أن يحتوي على حركات كثيرة عند الضغط", "en": "It has many animations when you click" } },
+        { "id": "c", "text": { "ar": "أن يتكيف شكله مع أحجام الشاشات المختلفة", "en": "Its layout adapts to different screen sizes" } },
+        { "id": "d", "text": { "ar": "أن يُحمَّل بدون إنترنت", "en": "It loads without an internet connection" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "التصميم المتجاوب يعيد ترتيب العناصر ليعمل جيدًا على الهاتف والجهاز اللوحي والحاسوب.", "en": "A responsive design rearranges its elements to work well on phones, tablets and computers." }
+    },
+    {
+      "id": "ux19", "difficulty": "easy",
+      "q": { "ar": "لماذا نستخدم الأيقونات في الواجهات؟", "en": "Why do we use icons in interfaces?" },
+      "options": [
+        { "id": "a", "text": { "ar": "لتقليل عدد الصفحات في التطبيق", "en": "To reduce the number of pages in the app" } },
+        { "id": "b", "text": { "ar": "لأنها تجعل التطبيق أسرع في التحميل دائمًا", "en": "Because they always make the app load faster" } },
+        { "id": "c", "text": { "ar": "لتغني تمامًا عن أي نص في التطبيق", "en": "To replace all text in the app completely" } },
+        { "id": "d", "text": { "ar": "لتوضيح المعنى بسرعة وتسهيل التعرف على الوظائف", "en": "To show meaning quickly and make functions easy to recognise" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "الأيقونة المألوفة تساعد المستخدم على فهم الوظيفة بنظرة، ويُفضَّل أن تصاحبها كلمة عند الشك.", "en": "A familiar icon helps users grasp a function at a glance; pairing it with a label helps when in doubt." }
+    },
+    {
+      "id": "ux20", "difficulty": "easy",
+      "q": { "ar": "ما الغرض من رحلة المستخدم (User Journey Map)؟", "en": "What is a user journey map for?" },
+      "options": [
+        { "id": "a", "text": { "ar": "توضيح خطوات المستخدم وأفكاره ومشاعره أثناء استخدام المنتج", "en": "Showing the user's steps, thoughts and feelings while using the product" } },
+        { "id": "b", "text": { "ar": "رسم خريطة جغرافية لأماكن المستخدمين", "en": "Drawing a geographic map of where users live" } },
+        { "id": "c", "text": { "ar": "حساب تكلفة تطوير المنتج", "en": "Calculating the cost of building the product" } },
+        { "id": "d", "text": { "ar": "ترتيب ملفات المشروع في Figma", "en": "Organising the project files in Figma" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "خريطة الرحلة تكشف نقاط الألم والفرص في كل مرحلة يمر بها المستخدم.", "en": "A journey map reveals pain points and opportunities at each stage the user goes through." }
+    },
+    {
+      "id": "ux21", "difficulty": "medium",
+      "q": { "ar": "ما المقصود بالتسلسل البصري (Visual Hierarchy)؟", "en": "What is visual hierarchy?" },
+      "options": [
+        { "id": "a", "text": { "ar": "ترتيب الشاشات في التطبيق من الأولى إلى الأخيرة", "en": "The order of screens in the app from first to last" } },
+        { "id": "b", "text": { "ar": "ترتيب العناصر بالحجم واللون والموضع ليعرف المستخدم ماذا يقرأ أولًا", "en": "Arranging elements by size, colour and position so users know what to read first" } },
+        { "id": "c", "text": { "ar": "عدد المستويات في قائمة التنقل", "en": "The number of levels in the navigation menu" } },
+        { "id": "d", "text": { "ar": "ترتيب أعضاء فريق التصميم حسب الخبرة", "en": "Ranking the design team by experience" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "التسلسل البصري يوجّه عين المستخدم إلى الأهم أولًا، مثل العنوان الكبير ثم الزر الرئيسي.", "en": "Visual hierarchy guides the eye to what matters most first, like a large heading and then the main button." }
+    },
+    {
+      "id": "ux22", "difficulty": "medium",
+      "q": { "ar": "متى يكون الاختبار A/B مفيدًا؟", "en": "When is an A/B test useful?" },
+      "options": [
+        { "id": "a", "text": { "ar": "عند البحث عن أخطاء في الكود", "en": "When looking for bugs in the code" } },
+        { "id": "b", "text": { "ar": "عند اختيار اسم للمشروع", "en": "When choosing a name for the project" } },
+        { "id": "c", "text": { "ar": "عند مقارنة نسختين من تصميم لمعرفة أيهما يحقق الهدف أفضل مع مستخدمين حقيقيين", "en": "When comparing two versions of a design to see which meets the goal better with real users" } },
+        { "id": "d", "text": { "ar": "عند تصميم أول نموذج منخفض الدقة", "en": "When designing the first low-fidelity prototype" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "في اختبار A/B يرى كل جزء من المستخدمين نسخة، وتُقارن النتائج بالأرقام مثل نسبة الضغط على الزر.", "en": "In an A/B test each group of users sees one version, and the results are compared with numbers such as click rate." }
+    },
+    {
+      "id": "ux23", "difficulty": "medium",
+      "q": { "ar": "ما مبدأ التقارب (Proximity) في مبادئ Gestalt؟", "en": "What is the proximity principle in Gestalt?" },
+      "options": [
+        { "id": "a", "text": { "ar": "العناصر ذات اللون نفسه تبدو مختلفة", "en": "Elements with the same colour look different" } },
+        { "id": "b", "text": { "ar": "يجب أن تكون الأزرار قريبة من حافة الشاشة", "en": "Buttons should be close to the edge of the screen" } },
+        { "id": "c", "text": { "ar": "الصور الكبيرة تجذب الانتباه أكثر", "en": "Large images attract more attention" } },
+        { "id": "d", "text": { "ar": "العناصر القريبة من بعضها تبدو مجموعة واحدة مترابطة", "en": "Elements close to each other are seen as one related group" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "لذلك نضع عنوان الخانة قريبًا منها، ونترك مسافة أكبر بين المجموعات المختلفة.", "en": "That is why a field's label sits close to it, with more space between different groups." }
+    },
+    {
+      "id": "ux24", "difficulty": "medium",
+      "q": { "ar": "ما فائدة المكونات (Components) في Figma؟", "en": "What is the benefit of components in Figma?" },
+      "options": [
+        { "id": "a", "text": { "ar": "تعديل العنصر مرة واحدة فيتغير في كل مكان استُخدم فيه", "en": "Editing an element once updates it everywhere it is used" } },
+        { "id": "b", "text": { "ar": "تحويل التصميم إلى تطبيق يعمل تلقائيًا", "en": "Turning the design into a working app automatically" } },
+        { "id": "c", "text": { "ar": "ضغط حجم الملف عند حفظه", "en": "Compressing the file size when saving" } },
+        { "id": "d", "text": { "ar": "مشاركة الملف مع الفريق فقط", "en": "Only sharing the file with the team" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "المكون الرئيسي يحفظ الشكل، وكل نسخة منه تتحدث عند تعديله، فيبقى التصميم متسقًا.", "en": "The main component holds the design and every instance updates when it changes, keeping the design consistent." }
+    },
+    {
+      "id": "ux25", "difficulty": "medium",
+      "q": { "ar": "في أي مرحلة تُجرى مقابلات المستخدمين عادة؟", "en": "At which stage are user interviews usually done?" },
+      "options": [
+        { "id": "a", "text": { "ar": "بعد إطلاق المنتج فقط", "en": "Only after the product launches" } },
+        { "id": "b", "text": { "ar": "في مرحلة البحث والاكتشاف قبل التصميم", "en": "In the research and discovery stage before designing" } },
+        { "id": "c", "text": { "ar": "أثناء كتابة الكود فقط", "en": "Only while writing the code" } },
+        { "id": "d", "text": { "ar": "لا تُجرى مقابلات في UX", "en": "Interviews are not used in UX" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "المقابلات المبكرة تكشف احتياجات المستخدمين الحقيقية قبل إنفاق الوقت على التصميم.", "en": "Early interviews reveal real user needs before time is spent on design." }
+    },
+    {
+      "id": "ux26", "difficulty": "hard",
+      "q": { "ar": "ما الفرق بين البحث الكمي والبحث النوعي في UX؟", "en": "What is the difference between quantitative and qualitative UX research?" },
+      "options": [
+        { "id": "a", "text": { "ar": "الكمي بالمقابلات، والنوعي بالاستبيانات فقط", "en": "Quantitative uses interviews; qualitative uses surveys only" } },
+        { "id": "b", "text": { "ar": "لا فرق بينهما", "en": "There is no difference" } },
+        { "id": "c", "text": { "ar": "الكمي يجيب عن «كم» بالأرقام، والنوعي يجيب عن «لماذا» بالملاحظة والحديث", "en": "Quantitative answers \"how many\" with numbers; qualitative answers \"why\" through observation and talk" } },
+        { "id": "d", "text": { "ar": "النوعي يُستخدم مع الهاتف، والكمي مع الحاسوب", "en": "Qualitative is for phones; quantitative is for computers" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "الأرقام تكشف أين المشكلة وحجمها، والمقابلات والملاحظة تشرح سببها، والأفضل الجمع بينهما.", "en": "Numbers show where a problem is and how big; interviews and observation explain why. Combining both is best." }
+    },
+    {
+      "id": "ux27", "difficulty": "hard",
+      "q": { "ar": "ما الذي يقيسه مقياس سهولة الاستخدام SUS؟", "en": "What does the System Usability Scale (SUS) measure?" },
+      "options": [
+        { "id": "a", "text": { "ar": "سرعة تحميل الصفحات", "en": "How fast pages load" } },
+        { "id": "b", "text": { "ar": "عدد الأخطاء البرمجية في النظام", "en": "The number of bugs in the system" } },
+        { "id": "c", "text": { "ar": "حجم ملفات التصميم", "en": "The size of the design files" } },
+        { "id": "d", "text": { "ar": "تقييم المستخدمين لسهولة الاستخدام باستبيان من 10 عبارات ونتيجة من 100", "en": "Users' rating of ease of use, through a 10-item questionnaire scored out of 100" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "SUS استبيان قصير معروف، ونتيجة حوالي 68 تعتبر متوسطة.", "en": "SUS is a short, well-known questionnaire; a score around 68 is considered average." }
+    },
+    {
+      "id": "ux28", "difficulty": "hard",
+      "q": { "ar": "ما المقصود بالأنماط المظلمة (Dark Patterns) في التصميم؟", "en": "What are dark patterns?" },
+      "options": [
+        { "id": "a", "text": { "ar": "تصميمات تخدع المستخدم ليفعل شيئًا لم يقصده، مثل صعوبة إلغاء الاشتراك", "en": "Designs that trick users into doing something they didn't intend, like making it hard to cancel" } },
+        { "id": "b", "text": { "ar": "التصميم بالوضع الداكن", "en": "Designing in dark mode" } },
+        { "id": "c", "text": { "ar": "استخدام ألوان غامقة في الشعار", "en": "Using dark colours in the logo" } },
+        { "id": "d", "text": { "ar": "إخفاء الأخطاء البرمجية عن المستخدم", "en": "Hiding bugs from the user" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "الأنماط المظلمة تضر ثقة المستخدم وقد تخالف القانون، والمصمم الجيد يتجنبها.", "en": "Dark patterns damage user trust and can break the law; a good designer avoids them." }
+    },
+    {
+      "id": "ux29", "difficulty": "hard",
+      "q": { "ar": "ما الهدف من «المعيار 1.4.1: استخدام اللون» في WCAG؟", "en": "What is the goal of WCAG criterion 1.4.1 \"Use of Color\"?" },
+      "options": [
+        { "id": "a", "text": { "ar": "أن يستخدم كل موقع لونين فقط", "en": "Every site should use only two colours" } },
+        { "id": "b", "text": { "ar": "ألا يكون اللون الطريقة الوحيدة لإيصال معلومة، مثل حقل خطأ باللون الأحمر فقط", "en": "Colour must not be the only way to convey information, such as an error shown only in red" } },
+        { "id": "c", "text": { "ar": "أن تكون الخلفية بيضاء دائمًا", "en": "The background must always be white" } },
+        { "id": "d", "text": { "ar": "أن يختار المستخدم ألوان الموقع بنفسه", "en": "Users must pick the site's colours themselves" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "بعض المستخدمين لا يميزون الألوان، فنضيف نصًا أو أيقونة بجانب اللون.", "en": "Some users cannot tell colours apart, so we add text or an icon alongside the colour." }
+    },
+    {
+      "id": "ux30", "difficulty": "hard",
+      "q": { "ar": "ما فائدة اختبار «ضربة الخمس ثوانٍ» (Five-second test)؟", "en": "What is a five-second test for?" },
+      "options": [
+        { "id": "a", "text": { "ar": "قياس سرعة كتابة المستخدم", "en": "Measuring how fast users type" } },
+        { "id": "b", "text": { "ar": "اختبار سرعة الخادم", "en": "Testing the server's speed" } },
+        { "id": "c", "text": { "ar": "معرفة الانطباع الأول وما يتذكره المستخدم بعد رؤية الصفحة لوقت قصير", "en": "Learning the first impression and what users remember after seeing a page briefly" } },
+        { "id": "d", "text": { "ar": "حساب الوقت اللازم لإنهاء التصميم", "en": "Estimating how long the design will take" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "يُعرض التصميم خمس ثوانٍ ثم يُسأل المستخدم عن الصفحة، فيتضح هل الرسالة الأساسية واضحة.", "en": "The design is shown for five seconds, then users are asked about it, showing whether the main message is clear." }
     }
   ],
   "tasks": [

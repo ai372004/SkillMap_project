@@ -180,6 +180,186 @@
       ],
       "answer": "d",
       "explain": { "ar": "النموذج لم يكتشف أي حالة «نعم»، فالـ Recall لهذه الفئة = 0. مقاييس Precision و Recall تكشف ذلك، أما الدقة فتخفيه.", "en": "The model never finds a \"Yes\", so recall for that class is 0. Precision and recall show this; accuracy hides it." }
+    },
+    {
+      "id": "da16", "difficulty": "easy",
+      "q": { "ar": "ما المنوال (Mode) في مجموعة بيانات؟", "en": "What is the mode of a dataset?" },
+      "options": [
+        { "id": "a", "text": { "ar": "القيمة الأكثر تكرارًا", "en": "The value that appears most often" } },
+        { "id": "b", "text": { "ar": "أكبر قيمة", "en": "The largest value" } },
+        { "id": "c", "text": { "ar": "متوسط القيم", "en": "The average of the values" } },
+        { "id": "d", "text": { "ar": "الفرق بين أكبر وأصغر قيمة", "en": "The difference between the largest and smallest values" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "في 2، 3، 3، 5 المنوال هو 3.", "en": "In 2, 3, 3, 5 the mode is 3." }
+    },
+    {
+      "id": "da17", "difficulty": "easy",
+      "q": { "ar": "أي برنامج يُستخدم لبناء لوحات معلومات تفاعلية من البيانات؟", "en": "Which tool is used to build interactive dashboards from data?" },
+      "options": [
+        { "id": "a", "text": { "ar": "Photoshop", "en": "Photoshop" } },
+        { "id": "b", "text": { "ar": "Notepad", "en": "Notepad" } },
+        { "id": "c", "text": { "ar": "Power BI", "en": "Power BI" } },
+        { "id": "d", "text": { "ar": "Zoom", "en": "Zoom" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "Power BI وTableau من أشهر أدوات تصوير البيانات ولوحات المعلومات.", "en": "Power BI and Tableau are among the best-known tools for data visualisation and dashboards." }
+    },
+    {
+      "id": "da18", "difficulty": "easy",
+      "q": { "ar": "ما المقصود بتنظيف البيانات (Data Cleaning)؟", "en": "What is data cleaning?" },
+      "options": [
+        { "id": "a", "text": { "ar": "حذف كل البيانات القديمة", "en": "Deleting all old data" } },
+        { "id": "b", "text": { "ar": "إصلاح القيم الناقصة والمكررة والخاطئة قبل التحليل", "en": "Fixing missing, duplicate and wrong values before analysis" } },
+        { "id": "c", "text": { "ar": "ضغط ملف البيانات", "en": "Compressing the data file" } },
+        { "id": "d", "text": { "ar": "تلوين الجدول", "en": "Colouring the table" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "التحليل على بيانات غير نظيفة يعطي نتائج مضللة.", "en": "Analysis on unclean data gives misleading results." }
+    },
+    {
+      "id": "da19", "difficulty": "easy",
+      "q": { "ar": "أي نوع رسم مناسب لمقارنة قيم عدة فئات؟", "en": "Which chart suits comparing values across several categories?" },
+      "options": [
+        { "id": "a", "text": { "ar": "خط زمني", "en": "Line chart" } },
+        { "id": "b", "text": { "ar": "خريطة حرارية للعالم", "en": "World heat map" } },
+        { "id": "c", "text": { "ar": "رسم نقاط ثلاثي الأبعاد", "en": "3D scatter plot" } },
+        { "id": "d", "text": { "ar": "أعمدة (Bar chart)", "en": "Bar chart" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "الأعمدة تسهّل مقارنة الأطوال، مثل عدد الطلاب في كل مسار.", "en": "Bars make lengths easy to compare, such as the number of students in each track." }
+    },
+    {
+      "id": "da20", "difficulty": "easy",
+      "q": { "ar": "ماذا تفعل df.head() في pandas؟", "en": "What does df.head() do in pandas?" },
+      "options": [
+        { "id": "a", "text": { "ar": "تحذف أول صف", "en": "Deletes the first row" } },
+        { "id": "b", "text": { "ar": "تعرض أسماء الأعمدة فقط", "en": "Shows only the column names" } },
+        { "id": "c", "text": { "ar": "تعرض أول خمسة صفوف من الجدول", "en": "Shows the first five rows of the table" } },
+        { "id": "d", "text": { "ar": "تحسب متوسط كل عمود", "en": "Calculates the mean of each column" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "تُستخدم لإلقاء نظرة سريعة على البيانات بعد تحميلها.", "en": "It is used for a quick look at the data after loading it." }
+    },
+    {
+      "id": "da21", "difficulty": "medium",
+      "q": { "ar": "ما الانحراف المعياري (Standard Deviation)؟", "en": "What is the standard deviation?" },
+      "options": [
+        { "id": "a", "text": { "ar": "مقياس لمدى تشتت القيم حول المتوسط", "en": "A measure of how spread out values are around the mean" } },
+        { "id": "b", "text": { "ar": "القيمة الأكثر تكرارًا", "en": "The most frequent value" } },
+        { "id": "c", "text": { "ar": "عدد القيم الناقصة", "en": "The number of missing values" } },
+        { "id": "d", "text": { "ar": "أكبر قيمة ناقص أصغر قيمة", "en": "The largest value minus the smallest" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "انحراف صغير يعني أن القيم قريبة من المتوسط، وكبير يعني أنها متباعدة.", "en": "A small deviation means values are close to the mean; a large one means they are spread out." }
+    },
+    {
+      "id": "da22", "difficulty": "medium",
+      "q": { "ar": "في pandas، ماذا تفعل df.groupby(\"track\")[\"score\"].mean()؟", "en": "In pandas, what does df.groupby(\"track\")[\"score\"].mean() do?" },
+      "options": [
+        { "id": "a", "text": { "ar": "تحذف عمود track", "en": "Deletes the track column" } },
+        { "id": "b", "text": { "ar": "تحسب متوسط الدرجة لكل مسار", "en": "Calculates the average score for each track" } },
+        { "id": "c", "text": { "ar": "ترتب الجدول حسب الدرجة", "en": "Sorts the table by score" } },
+        { "id": "d", "text": { "ar": "تعدّ الصفوف في الجدول كله", "en": "Counts the rows in the whole table" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "groupby تقسم الصفوف إلى مجموعات، ثم تُطبَّق الدالة على كل مجموعة.", "en": "groupby splits rows into groups, then the function is applied to each group." }
+    },
+    {
+      "id": "da23", "difficulty": "medium",
+      "q": { "ar": "ما الذي يعرضه المدرج التكراري (Histogram)؟", "en": "What does a histogram show?" },
+      "options": [
+        { "id": "a", "text": { "ar": "العلاقة بين متغيرين", "en": "The relationship between two variables" } },
+        { "id": "b", "text": { "ar": "نسبة كل فئة من الكل", "en": "Each category's share of the whole" } },
+        { "id": "c", "text": { "ar": "تغير قيمة عبر الزمن", "en": "A value changing over time" } },
+        { "id": "d", "text": { "ar": "توزيع قيم متغير رقمي على فترات", "en": "How a numeric variable's values are distributed across ranges" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "يوضح أين تتجمع القيم، وهل التوزيع متماثل أم مائل.", "en": "It shows where values cluster and whether the distribution is symmetric or skewed." }
+    },
+    {
+      "id": "da24", "difficulty": "medium",
+      "q": { "ar": "في SQL، ماذا يعيد COUNT(DISTINCT user_id)؟", "en": "In SQL, what does COUNT(DISTINCT user_id) return?" },
+      "options": [
+        { "id": "a", "text": { "ar": "مجموع أرقام المستخدمين", "en": "The sum of the user ids" } },
+        { "id": "b", "text": { "ar": "عدد الصفوف كلها", "en": "The total number of rows" } },
+        { "id": "c", "text": { "ar": "عدد المستخدمين المختلفين دون تكرار", "en": "The number of different users, without repeats" } },
+        { "id": "d", "text": { "ar": "أكبر رقم مستخدم", "en": "The largest user id" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "DISTINCT يحذف التكرار قبل العد، فالطالب صاحب عدة محاولات يُعد مرة واحدة.", "en": "DISTINCT removes repeats before counting, so a student with several attempts counts once." }
+    },
+    {
+      "id": "da25", "difficulty": "medium",
+      "q": { "ar": "لماذا نوحّد مقياس البيانات (Normalization/Scaling) قبل بعض نماذج التعلم الآلي؟", "en": "Why scale data before some machine learning models?" },
+      "options": [
+        { "id": "a", "text": { "ar": "حتى لا يطغى متغير ذو أرقام كبيرة على متغير ذي أرقام صغيرة", "en": "So a variable with large numbers doesn't overpower one with small numbers" } },
+        { "id": "b", "text": { "ar": "لتقليل عدد الصفوف", "en": "To reduce the number of rows" } },
+        { "id": "c", "text": { "ar": "لتحويل الأرقام إلى نصوص", "en": "To turn numbers into text" } },
+        { "id": "d", "text": { "ar": "لحذف القيم الناقصة", "en": "To remove missing values" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "مثلًا الراتب بالآلاف والعمر بالعشرات، فنضعهما على مقياس متقارب.", "en": "For example, salary is in thousands and age in tens, so we put them on a similar scale." }
+    },
+    {
+      "id": "da26", "difficulty": "hard",
+      "q": { "ar": "ما الفرق بين الارتباط (Correlation) والسببية (Causation)؟", "en": "What is the difference between correlation and causation?" },
+      "options": [
+        { "id": "a", "text": { "ar": "لا فرق بينهما", "en": "There is no difference" } },
+        { "id": "b", "text": { "ar": "السببية أضعف دائمًا من الارتباط", "en": "Causation is always weaker than correlation" } },
+        { "id": "c", "text": { "ar": "الارتباط يعني أن المتغيرين يتغيران معًا، ولا يثبت أن أحدهما يسبب الآخر", "en": "Correlation means two variables move together; it doesn't prove one causes the other" } },
+        { "id": "d", "text": { "ar": "الارتباط يُحسب للنصوص فقط", "en": "Correlation is only for text" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "قد يكون هناك عامل ثالث يؤثر في الاثنين، ولإثبات السببية نحتاج تجربة مضبوطة.", "en": "A third factor may affect both; proving causation needs a controlled experiment." }
+    },
+    {
+      "id": "da27", "difficulty": "hard",
+      "q": { "ar": "ما الدقة (Precision) في نموذج تصنيف؟", "en": "What is precision in a classification model?" },
+      "options": [
+        { "id": "a", "text": { "ar": "نسبة كل التوقعات الصحيحة من كل البيانات", "en": "The share of all correct predictions out of all data" } },
+        { "id": "b", "text": { "ar": "عدد الصفوف في بيانات الاختبار", "en": "The number of rows in the test data" } },
+        { "id": "c", "text": { "ar": "سرعة النموذج", "en": "How fast the model runs" } },
+        { "id": "d", "text": { "ar": "من بين ما توقعه النموذج «نعم»، نسبة ما كان «نعم» فعلًا", "en": "Of everything the model predicted \"Yes\", the share that really was \"Yes\"" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "وتكملها الاستدعاء (Recall): من بين كل «نعم» الحقيقية، كم نسبة ما اكتشفه النموذج.", "en": "Recall complements it: of all the real \"Yes\" cases, the share the model found." }
+    },
+    {
+      "id": "da28", "difficulty": "hard",
+      "q": { "ar": "لماذا يُستخدم التحقق المتقاطع (Cross-validation)؟", "en": "Why is cross-validation used?" },
+      "options": [
+        { "id": "a", "text": { "ar": "لتقييم النموذج على عدة تقسيمات للبيانات فتكون النتيجة أكثر ثباتًا", "en": "To evaluate the model on several splits of the data so the result is more reliable" } },
+        { "id": "b", "text": { "ar": "لتسريع التدريب", "en": "To speed up training" } },
+        { "id": "c", "text": { "ar": "لحذف الأعمدة غير المهمة", "en": "To remove unimportant columns" } },
+        { "id": "d", "text": { "ar": "لتحويل البيانات إلى رسم بياني", "en": "To turn the data into a chart" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "بدل تقسيم واحد قد يكون محظوظًا، تُقسم البيانات إلى أجزاء ويُختبر النموذج على كل جزء.", "en": "Instead of one split that may be lucky, the data is divided into folds and the model is tested on each." }
+    },
+    {
+      "id": "da29", "difficulty": "hard",
+      "q": { "ar": "في SQL، ما الفرق بين LEFT JOIN وINNER JOIN؟", "en": "In SQL, what is the difference between LEFT JOIN and INNER JOIN?" },
+      "options": [
+        { "id": "a", "text": { "ar": "لا فرق بينهما", "en": "There is no difference" } },
+        { "id": "b", "text": { "ar": "LEFT JOIN يعيد كل صفوف الجدول الأيسر حتى بلا تطابق، وINNER JOIN يعيد المتطابق فقط", "en": "LEFT JOIN returns every row of the left table even without a match; INNER JOIN returns only matches" } },
+        { "id": "c", "text": { "ar": "INNER JOIN أسرع دائمًا ويعيد كل الصفوف", "en": "INNER JOIN is always faster and returns every row" } },
+        { "id": "d", "text": { "ar": "LEFT JOIN يحذف الصفوف غير المتطابقة", "en": "LEFT JOIN deletes rows that don't match" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "مثلًا LEFT JOIN يُظهر كل الطلاب حتى من لم يحل أي اختبار، بقيم فارغة لنتائجه.", "en": "For example, LEFT JOIN shows every student, even those with no test yet, with empty results." }
+    },
+    {
+      "id": "da30", "difficulty": "hard",
+      "q": { "ar": "ما المقصود بتسريب البيانات (Data Leakage) عند بناء نموذج؟", "en": "What is data leakage when building a model?" },
+      "options": [
+        { "id": "a", "text": { "ar": "سرقة البيانات من الخادم", "en": "Data being stolen from the server" } },
+        { "id": "b", "text": { "ar": "حذف البيانات بالخطأ", "en": "Deleting data by mistake" } },
+        { "id": "c", "text": { "ar": "استخدام معلومة في التدريب لن تكون متاحة عند التوقع الحقيقي، فيبدو النموذج أفضل مما هو", "en": "Using information during training that won't be available at real prediction time, so the model looks better than it is" } },
+        { "id": "d", "text": { "ar": "تكرار الصفوف في البيانات", "en": "Repeated rows in the data" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "مثلًا تدريب نموذج يتوقع النجاح باستخدام عمود الدرجة النهائية نفسها.", "en": "For example, training a model to predict passing using the final grade column itself." }
     }
   ],
   "tasks": [

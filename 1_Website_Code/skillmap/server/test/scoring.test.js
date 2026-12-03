@@ -7,6 +7,7 @@ import {
   explainTrack,
   levelFromPercent,
   levelRetakeAt,
+  pickLevelTest,
   scoreLevelTest,
   scoreTrackQuiz,
   ScoringError,
@@ -58,29 +59,51 @@ test('level thresholds', () => {
   assert.equal(levelFromPercent(100), 'advanced');
 });
 
+test('every track has a bank of 10 questions per difficulty', () => {
+  for (const track of TRACK_IDS) {
+    const counts = {};
+    for (const q of getTrackContent(track).levelTest) counts[q.difficulty] = (counts[q.difficulty] || 0) + 1;
+    assert.deepEqual(counts, { easy: 10, medium: 10, hard: 10 }, track);
+  }
+});
+
+test('an attempt draws 5 questions of each difficulty, the same ones for the same seed', () => {
+  for (const track of TRACK_IDS) {
+    const a = pickLevelTest(track, 'student-1:attempt-0');
+    assert.equal(a.length, 15);
+    assert.deepEqual(a.map((q) => q.difficulty), [...Array(5).fill('easy'), ...Array(5).fill('medium'), ...Array(5).fill('hard')]);
+    assert.equal(new Set(a.map((q) => q.id)).size, 15);
+    assert.deepEqual(pickLevelTest(track, 'student-1:attempt-0').map((q) => q.id), a.map((q) => q.id));
+  }
+  // Different attempts get different sets.
+  const sets = new Set(Array.from({ length: 10 }, (_, i) => pickLevelTest('frontend', `s:${i}`).map((q) => q.id).sort().join()));
+  assert.ok(sets.size > 1);
+});
+
 test('level test: all correct is advanced, all wrong is beginner', () => {
   for (const track of TRACK_IDS) {
-    const questions = getTrackContent(track).levelTest;
+    const questions = pickLevelTest(track, 'seed');
     const right = Object.fromEntries(questions.map((q) => [q.id, q.answer]));
     const wrong = Object.fromEntries(questions.map((q) => [q.id, q.options.find((o) => o.id !== q.answer).id]));
 
-    const best = scoreLevelTest(track, right);
+    const best = scoreLevelTest(track, right, questions);
     assert.equal(best.percent, 100);
     assert.equal(best.level, 'advanced');
     assert.equal(best.maxScore, 30);
+    assert.equal(best.total, 15);
 
-    const worst = scoreLevelTest(track, wrong);
+    const worst = scoreLevelTest(track, wrong, questions);
     assert.equal(worst.percent, 0);
     assert.equal(worst.level, 'beginner');
   }
 });
 
 test('level test weights hard questions more', () => {
-  const questions = getTrackContent('data').levelTest;
+  const questions = pickLevelTest('data', 'seed');
   const onlyEasy = Object.fromEntries(
     questions.map((q) => [q.id, q.difficulty === 'easy' ? q.answer : q.options.find((o) => o.id !== q.answer).id])
   );
-  const result = scoreLevelTest('data', onlyEasy);
+  const result = scoreLevelTest('data', onlyEasy, questions);
   assert.equal(result.correctCount, 5);
   assert.equal(result.weightedScore, 5);
   assert.equal(result.percent, 17);

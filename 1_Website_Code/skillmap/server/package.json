@@ -11,6 +11,7 @@
     "db:seed": "node src/scripts/db.js seed",
     "db:setup": "node src/scripts/db.js setup",
     "create-admin": "node src/scripts/createAdmin.js",
+    "sample-data": "node src/scripts/sampleData.js",
     "test": "node --test"
   },
   "engines": {

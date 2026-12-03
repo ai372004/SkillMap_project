@@ -15,7 +15,7 @@ import {
   publicLevelTest,
   publicTrackQuiz,
 } from './content.js';
-import { explainTrack, levelRetakeAt, scoreLevelTest, scoreTrackQuiz, ScoringError } from '../../server/src/services/scoring.js';
+import { explainTrack, levelRetakeAt, pickLevelTest, scoreLevelTest, scoreTrackQuiz, ScoringError } from '../../server/src/services/scoring.js';
 import { computeBadges } from '../../server/src/services/badges.js';
 import { planSummary } from '../../server/src/services/plan.js';
 import { toCsv } from '../../server/src/utils/csv.js';
@@ -313,13 +313,20 @@ function assertCanTakeLevelTest(db, user, track) {
   }
 }
 
+// Same rule as the real server: the student, the track and the attempt number
+// decide which 15 questions of the bank are drawn.
+function nextLevelTest(db, user, track) {
+  const attempt = db.levelResults.filter((r) => r.user === user.id && r.track === track).length;
+  return pickLevelTest(track, `demo:${user.id}:${track}:${attempt}`);
+}
+
 route(
   'GET',
   '/tracks/:track/level-test',
   ({ db, user, params }) => {
     if (!isTrack(params.track)) throw notFound('UNKNOWN_TRACK', 'Unknown track');
     assertCanTakeLevelTest(db, user, params.track);
-    return { track: getTrack(params.track), questions: publicLevelTest(params.track) };
+    return { track: getTrack(params.track), questions: publicLevelTest(params.track, nextLevelTest(db, user, params.track)) };
   },
   'user'
 );
@@ -330,7 +337,7 @@ route(
   ({ db, user, params, body }) => {
     if (!isTrack(params.track)) throw notFound('UNKNOWN_TRACK', 'Unknown track');
     assertCanTakeLevelTest(db, user, params.track);
-    const { review, ...result } = scoreLevelTest(params.track, body?.answers);
+    const { review, ...result } = scoreLevelTest(params.track, body?.answers, nextLevelTest(db, user, params.track));
     const at = now();
     const saved = { id: newId(db), user: user.id, track: params.track, ...result, createdAt: at, updatedAt: at };
     db.levelResults.push(saved);

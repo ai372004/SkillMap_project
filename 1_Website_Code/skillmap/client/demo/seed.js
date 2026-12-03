@@ -3,7 +3,7 @@
 // Answers are picked to steer each student to a track and a level, then scored
 // by the server's own scoring code.
 import { TRACK_IDS, TRACK_QUIZ, getTrackContent, isTrack } from './content.js';
-import { scoreLevelTest, scoreTrackQuiz } from '../../server/src/services/scoring.js';
+import { pickLevelTest, scoreLevelTest, scoreTrackQuiz } from '../../server/src/services/scoring.js';
 
 export const DEMO_ADMIN = { email: 'admin@skillmap.test', password: 'admin1234' };
 export const DEMO_STUDENT = { email: 'omar@example.com', password: 'student123' };
@@ -44,9 +44,9 @@ function quizAnswersFor(track) {
 }
 
 // Right answers on roughly `skill` of the questions, spread across the test.
-function levelAnswersFor(track, skill) {
+function levelAnswersFor(questions, skill) {
   return Object.fromEntries(
-    getTrackContent(track).levelTest.map((q, i) => {
+    questions.map((q, i) => {
       const right = (i * 7) % 10 < skill * 10;
       const wrong = q.options.find((o) => o.id !== q.answer);
       return [q.id, right ? q.answer : wrong.id];
@@ -112,7 +112,8 @@ export function seedDemo() {
     if (!reached('level')) return;
 
     const chosen = user.chosenTrack;
-    const { review: _review, ...level } = scoreLevelTest(chosen, levelAnswersFor(chosen, skill));
+    const drawn = pickLevelTest(chosen, `seed:${email}`);
+    const { review: _review, ...level } = scoreLevelTest(chosen, levelAnswersFor(drawn, skill), drawn);
     const levelAt = step();
     db.levelResults.push({ id: id(), user: userId, track: chosen, ...level, createdAt: levelAt, updatedAt: levelAt });
     if (!reached('plan')) return;

@@ -20,6 +20,9 @@ services:
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 7d
+      # Ten sample students for the first demo; see DEPLOY.md to remove them later.
+      - key: SAMPLE_DATA_ON_START
+        value: "true"
       - key: DATABASE_URL
         sync: false   # paste the PostgreSQL connection string (Neon) in the dashboard
       - key: CLIENT_URL

@@ -87,7 +87,7 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
   test('the tables hold the content, and setting up again changes nothing', async () => {
     const count = async (table) => (await query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n;
     const before = { tracks: await count('tracks'), options: await count('level_options'), steps: await count('plan_steps') };
-    assert.deepEqual(before, { tracks: 4, options: 240, steps: 48 });
+    assert.deepEqual(before, { tracks: 4, options: 480, steps: 48 });
 
     await migrate();
     await seed();
@@ -156,6 +156,9 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
   test('level test hides answers, then scores and returns a plan', async () => {
     const test1 = await request(app).get('/api/tracks/data/level-test').set('Authorization', `Bearer ${studentToken}`).expect(200);
     assert.equal(test1.body.questions.length, 15);
+    // Reloading the page keeps the same questions (and the answers saved for them).
+    const reload = await request(app).get('/api/tracks/data/level-test').set('Authorization', `Bearer ${studentToken}`).expect(200);
+    assert.deepEqual(reload.body.questions.map((q) => q.id), test1.body.questions.map((q) => q.id));
     for (const q of test1.body.questions) {
       assert.equal(q.answer, undefined);
       assert.equal(q.explain, undefined);
@@ -167,8 +170,14 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     assert.equal(early.body.track.id, 'data');
     await request(app).put('/api/me/plan/steps/s1').set('Authorization', `Bearer ${studentToken}`).send({ done: true }).expect(400);
 
-    const questions = content.getTrackContent('data').levelTest;
+    // Answers only the 15 questions served (from the bank of 30): every easy and medium right, every hard wrong.
+    const served = new Set(test1.body.questions.map((q) => q.id));
+    const questions = content.getTrackContent('data').levelTest.filter((q) => served.has(q.id));
+    assert.equal(questions.length, 15);
     const answers = Object.fromEntries(questions.map((q) => [q.id, q.difficulty === 'hard' ? q.options.find((o) => o.id !== q.answer).id : q.answer]));
+    const short = { ...answers };
+    delete short[questions[0].id];
+    await request(app).post('/api/tracks/data/level-test/submit').set('Authorization', `Bearer ${studentToken}`).send({ answers: short }).expect(400);
     const res = await request(app).post('/api/tracks/data/level-test/submit').set('Authorization', `Bearer ${studentToken}`).send({ answers }).expect(201);
     assert.equal(res.body.result.percent, 50);
     assert.equal(res.body.result.level, 'intermediate');
@@ -410,6 +419,28 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
       .send({ currentPassword: temp, newPassword: 'mynewpass9' })
       .expect(200);
     assert.equal(changed.body.user.mustChangePassword, false);
+  });
+
+  test('the sample students fill every stage of the journey, once, and can be removed', async () => {
+    const { addSampleStudents, removeSampleStudents, SAMPLE_EMAILS } = await import('../src/services/sampleData.js');
+    const quiet = { log: { log: () => {} } };
+    const auth = { Authorization: `Bearer ${adminToken}` };
+    await removeSampleStudents(quiet); // an earlier test may have registered one of these emails
+    const before = (await request(app).get('/api/admin/stats').set(auth).expect(200)).body.funnel;
+
+    assert.equal(await addSampleStudents(quiet), 10);
+    assert.equal(await addSampleStudents(quiet), 0, 'running it again adds nobody');
+    const after = (await request(app).get('/api/admin/stats').set(auth).expect(200)).body.funnel;
+    assert.deepEqual(
+      Object.fromEntries(Object.keys(before).map((k) => [k, after[k] - before[k]])),
+      { registered: 10, trackQuiz: 8, levelTest: 6, submitted: 3, approved: 1 }
+    );
+    // They sign in like real students.
+    await request(app).post('/api/auth/login').send({ email: 'omar@example.com', password: 'student123' }).expect(200);
+
+    assert.equal(await removeSampleStudents(quiet), 10);
+    const left = await query('SELECT count(*)::int AS n FROM users WHERE email = ANY($1)', [SAMPLE_EMAILS]);
+    assert.equal(left.rows[0].n, 0);
   });
 
   test('the database itself refuses bad data', async () => {

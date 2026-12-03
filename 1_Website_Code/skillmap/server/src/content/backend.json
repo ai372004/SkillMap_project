@@ -180,6 +180,186 @@
       ],
       "answer": "a",
       "explain": { "ar": "وبذلك لا تُرفع الأسرار إلى GitHub، ويمكن تغييرها لكل بيئة تشغيل.", "en": "That way secrets never reach GitHub and can differ per environment." }
+    },
+    {
+      "id": "be16", "difficulty": "easy",
+      "q": { "ar": "أي فعل HTTP يُستخدم عادة لإنشاء بيانات جديدة؟", "en": "Which HTTP method is usually used to create new data?" },
+      "options": [
+        { "id": "a", "text": { "ar": "GET", "en": "GET" } },
+        { "id": "b", "text": { "ar": "DELETE", "en": "DELETE" } },
+        { "id": "c", "text": { "ar": "HEAD", "en": "HEAD" } },
+        { "id": "d", "text": { "ar": "POST", "en": "POST" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "POST يرسل بيانات جديدة إلى الخادم، مثل إنشاء حساب.", "en": "POST sends new data to the server, such as creating an account." }
+    },
+    {
+      "id": "be17", "difficulty": "easy",
+      "q": { "ar": "ما صيغة البيانات الأكثر استخدامًا في واجهات REST؟", "en": "Which data format is most used in REST APIs?" },
+      "options": [
+        { "id": "a", "text": { "ar": "JSON", "en": "JSON" } },
+        { "id": "b", "text": { "ar": "PNG", "en": "PNG" } },
+        { "id": "c", "text": { "ar": "MP3", "en": "MP3" } },
+        { "id": "d", "text": { "ar": "DOCX", "en": "DOCX" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "JSON صيغة نصية خفيفة تقرؤها أغلب لغات البرمجة بسهولة.", "en": "JSON is a light text format that most programming languages read easily." }
+    },
+    {
+      "id": "be18", "difficulty": "easy",
+      "q": { "ar": "ماذا يعني رمز الحالة HTTP 500؟", "en": "What does HTTP status code 500 mean?" },
+      "options": [
+        { "id": "a", "text": { "ar": "تم الطلب بنجاح", "en": "The request succeeded" } },
+        { "id": "b", "text": { "ar": "حدث خطأ غير متوقع في الخادم", "en": "An unexpected error happened on the server" } },
+        { "id": "c", "text": { "ar": "الصفحة غير موجودة", "en": "The page was not found" } },
+        { "id": "d", "text": { "ar": "يجب تسجيل الدخول", "en": "You must log in" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "رموز 5xx أخطاء من الخادم، ورموز 4xx أخطاء في الطلب نفسه.", "en": "5xx codes are server errors; 4xx codes are errors in the request itself." }
+    },
+    {
+      "id": "be19", "difficulty": "easy",
+      "q": { "ar": "ما الأمر في SQL الذي يضيف صفًا جديدًا إلى جدول؟", "en": "Which SQL command adds a new row to a table?" },
+      "options": [
+        { "id": "a", "text": { "ar": "ADD ROW", "en": "ADD ROW" } },
+        { "id": "b", "text": { "ar": "UPDATE", "en": "UPDATE" } },
+        { "id": "c", "text": { "ar": "INSERT INTO", "en": "INSERT INTO" } },
+        { "id": "d", "text": { "ar": "CREATE ROW", "en": "CREATE ROW" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "INSERT INTO اسم_الجدول (الأعمدة) VALUES (القيم).", "en": "INSERT INTO table_name (columns) VALUES (values)." }
+    },
+    {
+      "id": "be20", "difficulty": "easy",
+      "q": { "ar": "ما وظيفة npm في مشاريع Node.js؟", "en": "What is npm used for in Node.js projects?" },
+      "options": [
+        { "id": "a", "text": { "ar": "تصميم الواجهات", "en": "Designing interfaces" } },
+        { "id": "b", "text": { "ar": "تشغيل قواعد البيانات", "en": "Running databases" } },
+        { "id": "c", "text": { "ar": "كتابة ملفات CSS", "en": "Writing CSS files" } },
+        { "id": "d", "text": { "ar": "تثبيت المكتبات وإدارتها وتشغيل أوامر المشروع", "en": "Installing and managing libraries and running project scripts" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "ملف package.json يحفظ المكتبات التي يحتاجها المشروع وأوامره.", "en": "The package.json file lists the libraries a project needs and its scripts." }
+    },
+    {
+      "id": "be21", "difficulty": "medium",
+      "q": { "ar": "ما المفتاح الأجنبي (Foreign Key) في قاعدة البيانات؟", "en": "What is a foreign key in a database?" },
+      "options": [
+        { "id": "a", "text": { "ar": "عمود يشير إلى المفتاح الأساسي في جدول آخر ليربط الجدولين", "en": "A column that points to the primary key of another table, linking them" } },
+        { "id": "b", "text": { "ar": "كلمة مرور لقاعدة البيانات", "en": "A password for the database" } },
+        { "id": "c", "text": { "ar": "عمود يُكتب بلغة أجنبية", "en": "A column written in a foreign language" } },
+        { "id": "d", "text": { "ar": "نسخة احتياطية من الجدول", "en": "A backup copy of the table" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "المفتاح الأجنبي يمنع مثلًا حفظ تسليم لطالب غير موجود.", "en": "A foreign key stops, for example, saving a submission for a student who doesn't exist." }
+    },
+    {
+      "id": "be22", "difficulty": "medium",
+      "q": { "ar": "ما فائدة الأمر JOIN في SQL؟", "en": "What is JOIN used for in SQL?" },
+      "options": [
+        { "id": "a", "text": { "ar": "حذف جدولين معًا", "en": "Deleting two tables together" } },
+        { "id": "b", "text": { "ar": "جمع بيانات من أكثر من جدول بناءً على عمود مشترك", "en": "Combining data from several tables based on a shared column" } },
+        { "id": "c", "text": { "ar": "دمج قاعدتي بيانات في واحدة", "en": "Merging two databases into one" } },
+        { "id": "d", "text": { "ar": "ترتيب النتائج", "en": "Sorting the results" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "مثلًا نربط جدول التسليمات بجدول الطلاب لعرض اسم كل طالب مع تسليمه.", "en": "For example we join submissions with students to show each student's name with their work." }
+    },
+    {
+      "id": "be23", "difficulty": "medium",
+      "q": { "ar": "ما المعاملة (Transaction) في قاعدة البيانات؟", "en": "What is a transaction in a database?" },
+      "options": [
+        { "id": "a", "text": { "ar": "عملية دفع إلكتروني", "en": "An electronic payment" } },
+        { "id": "b", "text": { "ar": "نسخ الجدول إلى ملف", "en": "Copying a table to a file" } },
+        { "id": "c", "text": { "ar": "مجموعة أوامر تُنفَّذ كلها معًا أو لا يُنفَّذ منها شيء", "en": "A group of commands that all run together or none run at all" } },
+        { "id": "d", "text": { "ar": "أمر لحذف قاعدة البيانات", "en": "A command that deletes the database" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "لو فشل أمر واحد داخل المعاملة، تُلغى كل الأوامر فلا تبقى البيانات ناقصة.", "en": "If one command in the transaction fails, all of them are undone, so data is never left half-saved." }
+    },
+    {
+      "id": "be24", "difficulty": "medium",
+      "q": { "ar": "لماذا نستخدم CORS في الخادم؟", "en": "Why do servers use CORS?" },
+      "options": [
+        { "id": "a", "text": { "ar": "لتسريع الاستجابة", "en": "To speed up responses" } },
+        { "id": "b", "text": { "ar": "لضغط الصور", "en": "To compress images" } },
+        { "id": "c", "text": { "ar": "لتشفير قاعدة البيانات", "en": "To encrypt the database" } },
+        { "id": "d", "text": { "ar": "لتحديد المواقع المسموح لها بطلب البيانات من الخادم عبر المتصفح", "en": "To control which websites may request data from the server through the browser" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "المتصفح يمنع الطلبات من موقع لآخر إلا إذا سمح الخادم بذلك.", "en": "Browsers block requests from one site to another unless the server allows them." }
+    },
+    {
+      "id": "be25", "difficulty": "medium",
+      "q": { "ar": "ما الفرق بين المصادقة (Authentication) والتفويض (Authorization)؟", "en": "What is the difference between authentication and authorization?" },
+      "options": [
+        { "id": "a", "text": { "ar": "المصادقة: من أنت؟ والتفويض: ماذا يُسمح لك أن تفعل؟", "en": "Authentication: who are you? Authorization: what are you allowed to do?" } },
+        { "id": "b", "text": { "ar": "لا فرق بينهما", "en": "There is no difference" } },
+        { "id": "c", "text": { "ar": "المصادقة للمشرف والتفويض للطالب", "en": "Authentication is for admins; authorization is for students" } },
+        { "id": "d", "text": { "ar": "التفويض يحدث قبل المصادقة دائمًا", "en": "Authorization always happens before authentication" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "مثلًا: تسجيل الدخول مصادقة، ومنع الطالب من لوحة المشرف تفويض.", "en": "For example, logging in is authentication; keeping students out of the admin dashboard is authorization." }
+    },
+    {
+      "id": "be26", "difficulty": "hard",
+      "q": { "ar": "كيف تمنع الاستعلامات ذات المعاملات (Parameterized Queries) هجوم SQL Injection؟", "en": "How do parameterized queries prevent SQL injection?" },
+      "options": [
+        { "id": "a", "text": { "ar": "بتشفير قاعدة البيانات", "en": "By encrypting the database" } },
+        { "id": "b", "text": { "ar": "بإرسال القيم منفصلة عن نص الاستعلام فلا تُنفَّذ كأوامر", "en": "By sending values separately from the query text so they are never run as commands" } },
+        { "id": "c", "text": { "ar": "بحذف الحروف العربية من المدخلات", "en": "By removing Arabic letters from the input" } },
+        { "id": "d", "text": { "ar": "بإبطاء الطلبات", "en": "By slowing requests down" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "نكتب $1 و$2 في الاستعلام، وتصل القيم إلى قاعدة البيانات كبيانات فقط.", "en": "We write $1 and $2 in the query, and the values reach the database as data only." }
+    },
+    {
+      "id": "be27", "difficulty": "hard",
+      "q": { "ar": "ما المقصود بتحديد معدل الطلبات (Rate Limiting)؟", "en": "What is rate limiting?" },
+      "options": [
+        { "id": "a", "text": { "ar": "ترتيب الطلبات حسب الأهمية", "en": "Sorting requests by importance" } },
+        { "id": "b", "text": { "ar": "تحديد سرعة الإنترنت للمستخدم", "en": "Limiting the user's internet speed" } },
+        { "id": "c", "text": { "ar": "حد أقصى لعدد الطلبات من نفس المصدر خلال فترة زمنية", "en": "A maximum number of requests from the same source in a time window" } },
+        { "id": "d", "text": { "ar": "حساب تكلفة كل طلب", "en": "Calculating the cost of each request" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "يحمي من تخمين كلمات المرور وإغراق الخادم بالطلبات.", "en": "It protects against password guessing and flooding the server with requests." }
+    },
+    {
+      "id": "be28", "difficulty": "hard",
+      "q": { "ar": "ما الفهرس الجزئي (Partial Index) في PostgreSQL؟", "en": "What is a partial index in PostgreSQL?" },
+      "options": [
+        { "id": "a", "text": { "ar": "فهرس على نصف أعمدة الجدول", "en": "An index on half of the table's columns" } },
+        { "id": "b", "text": { "ar": "فهرس مؤقت يُحذف عند إعادة التشغيل", "en": "A temporary index deleted on restart" } },
+        { "id": "c", "text": { "ar": "فهرس لا يمكن استخدامه في البحث", "en": "An index that cannot be used for searches" } },
+        { "id": "d", "text": { "ar": "فهرس على الصفوف التي تحقق شرطًا فقط، فيكون أصغر وأسرع", "en": "An index on only the rows that match a condition, making it smaller and faster" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "مثلًا فهرس على التسليمات التي لم يرها الطالب بعد فقط.", "en": "For example, an index only on submissions the student hasn't seen yet." }
+    },
+    {
+      "id": "be29", "difficulty": "hard",
+      "q": { "ar": "لماذا تُستخدم خوارزمية bcrypt لكلمات المرور بدل SHA-256 العادية؟", "en": "Why is bcrypt used for passwords instead of plain SHA-256?" },
+      "options": [
+        { "id": "a", "text": { "ar": "لأنها بطيئة عن قصد ومعها ملح عشوائي، فيصعب التخمين بالقوة", "en": "Because it is slow on purpose and adds a random salt, making brute-force guessing hard" } },
+        { "id": "b", "text": { "ar": "لأنها أسرع من SHA-256", "en": "Because it is faster than SHA-256" } },
+        { "id": "c", "text": { "ar": "لأنها تسمح باسترجاع كلمة المرور الأصلية", "en": "Because it lets you recover the original password" } },
+        { "id": "d", "text": { "ar": "لأنها لا تحتاج مكتبة", "en": "Because it needs no library" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "السرعة ميزة في أغلب الخوارزميات، لكنها عيب عند حماية كلمات المرور.", "en": "Speed is a feature in most algorithms but a weakness when protecting passwords." }
+    },
+    {
+      "id": "be30", "difficulty": "hard",
+      "q": { "ar": "ما الهدف من إصدار رقم مع رمز JWT (مثل token_version) في الخادم؟", "en": "Why store a version number with a JWT (such as token_version) on the server?" },
+      "options": [
+        { "id": "a", "text": { "ar": "لمعرفة عدد مرات تسجيل الدخول", "en": "To count how many times the user logged in" } },
+        { "id": "b", "text": { "ar": "لإيقاف كل الرموز القديمة فور تغيير كلمة المرور", "en": "To stop all old tokens as soon as the password changes" } },
+        { "id": "c", "text": { "ar": "لتسريع التحقق من الرمز", "en": "To make token checks faster" } },
+        { "id": "d", "text": { "ar": "لتحديد لغة المستخدم", "en": "To store the user's language" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "رمز JWT صالح حتى ينتهي، فرقم الإصدار يسمح بإلغائه مبكرًا عند الحاجة.", "en": "A JWT stays valid until it expires, so a version number lets the server cancel it early when needed." }
     }
   ],
   "tasks": [

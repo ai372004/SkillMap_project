@@ -6,7 +6,8 @@ import * as results from '../db/results.js';
 import * as submissions from '../db/submissions.js';
 import * as planProgress from '../db/planProgress.js';
 import { findTask, getTrack, getTrackContent, isTrack, publicLevelTest } from '../content/index.js';
-import { explainTrack, scoreLevelTest, scoreTrackQuiz } from '../services/scoring.js';
+import { explainTrack, pickLevelTest, scoreLevelTest, scoreTrackQuiz } from '../services/scoring.js';
+import { env } from '../config/env.js';
 import { badRequest, notFound } from '../utils/httpError.js';
 import { computeBadges } from '../services/badges.js';
 import { planSummary } from '../services/plan.js';
@@ -62,19 +63,31 @@ router.put('/me/track', async (req, res) => {
 
 // ---- Level test ----
 
+// The questions of the student's next attempt in a track. The same student,
+// track and attempt number always draw the same questions, so reloading the
+// page keeps them; the next attempt draws a new set. The secret keeps the
+// choice from being worked out ahead of time.
+async function nextLevelTest(userId, track) {
+  const attempt = await results.levelAttemptCount(userId, track);
+  return pickLevelTest(track, `${env.jwtSecret}:${userId}:${track}:${attempt}`);
+}
+
 router.get('/tracks/:track/level-test', async (req, res) => {
-  assertTrack(req.params.track);
-  await results.assertCanTakeLevelTest(req.user.id, req.params.track);
-  res.json({ track: getTrack(req.params.track), questions: publicLevelTest(req.params.track) });
+  const { track } = req.params;
+  assertTrack(track);
+  await results.assertCanTakeLevelTest(req.user.id, track);
+  const questions = await nextLevelTest(req.user.id, track);
+  res.json({ track: getTrack(track), questions: publicLevelTest(track, questions) });
 });
 
 router.post('/tracks/:track/level-test/submit', async (req, res) => {
   const { track } = req.params;
   assertTrack(track);
   await results.assertCanTakeLevelTest(req.user.id, track);
-  const scored = scoreLevelTest(track, req.body?.answers);
+  const questions = await nextLevelTest(req.user.id, track);
+  const scored = scoreLevelTest(track, req.body?.answers, questions);
   // Checked again inside the transaction, in case two submits arrive together.
-  const result = await results.saveLevelResult(req.user.id, track, scored, getTrackContent(track).levelTest);
+  const result = await results.saveLevelResult(req.user.id, track, scored, questions);
   res.status(201).json({ result, review: scored.review });
 });
 

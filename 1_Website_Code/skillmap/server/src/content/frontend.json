@@ -180,6 +180,186 @@
       ],
       "answer": "a",
       "explain": { "ar": "map تنشئ مصفوفة جديدة بنتيجة الدالة على كل عنصر ولا تغيّر الأصلية.", "en": "map creates a new array with the function applied to each item and leaves the original unchanged." }
+    },
+    {
+      "id": "fe16", "difficulty": "easy",
+      "q": { "ar": "أي وسم HTML يُستخدم لعرض صورة؟", "en": "Which HTML tag displays an image?" },
+      "options": [
+        { "id": "a", "text": { "ar": "<picture-src>", "en": "<picture-src>" } },
+        { "id": "b", "text": { "ar": "<img>", "en": "<img>" } },
+        { "id": "c", "text": { "ar": "<image>", "en": "<image>" } },
+        { "id": "d", "text": { "ar": "<src>", "en": "<src>" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "الوسم img يعرض الصورة، ويحتاج الخاصية src للمسار والخاصية alt لوصفها.", "en": "The img tag shows an image; it needs src for the path and alt to describe it." }
+    },
+    {
+      "id": "fe17", "difficulty": "easy",
+      "q": { "ar": "ما وظيفة الخاصية alt في وسم الصورة؟", "en": "What does the alt attribute on an image do?" },
+      "options": [
+        { "id": "a", "text": { "ar": "نص بديل يصف الصورة لقارئ الشاشة أو إذا لم تظهر الصورة", "en": "Alternative text describing the image for screen readers or when it fails to load" } },
+        { "id": "b", "text": { "ar": "تحدد عرض الصورة", "en": "Sets the image width" } },
+        { "id": "c", "text": { "ar": "تغيّر لون الصورة", "en": "Changes the image colour" } },
+        { "id": "d", "text": { "ar": "تجعل الصورة رابطًا", "en": "Makes the image a link" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "النص البديل مهم لإمكانية الوصول ولمحركات البحث.", "en": "Alternative text matters for accessibility and for search engines." }
+    },
+    {
+      "id": "fe18", "difficulty": "easy",
+      "q": { "ar": "أين يُكتب كود JavaScript عادة داخل صفحة HTML؟", "en": "Where is JavaScript usually added to an HTML page?" },
+      "options": [
+        { "id": "a", "text": { "ar": "داخل وسم <style>", "en": "Inside a <style> tag" } },
+        { "id": "b", "text": { "ar": "داخل وسم <title>", "en": "Inside the <title> tag" } },
+        { "id": "c", "text": { "ar": "داخل وسم <script> أو في ملف منفصل يُربط به", "en": "Inside a <script> tag or in a separate file linked with it" } },
+        { "id": "d", "text": { "ar": "داخل وسم <head> كنص عادي", "en": "As plain text inside <head>" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "الوسم script يحمل الكود أو يشير إلى ملف .js خارجي عبر src.", "en": "The script tag holds code or points to an external .js file through src." }
+    },
+    {
+      "id": "fe19", "difficulty": "easy",
+      "q": { "ar": "أي خاصية CSS تتحكم في المسافة داخل العنصر بين محتواه وحدوده؟", "en": "Which CSS property controls the space inside an element between its content and its border?" },
+      "options": [
+        { "id": "a", "text": { "ar": "margin", "en": "margin" } },
+        { "id": "b", "text": { "ar": "border", "en": "border" } },
+        { "id": "c", "text": { "ar": "gap", "en": "gap" } },
+        { "id": "d", "text": { "ar": "padding", "en": "padding" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "padding مسافة داخلية، وmargin مسافة خارج حدود العنصر.", "en": "padding is space inside the element; margin is space outside its border." }
+    },
+    {
+      "id": "fe20", "difficulty": "easy",
+      "q": { "ar": "ماذا تطبع الدالة console.log؟", "en": "What does console.log do?" },
+      "options": [
+        { "id": "a", "text": { "ar": "تعرض قيمة في وحدة التحكم (Console) في المتصفح للمساعدة في تتبع الكود", "en": "Shows a value in the browser console to help trace the code" } },
+        { "id": "b", "text": { "ar": "تحفظ ملفًا على الجهاز", "en": "Saves a file on the computer" } },
+        { "id": "c", "text": { "ar": "ترسل رسالة إلى المستخدم في الصفحة", "en": "Sends a message to the user on the page" } },
+        { "id": "d", "text": { "ar": "تسجل دخول المستخدم", "en": "Logs the user in" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "console.log أداة للمطور فقط، ولا يراها المستخدم في الصفحة.", "en": "console.log is a developer tool only; users don't see it on the page." }
+    },
+    {
+      "id": "fe21", "difficulty": "medium",
+      "q": { "ar": "ما الفرق بين وحدتي rem وpx في CSS؟", "en": "What is the difference between rem and px in CSS?" },
+      "options": [
+        { "id": "a", "text": { "ar": "px نسبية وrem ثابتة", "en": "px is relative and rem is fixed" } },
+        { "id": "b", "text": { "ar": "rem نسبية لحجم خط العنصر الجذر، وpx وحدة ثابتة", "en": "rem is relative to the root element's font size; px is a fixed unit" } },
+        { "id": "c", "text": { "ar": "لا فرق بينهما", "en": "There is no difference" } },
+        { "id": "d", "text": { "ar": "rem تُستخدم للألوان فقط", "en": "rem is only used for colours" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "استخدام rem يجعل التصميم يتغير مع حجم الخط الذي يختاره المستخدم.", "en": "Using rem lets the design scale with the font size the user chooses." }
+    },
+    {
+      "id": "fe22", "difficulty": "medium",
+      "q": { "ar": "ماذا يُرجع fetch() في JavaScript؟", "en": "What does fetch() return in JavaScript?" },
+      "options": [
+        { "id": "a", "text": { "ar": "البيانات مباشرة كنص", "en": "The data directly as text" } },
+        { "id": "b", "text": { "ar": "مصفوفة من النتائج", "en": "An array of results" } },
+        { "id": "c", "text": { "ar": "وعدًا (Promise) يتحقق باستجابة الطلب", "en": "A Promise that resolves to the response" } },
+        { "id": "d", "text": { "ar": "قيمة true أو false", "en": "true or false" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "نستخدم await أو then لانتظار الاستجابة، ثم response.json() لقراءة البيانات.", "en": "We use await or then to wait for the response, then response.json() to read the data." }
+    },
+    {
+      "id": "fe23", "difficulty": "medium",
+      "q": { "ar": "لماذا نحتاج الخاصية key عند عرض قائمة في React؟", "en": "Why does React need a key when rendering a list?" },
+      "options": [
+        { "id": "a", "text": { "ar": "لتلوين كل عنصر بلون مختلف", "en": "To colour each item differently" } },
+        { "id": "b", "text": { "ar": "لتشفير البيانات", "en": "To encrypt the data" } },
+        { "id": "c", "text": { "ar": "لترتيب العناصر أبجديًا", "en": "To sort the items alphabetically" } },
+        { "id": "d", "text": { "ar": "ليعرف React أي عنصر تغيّر أو أُضيف أو حُذف", "en": "So React knows which item changed, was added or removed" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "المفتاح يجب أن يكون ثابتًا وفريدًا مثل رقم العنصر، لا ترتيبه في القائمة.", "en": "The key should be stable and unique, like the item's id, not its position in the list." }
+    },
+    {
+      "id": "fe24", "difficulty": "medium",
+      "q": { "ar": "ما دور useState في React؟", "en": "What does useState do in React?" },
+      "options": [
+        { "id": "a", "text": { "ar": "يحفظ قيمة داخل المكون، ويعيد رسمه عند تغييرها", "en": "Keeps a value inside a component and re-renders it when the value changes" } },
+        { "id": "b", "text": { "ar": "يرسل طلبًا إلى الخادم", "en": "Sends a request to the server" } },
+        { "id": "c", "text": { "ar": "يحدد تصميم المكون", "en": "Sets the component's styles" } },
+        { "id": "d", "text": { "ar": "يحذف المكون من الصفحة", "en": "Removes the component from the page" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "useState تعيد القيمة الحالية ودالة لتغييرها.", "en": "useState returns the current value and a function to change it." }
+    },
+    {
+      "id": "fe25", "difficulty": "medium",
+      "q": { "ar": "ما فائدة الخاصية grid-template-columns في CSS Grid؟", "en": "What does grid-template-columns do in CSS Grid?" },
+      "options": [
+        { "id": "a", "text": { "ar": "تحدد لون الأعمدة", "en": "Sets the colour of the columns" } },
+        { "id": "b", "text": { "ar": "تحدد عدد الأعمدة وعرض كل منها", "en": "Defines how many columns there are and their widths" } },
+        { "id": "c", "text": { "ar": "تخفي الأعمدة على الهاتف", "en": "Hides the columns on phones" } },
+        { "id": "d", "text": { "ar": "تحدد المسافة الخارجية للصفحة", "en": "Sets the page margin" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "مثلًا repeat(3, 1fr) تعني ثلاثة أعمدة متساوية.", "en": "For example repeat(3, 1fr) means three equal columns." }
+    },
+    {
+      "id": "fe26", "difficulty": "hard",
+      "q": { "ar": "ما ناتج الكود التالي: console.log(0.1 + 0.2 === 0.3)؟", "en": "What does console.log(0.1 + 0.2 === 0.3) print?" },
+      "options": [
+        { "id": "a", "text": { "ar": "true", "en": "true" } },
+        { "id": "b", "text": { "ar": "undefined", "en": "undefined" } },
+        { "id": "c", "text": { "ar": "false", "en": "false" } },
+        { "id": "d", "text": { "ar": "خطأ في الكود", "en": "An error" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "الأعداد العشرية تُخزن بتقريب ثنائي، فالناتج 0.30000000000000004 وليس 0.3 بالضبط.", "en": "Decimal numbers are stored with binary rounding, so the result is 0.30000000000000004, not exactly 0.3." }
+    },
+    {
+      "id": "fe27", "difficulty": "hard",
+      "q": { "ar": "ماذا يحدث عند استخدام async/await دون try/catch وفشل الطلب؟", "en": "What happens if a request fails inside async/await with no try/catch?" },
+      "options": [
+        { "id": "a", "text": { "ar": "تتجاهل JavaScript الخطأ تمامًا", "en": "JavaScript ignores the error completely" } },
+        { "id": "b", "text": { "ar": "تُعاد الصفحة للتحميل تلقائيًا", "en": "The page reloads automatically" } },
+        { "id": "c", "text": { "ar": "يتحول الخطأ إلى قيمة null", "en": "The error becomes null" } },
+        { "id": "d", "text": { "ar": "يُرفض الوعد ويظهر خطأ غير معالج", "en": "The promise rejects and an unhandled error appears" } }
+      ],
+      "answer": "d",
+      "explain": { "ar": "try/catch تسمح بعرض رسالة مفهومة للمستخدم بدل توقف الكود.", "en": "try/catch lets you show the user a clear message instead of the code breaking." }
+    },
+    {
+      "id": "fe28", "difficulty": "hard",
+      "q": { "ar": "ما الفرق بين == و === عند مقارنة \"5\" و 5؟", "en": "What is the difference between == and === when comparing \"5\" and 5?" },
+      "options": [
+        { "id": "a", "text": { "ar": "== تعطي true لأنها تحوّل النوع، و=== تعطي false لأن النوعين مختلفان", "en": "== gives true because it converts types; === gives false because the types differ" } },
+        { "id": "b", "text": { "ar": "الاثنتان تعطيان false", "en": "Both give false" } },
+        { "id": "c", "text": { "ar": "الاثنتان تعطيان true", "en": "Both give true" } },
+        { "id": "d", "text": { "ar": "== تعطي false و=== تعطي true", "en": "== gives false and === gives true" } }
+      ],
+      "answer": "a",
+      "explain": { "ar": "لذلك يُفضَّل استخدام === دائمًا لتجنب التحويل غير المتوقع.", "en": "That is why === is preferred, to avoid unexpected conversions." }
+    },
+    {
+      "id": "fe29", "difficulty": "hard",
+      "q": { "ar": "ما المقصود بالإغلاق (Closure) في JavaScript؟", "en": "What is a closure in JavaScript?" },
+      "options": [
+        { "id": "a", "text": { "ar": "إغلاق نافذة المتصفح بالكود", "en": "Closing the browser window from code" } },
+        { "id": "b", "text": { "ar": "دالة تتذكر المتغيرات من النطاق الذي أُنشئت فيه حتى بعد انتهائه", "en": "A function that remembers variables from the scope where it was created, even after that scope ends" } },
+        { "id": "c", "text": { "ar": "إنهاء حلقة التكرار", "en": "Ending a loop" } },
+        { "id": "d", "text": { "ar": "حذف متغير من الذاكرة", "en": "Deleting a variable from memory" } }
+      ],
+      "answer": "b",
+      "explain": { "ar": "الإغلاق يسمح مثلًا بإنشاء عداد يحتفظ بقيمته بين الاستدعاءات.", "en": "A closure lets you build, for example, a counter that keeps its value between calls." }
+    },
+    {
+      "id": "fe30", "difficulty": "hard",
+      "q": { "ar": "لماذا قد تكون الصورة الكبيرة غير المضغوطة مشكلة في موقع على الهاتف؟", "en": "Why can a large uncompressed image be a problem on a mobile site?" },
+      "options": [
+        { "id": "a", "text": { "ar": "لأن الهاتف لا يعرض الصور", "en": "Because phones cannot show images" } },
+        { "id": "b", "text": { "ar": "لأنها تغيّر ألوان الموقع", "en": "Because it changes the site's colours" } },
+        { "id": "c", "text": { "ar": "لأنها تبطئ تحميل الصفحة وتستهلك بيانات المستخدم", "en": "Because it slows page loading and uses up the user's data" } },
+        { "id": "d", "text": { "ar": "لأنها تمنع تسجيل الدخول", "en": "Because it blocks logging in" } }
+      ],
+      "answer": "c",
+      "explain": { "ar": "الحل ضغط الصور، واستخدام صيغ حديثة مثل WebP، وأحجام مناسبة لكل شاشة.", "en": "The fix is compressing images, using modern formats like WebP, and sizes suited to each screen." }
     }
   ],
   "tasks": [

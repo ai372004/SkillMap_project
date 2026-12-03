@@ -63,11 +63,12 @@ export function publicTrackQuiz() {
   };
 }
 
-// Level test without the correct answers or explanations.
-export function publicLevelTest(trackId) {
+// Level test questions without the correct answers or explanations
+// (the questions drawn for this attempt; the whole bank if none are given).
+export function publicLevelTest(trackId, questions) {
   const content = getTrackContent(trackId);
   if (!content) return null;
-  return content.levelTest.map((q) => ({
+  return (questions ?? content.levelTest).map((q) => ({
     id: q.id,
     difficulty: q.difficulty,
     q: q.q,
