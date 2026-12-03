@@ -7,8 +7,10 @@ import { ErrorState, FormError, Loading } from '../components/States.jsx';
 import { LevelBadge, Meter, StatusPill, TrackChip, trackById } from '../components/Bits.jsx';
 import Pager from '../components/Pager.jsx';
 import { LevelChart, TrackChart } from '../components/Charts.jsx';
+import ContentEditor from '../components/ContentEditor.jsx';
 
-const TABS = ['overview', 'students', 'submissions'];
+// Content editing needs the real server; the offline demo shows the other tabs only.
+const TABS = ['overview', 'students', 'submissions', ...(import.meta.env.MODE === 'demo' ? [] : ['content'])];
 const STATUSES = ['pending', 'needs_revision', 'approved'];
 
 const STATIONS = ['registered', 'trackQuiz', 'levelTest', 'submitted', 'approved'];
@@ -760,6 +762,7 @@ export default function Admin() {
         )}
         {tab === 'students' && <Students tracks={tracks.data} initialQuiet={quietOnly} initialReset={resetOnly} />}
         {tab === 'submissions' && <Submissions tracks={tracks.data} />}
+        {tab === 'content' && <ContentEditor tracks={tracks.data} />}
       </div>
     </div>
   );

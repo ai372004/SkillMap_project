@@ -3475,3 +3475,159 @@ input[dir='ltr'] {
     print-color-adjust: exact;
   }
 }
+
+/* ---------- Admin: content editor ---------- */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+}
+.segmented__item {
+  padding: 0.35rem 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.segmented__item[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+}
+.editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0.8rem;
+}
+.editor-bar select {
+  inline-size: auto;
+}
+.editor-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  margin-inline-end: auto;
+}
+.editor-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding: 0.75rem 0;
+  border-block-end: 1px solid var(--rule);
+}
+.editor-row__main {
+  flex: 1 1 22rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+.editor-row__main p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.editor-row__id {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.editor-row__actions {
+  display: flex;
+  gap: 0.4rem;
+}
+.editor-group {
+  margin-block-start: 1.2rem;
+}
+.editor-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.3rem;
+  font-size: 1rem;
+}
+.editor-form {
+  display: grid;
+  gap: 0.9rem;
+}
+.editor-form h3 {
+  margin: 0;
+}
+.editor-form .field > span {
+  display: block;
+  margin-block-end: 0.3rem;
+  font-weight: 600;
+}
+.editor-form--inline {
+  padding: 0.8rem 0;
+  border-block-end: 1px solid var(--rule);
+}
+.editor-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.8rem;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.6rem 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pair legend {
+  margin-block-end: 0.35rem;
+  padding: 0;
+  font-weight: 600;
+}
+.pair .field {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+.pair__lang {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.pair input,
+.pair textarea,
+.editor-form select,
+.editor-table input,
+.editor-table select {
+  inline-size: 100%;
+}
+.editor-option {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+.editor-option__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+.editor-table td.has-error input {
+  border-color: var(--danger, #b42318);
+}

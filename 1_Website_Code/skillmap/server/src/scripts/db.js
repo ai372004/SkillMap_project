@@ -1,6 +1,7 @@
 // Database commands.
 //   npm run db:migrate   creates or upgrades the tables (src/db/schema.sql)
 //   npm run db:seed      copies the content JSON files into the content tables
+//                        (replaces what the supervisor changed from the dashboard)
 //   npm run db:setup     both, in that order
 import { checkEnv } from '../config/env.js';
 import { migrate, seed } from '../db/setup.js';

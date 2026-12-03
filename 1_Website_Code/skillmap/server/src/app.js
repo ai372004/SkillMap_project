@@ -11,6 +11,7 @@ import authRoutes from './routes/auth.routes.js';
 import contentRoutes from './routes/content.routes.js';
 import studentRoutes from './routes/student.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import contentAdminRoutes from './routes/content-admin.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
 
 export function createApp() {
@@ -55,6 +56,7 @@ export function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api', contentRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/admin', contentAdminRoutes);
   app.use('/api', studentRoutes);
   app.use('/api', notFoundHandler);
 

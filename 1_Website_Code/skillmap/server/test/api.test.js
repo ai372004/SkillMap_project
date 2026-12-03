@@ -494,6 +494,86 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     await query('DELETE FROM users WHERE id = $1', [reg.body.user.id]);
   });
 
+  test('the supervisor edits the content from the dashboard, and the pages use it at once', async () => {
+    const admin = { Authorization: `Bearer ${adminToken}` };
+    const student = await request(app).post('/api/auth/register').send({ name: 'Rana Edit', email: 'rana.edit@example.com', password: 'secret123' }).expect(201);
+    await request(app).get('/api/admin/content/frontend').set('Authorization', `Bearer ${student.body.token}`).expect(403);
+    await query('DELETE FROM users WHERE id = $1', [student.body.user.id]);
+    const editor = (await request(app).get('/api/admin/content/frontend').set(admin).expect(200)).body;
+    assert.equal(editor.track.id, 'frontend');
+    assert.equal(editor.levelTest.length, 30);
+    assert.ok(editor.levelTest.every((q) => q.answer), 'the editor sees the answers');
+    assert.equal(editor.tasks.length, 6);
+
+    // A new question: both languages are required.
+    const question = {
+      difficulty: 'easy',
+      q: { ar: 'ما وظيفة وسم <ul>؟', en: 'What does the <ul> tag do?' },
+      options: [
+        { text: { ar: 'قائمة نقطية', en: 'A bulleted list' } },
+        { text: { ar: 'جدول', en: 'A table' } },
+        { text: { ar: 'رابط', en: 'A link' } },
+        { text: { ar: 'صورة', en: 'An image' } },
+      ],
+      answer: 'a',
+      explain: { ar: 'ul قائمة غير مرتبة.', en: 'ul is an unordered list.' },
+    };
+    const missing = await request(app).post('/api/admin/content/frontend/questions').set(admin).send({ ...question, q: { ar: 'سؤال' } }).expect(400);
+    assert.deepEqual(missing.body.error.details.fields, ['q.en']);
+    const added = await request(app).post('/api/admin/content/frontend/questions').set(admin).send(question).expect(201);
+    assert.equal(added.body.id, 'fe31');
+    assert.equal(content.getTrackContent('frontend').levelTest.length, 31, 'the server uses it without a restart');
+    const row = await query('SELECT correct_option, text_en FROM level_questions WHERE id = $1', ['fe31']);
+    assert.deepEqual(row.rows[0], { correct_option: 'a', text_en: 'What does the <ul> tag do?' });
+
+    await request(app).put('/api/admin/content/frontend/questions/fe31').set(admin).send({ ...question, answer: 'b' }).expect(200);
+    assert.equal(content.getTrackContent('frontend').levelTest.find((q) => q.id === 'fe31').answer, 'b');
+    await request(app).delete('/api/admin/content/frontend/questions/fe31').set(admin).expect(200);
+    assert.equal(content.getTrackContent('frontend').levelTest.length, 30);
+
+    // A question students answered stays, so their history stays whole.
+    const answered = (await query("SELECT a.question_id FROM level_result_answers a JOIN level_questions q ON q.id = a.question_id WHERE q.track_id = 'data' LIMIT 1")).rows[0].question_id;
+    const inUse = await request(app).delete(`/api/admin/content/data/questions/${answered}`).set(admin).expect(409);
+    assert.equal(inUse.body.error.code, 'QUESTION_IN_USE');
+
+    // Tasks: add, refuse deleting one with submissions, delete the new one.
+    const task = {
+      level: 'beginner',
+      title: { ar: 'صفحة أسعار', en: 'Pricing page' },
+      description: { ar: 'ابنِ صفحة أسعار بثلاث باقات.', en: 'Build a pricing page with three plans.' },
+      deliverable: { ar: 'رابط المستودع', en: 'A repository link' },
+    };
+    const newTask = await request(app).post('/api/admin/content/frontend/tasks').set(admin).send(task).expect(201);
+    assert.equal(newTask.body.id, 'fe-t7');
+    const submitted = (await query('SELECT task_id FROM submissions LIMIT 1')).rows[0].task_id;
+    const track = submitted.split('-')[0] === 'fe' ? 'frontend' : (await query('SELECT track_id FROM tasks WHERE id = $1', [submitted])).rows[0].track_id;
+    assert.equal((await request(app).delete(`/api/admin/content/${track}/tasks/${submitted}`).set(admin).expect(409)).body.error.code, 'TASK_IN_USE');
+    await request(app).delete('/api/admin/content/frontend/tasks/fe-t7').set(admin).expect(200);
+
+    // Plan steps and resources.
+    await request(app)
+      .put('/api/admin/content/frontend/plans/beginner/steps/s1')
+      .set(admin)
+      .send({ title: { ar: 'HTML أولًا', en: 'HTML first' }, details: { ar: 'العناوين والقوائم.', en: 'Headings and lists.' } })
+      .expect(200);
+    assert.equal(content.getTrackContent('frontend').plans.beginner.steps[0].title.en, 'HTML first');
+    await request(app).put('/api/admin/content/frontend/resources').set(admin).send({ resources: [{ title: 'X', url: 'not a url', lang: 'en', type: 'docs' }] }).expect(400);
+    await request(app)
+      .put('/api/admin/content/frontend/resources')
+      .set(admin)
+      .send({ resources: [{ title: 'MDN', url: 'https://developer.mozilla.org/', lang: 'en', type: 'docs' }] })
+      .expect(200);
+    assert.equal(content.getTrackContent('frontend').resources.length, 1);
+
+    // A restart keeps the dashboard's edits; "npm run db:seed" (seed()) brings the files back.
+    await prepareDatabase({ seedContent: 'if-empty', log: { error: () => {} } });
+    assert.equal(content.getTrackContent('frontend').plans.beginner.steps[0].title.en, 'HTML first');
+    await seed();
+    await prepareDatabase({ seedContent: false, log: { error: () => {} } });
+    assert.notEqual(content.getTrackContent('frontend').plans.beginner.steps[0].title.en, 'HTML first');
+    assert.ok(content.getTrackContent('frontend').resources.length > 1);
+  });
+
   test('the database itself refuses bad data', async () => {
     await assert.rejects(
       query("INSERT INTO users (name, email, password_hash) VALUES ('X', 'sara@example.com', 'h')"),

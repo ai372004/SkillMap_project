@@ -6,8 +6,11 @@ import { ensureAdmin } from './services/ensureAdmin.js';
 checkEnv();
 
 try {
-  // Creates or upgrades the tables, copies the content files in, and loads the content.
-  const content = await prepareDatabase({ seedContent: process.env.SEED_ON_START !== 'false' });
+  // Creates or upgrades the tables, copies the content files in (by default only
+  // into an empty database, so the supervisor's edits stay), and loads the content.
+  // SEED_ON_START=always copies them on every start; false never does.
+  const mode = process.env.SEED_ON_START || 'if-empty';
+  const content = await prepareDatabase({ seedContent: mode === 'always' || mode === 'true' ? true : mode === 'false' ? false : 'if-empty' });
   console.log(`Connected to PostgreSQL: ${content.tracks.length} tracks loaded`);
 } catch (err) {
   console.error('Could not prepare the database. Check DATABASE_URL in .env');
