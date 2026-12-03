@@ -80,6 +80,11 @@ export const dict = {
       },
     },
     dashboard: {
+      historyTitle: 'تقدمك في اختبار المستوى',
+      historyLead: 'نتيجة كل محاولة لك في مسار {track}. الخطان يحددان بداية المستوى المتوسط والمتقدم.',
+      historyAria: 'نتائج محاولاتك في اختبار مستوى {track}: {n}',
+      historyPoint: '{date}: {pct}% ({level})',
+      historyOne: 'هذه محاولتك الأولى. أعد الاختبار بعد {date} لترى تقدمك هنا.',
       minutes: { one: 'نحو دقيقة', two: 'نحو دقيقتين', few: 'نحو {n} دقائق', many: 'نحو {n} دقيقة' },
       resumeQuizText: 'أجبت عن {n} من {total} من أسئلة المسار. أكمل من حيث توقفت.',
       resumeLevel: 'أكمل اختبار المستوى',
@@ -450,6 +455,11 @@ export const dict = {
       },
     },
     dashboard: {
+      historyTitle: 'Your level test progress',
+      historyLead: 'Your result in every {track} attempt. The two lines mark where intermediate and advanced start.',
+      historyAria: 'Your {track} level test attempts: {n}',
+      historyPoint: '{date}: {pct}% ({level})',
+      historyOne: 'This is your first attempt. Take the test again after {date} to see your progress here.',
       minutes: { one: 'About 1 minute', two: 'About 2 minutes', few: 'About {n} minutes', many: 'About {n} minutes' },
       resumeQuizText: 'You answered {n} of {total} track questions. Pick up where you left off.',
       resumeLevel: 'Continue the level test',

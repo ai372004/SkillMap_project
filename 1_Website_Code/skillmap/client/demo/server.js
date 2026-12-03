@@ -458,6 +458,9 @@ route(
       user: publicUser(user),
       trackResult: withReasons(trackResult),
       levelResults: levels,
+      levelHistory: mine(db.levelResults, user.id)
+        .map((r) => ({ track: r.track, percent: r.percent, level: r.level, createdAt: r.createdAt }))
+        .sort((x, y) => new Date(x.createdAt) - new Date(y.createdAt)),
       submissions,
       plan: planSummary(user, levels, submissions),
       summary: {

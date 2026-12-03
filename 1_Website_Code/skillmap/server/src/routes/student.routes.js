@@ -135,11 +135,12 @@ router.post('/me/notifications/seen', async (req, res) => {
 // ---- Progress and plan ----
 
 router.get('/me/progress', async (req, res) => {
-  const [trackResult, levels, mine, planDone] = await Promise.all([
+  const [trackResult, levels, mine, planDone, attempts] = await Promise.all([
     results.latestTrackResult(req.user.id),
     results.latestLevelResults(req.user.id),
     submissions.forUser(req.user.id),
     planProgress.doneKeys(req.user.id),
+    results.levelResultsFor(req.user.id),
   ]);
 
   const count = (status) => mine.filter((s) => s.status === status).length;
@@ -148,6 +149,10 @@ router.get('/me/progress', async (req, res) => {
     user: req.user,
     trackResult: withReasons(trackResult),
     levelResults: levels,
+    // Every level test attempt, oldest first, for the progress chart.
+    levelHistory: attempts
+      .map((r) => ({ track: r.track, percent: r.percent, level: r.level, createdAt: r.createdAt }))
+      .reverse(),
     submissions: mine,
     plan: planSummary({ chosenTrack: req.user.chosenTrack, planDone }, levels, mine),
     summary: {

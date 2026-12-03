@@ -3287,3 +3287,55 @@ input[dir='ltr'] {
 .chart__table .table-wrap {
   margin-block-start: 0.6rem;
 }
+
+/* ---------- Dashboard: level test progress ---------- */
+.progress-chart svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  overflow: visible;
+}
+.progress-chart__axis {
+  stroke: var(--rule-strong);
+  stroke-width: 1;
+}
+.progress-chart__guide {
+  stroke: var(--rule-strong);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.progress-chart__guide-label,
+.progress-chart__date {
+  fill: var(--muted);
+  font-size: 12px;
+}
+.progress-chart__line {
+  fill: none;
+  stroke: var(--track);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.progress-chart__dot {
+  fill: var(--track);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.progress-chart__hit {
+  fill: transparent;
+}
+.progress-chart__value {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.progress-chart__point {
+  cursor: default;
+  outline: none;
+}
+.progress-chart__point:focus-visible .progress-chart__dot {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.progress-chart__note {
+  margin-block-start: 0.5rem;
+}

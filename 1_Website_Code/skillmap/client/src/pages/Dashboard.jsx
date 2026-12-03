@@ -5,6 +5,7 @@ import { useAsync, useTracks } from '../hooks.js';
 import { ErrorState, Loading } from '../components/States.jsx';
 import JourneyLine from '../components/JourneyLine.jsx';
 import Badges from '../components/Badges.jsx';
+import ProgressChart from '../components/ProgressChart.jsx';
 import { LevelBadge, TrackChip, trackById } from '../components/Bits.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -82,13 +83,14 @@ export default function Dashboard() {
   if (progress.error || tracks.error)
     return <ErrorState error={progress.error || tracks.error} onRetry={progress.reload} />;
 
-  const { user, trackResult, levelResults, submissions, summary, badges, plan } = progress.data;
+  const { user, trackResult, levelResults, levelHistory = [], submissions, summary, badges, plan } = progress.data;
   const firstName = user.name.split(' ')[0];
   if (!trackResult && !user.chosenTrack) {
     return <Welcome name={firstName} resume={hasProgress(progressKey(me?.id, 'track-quiz'))} />;
   }
   const track = trackById(tracks.data, user.chosenTrack);
   const level = track ? levelResults[track.id] : null;
+  const history = track ? levelHistory.filter((r) => r.track === track.id) : [];
   const trackSubs = submissions.filter((s) => s.track === user.chosenTrack);
 
   const stations = [
@@ -264,6 +266,16 @@ export default function Dashboard() {
           </dl>
         )}
       </section>
+
+      {track && history.length > 0 && (
+        <section className="panel" aria-labelledby="history-title">
+          <h2 id="history-title" className="panel__title">
+            {t('dashboard.historyTitle')}
+          </h2>
+          <p className="muted">{t('dashboard.historyLead', { track: pick(track.name) })}</p>
+          <ProgressChart attempts={history} track={track} retakeAt={level?.retakeAt} />
+        </section>
+      )}
 
       <Badges badges={badges} />
 
