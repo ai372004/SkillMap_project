@@ -6,6 +6,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
 import { LevelBadge, Meter, StatusPill, TrackChip, trackById } from '../components/Bits.jsx';
 import Pager from '../components/Pager.jsx';
+import { LevelChart, TrackChart } from '../components/Charts.jsx';
 
 const TABS = ['overview', 'students', 'submissions'];
 const STATUSES = ['pending', 'needs_revision', 'approved'];
@@ -96,12 +97,11 @@ function Funnel({ funnel, quiet, pending, onShowQuiet, resetRequests = 0, onShow
 }
 
 function Overview({ tracks, onShowQuiet, onShowResets }) {
-  const { t, pick } = useLang();
+  const { t } = useLang();
   const stats = useAsync(() => api('/admin/stats'), []);
   if (stats.loading) return <Loading />;
   if (stats.error) return <ErrorState error={stats.error} onRetry={stats.reload} />;
   const s = stats.data;
-  const maxRec = Math.max(1, ...Object.values(s.recommended));
 
   return (
     <>
@@ -142,53 +142,43 @@ function Overview({ tracks, onShowQuiet, onShowResets }) {
       <div className="grid-2">
         <section className="panel" aria-labelledby="rec-title">
           <h2 id="rec-title" className="panel__title">
-            {t('admin.recommended')}
+            {t('admin.chart.tracksTitle')}
           </h2>
-          <ul className="match-list match-list--compact">
-            {tracks.map((tr) => (
-              <li key={tr.id} className="match-list__item" style={{ '--track-base': tr.color }}>
-                <div className="match-list__top">
-                  <span className="match-list__name">{pick(tr.name)}</span>
-                  <span className="match-list__pct">{s.recommended[tr.id]}</span>
-                </div>
-                <Meter
-                  value={(s.recommended[tr.id] / maxRec) * 100}
-                  color={tr.color}
-                  label={`${pick(tr.name)}: ${s.recommended[tr.id]}`}
-                />
-              </li>
-            ))}
-          </ul>
+          <TrackChart tracks={tracks} chosen={s.chosen} recommended={s.recommended} />
         </section>
 
         <section className="panel" aria-labelledby="lv-title">
           <h2 id="lv-title" className="panel__title">
             {t('admin.levelsByTrack')}
           </h2>
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">{t('admin.colTrack')}</th>
-                  <th scope="col">{t('levels.beginner')}</th>
-                  <th scope="col">{t('levels.intermediate')}</th>
-                  <th scope="col">{t('levels.advanced')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tracks.map((tr) => (
-                  <tr key={tr.id}>
-                    <th scope="row">
-                      <TrackChip track={tr} />
-                    </th>
-                    <td>{s.levelsByTrack[tr.id].beginner}</td>
-                    <td>{s.levelsByTrack[tr.id].intermediate}</td>
-                    <td>{s.levelsByTrack[tr.id].advanced}</td>
+          <LevelChart tracks={tracks} levelsByTrack={s.levelsByTrack} />
+          <details className="chart__table">
+            <summary>{t('admin.chart.showTable')}</summary>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('admin.colTrack')}</th>
+                    <th scope="col">{t('levels.beginner')}</th>
+                    <th scope="col">{t('levels.intermediate')}</th>
+                    <th scope="col">{t('levels.advanced')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {tracks.map((tr) => (
+                    <tr key={tr.id}>
+                      <th scope="row">
+                        <TrackChip track={tr} />
+                      </th>
+                      <td>{s.levelsByTrack[tr.id].beginner}</td>
+                      <td>{s.levelsByTrack[tr.id].intermediate}</td>
+                      <td>{s.levelsByTrack[tr.id].advanced}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </section>
       </div>
     </>

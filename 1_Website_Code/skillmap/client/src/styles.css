@@ -3127,3 +3127,163 @@ input[dir='ltr'] {
   flex: 1;
   max-inline-size: 120px;
 }
+
+/* ---------- Admin: charts ---------- */
+/* Levels are an ordered scale, so one green ramp from light (beginner) to
+   strong (advanced); checked for steps and contrast in both themes. */
+:root {
+  --lv-1: #7db8a3;
+  --lv-2: #3e8670;
+  --lv-3: #1d5e50;
+  --lv-ink-1: #16201c;
+}
+:root[data-theme='dark'] {
+  --lv-1: #2f6b5b;
+  --lv-2: #5faf95;
+  --lv-3: #a8e0ca;
+  --lv-ink-1: #f2f3ef;
+}
+.chart {
+  position: relative;
+  margin-block-start: var(--space-2, 0.5rem);
+}
+.chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.chart__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.chart__key {
+  inline-size: 0.85rem;
+  block-size: 0.55rem;
+  border-radius: 2px;
+  background: var(--muted);
+}
+.chart__key--soft {
+  background: transparent;
+  border: 1.5px solid var(--muted);
+}
+.chart__key--lv1 {
+  background: var(--lv-1);
+}
+.chart__key--lv2 {
+  background: var(--lv-2);
+}
+.chart__key--lv3 {
+  background: var(--lv-3);
+}
+.chart__rows {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chart__row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 38%) 1fr;
+  align-items: center;
+  gap: 0.75rem;
+}
+.chart__label {
+  font-size: 0.9rem;
+}
+.chart__bars {
+  display: grid;
+  gap: 3px;
+}
+.chart__line {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.chart__bar {
+  display: block;
+  min-inline-size: 2px;
+  block-size: 0.7rem;
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+  background: var(--track);
+  cursor: default;
+}
+.chart__bar--soft {
+  block-size: 0.55rem;
+  background: color-mix(in srgb, var(--track) 22%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--track);
+}
+.chart__value {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.chart__stack {
+  display: flex;
+  gap: 2px;
+  min-inline-size: 0;
+}
+.chart__seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.4rem;
+  block-size: 1.35rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  cursor: default;
+}
+.chart__seg:last-child {
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+}
+.chart__seg--lv1 {
+  background: var(--lv-1);
+  color: var(--lv-ink-1);
+}
+.chart__seg--lv2 {
+  background: var(--lv-2);
+}
+.chart__seg--lv3 {
+  background: var(--lv-3);
+}
+:root[data-theme='dark'] .chart__seg--lv2,
+:root[data-theme='dark'] .chart__seg--lv3 {
+  color: #16201c;
+}
+.chart__bar:focus-visible,
+.chart__seg:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.chart__tip {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, calc(-100% - 6px));
+  padding: 0.3rem 0.55rem;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.chart__table {
+  margin-block-start: 1rem;
+}
+.chart__table summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.chart__table .table-wrap {
+  margin-block-start: 0.6rem;
+}
