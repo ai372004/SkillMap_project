@@ -18,6 +18,7 @@ const Plan = lazy(() => import('./pages/Plan.jsx'));
 const Tasks = lazy(() => import('./pages/Tasks.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
+const Certificate = lazy(() => import('./pages/Certificate.jsx'));
 
 const guard = (element, admin) => (
   <ProtectedRoute admin={admin}>
@@ -41,6 +42,7 @@ export default function App() {
         <Route path="plan" element={guard(<Plan />)} />
         <Route path="tasks" element={guard(<Tasks />)} />
         <Route path="account" element={guard(<Account />)} />
+        <Route path="certificate" element={guard(<Certificate />)} />
         <Route path="admin" element={guard(<Admin />, true)} />
         <Route path="*" element={<NotFound />} />
       </Route>

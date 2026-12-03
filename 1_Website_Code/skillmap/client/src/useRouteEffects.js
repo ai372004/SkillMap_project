@@ -15,6 +15,7 @@ const TITLE_KEYS = [
   ['/plan', 'nav.plan'],
   ['/tasks', 'nav.tasks'],
   ['/account', 'account.title'],
+  ['/certificate', 'certificate.title'],
   ['/login', 'auth.loginTitle'],
   ['/forgot-password', 'auth.forgotTitle'],
   ['/register', 'auth.registerTitle'],

@@ -3339,3 +3339,136 @@ input[dir='ltr'] {
 .progress-chart__note {
   margin-block-start: 0.5rem;
 }
+
+/* ---------- Certificate ---------- */
+.cert-left {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.6rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.cert-left li {
+  position: relative;
+  padding-inline-start: 1.5rem;
+}
+.cert-left li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 0.35em;
+  inline-size: 0.85rem;
+  block-size: 0.85rem;
+  border: 2px solid var(--rule-strong);
+  border-radius: 50%;
+}
+.cert-left li.is-done::before {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+.certificate {
+  max-inline-size: 60rem;
+  margin: 1.5rem auto 0;
+  padding: 0.6rem;
+  border: 2px solid #b0892e;
+  background: #fffdf7;
+  color: #16201c;
+}
+.certificate__frame {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 2.5rem 2rem 2rem;
+  border: 1px solid #1d5e50;
+  text-align: center;
+}
+.certificate__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.certificate__brand {
+  font-family: Arial, sans-serif;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #1d5e50;
+}
+.certificate__brand span {
+  color: #b0892e;
+}
+.certificate__title {
+  margin: 0.4rem 0 0;
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  color: #1d5e50;
+}
+.certificate__intro {
+  margin: 0.6rem 0 0;
+  color: #57615c;
+}
+.certificate__name {
+  margin: 0;
+  padding-block-end: 0.3rem;
+  border-block-end: 2px solid #b0892e;
+  font-size: clamp(1.6rem, 4.5vw, 2.6rem);
+  font-weight: 700;
+}
+.certificate__body {
+  max-inline-size: 38rem;
+  margin: 0.4rem 0 0;
+  font-size: 1.1rem;
+  line-height: 1.8;
+}
+.certificate__facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 3rem;
+  margin: 1rem 0 0;
+}
+.certificate__facts dt {
+  font-size: 0.85rem;
+  color: #57615c;
+}
+.certificate__facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.certificate__sign {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  margin-block-start: 1.6rem;
+  color: #57615c;
+}
+.certificate__line {
+  inline-size: 12rem;
+  border-block-start: 1px solid #57615c;
+}
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+  .topbar,
+  .toast,
+  .offline,
+  .footer,
+  .skip-link,
+  .no-print {
+    display: none !important;
+  }
+  body,
+  .main,
+  .page {
+    background: #fff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .certificate {
+    max-inline-size: none;
+    margin: 0;
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

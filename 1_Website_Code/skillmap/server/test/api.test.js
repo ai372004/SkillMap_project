@@ -455,6 +455,45 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     assert.equal(left.rows[0].n, 0);
   });
 
+  test('the certificate is earned with every plan step ticked and every level task approved', async () => {
+    const reg = await request(app).post('/api/auth/register').send({ name: 'Nada Cert', email: 'nada.cert@example.com', password: 'secret123' }).expect(201);
+    const me = { Authorization: `Bearer ${reg.body.token}` };
+    const admin = { Authorization: `Bearer ${adminToken}` };
+    assert.equal((await request(app).get('/api/me/certificate').set(me).expect(200)).body.needs, 'track');
+
+    await request(app).put('/api/me/track').set(me).send({ track: 'frontend' }).expect(200);
+    const served = (await request(app).get('/api/tracks/frontend/level-test').set(me).expect(200)).body.questions;
+    const bank = content.getTrackContent('frontend').levelTest;
+    const answers = Object.fromEntries(served.map((q) => [q.id, bank.find((b) => b.id === q.id).options.find((o) => o.id !== bank.find((b) => b.id === q.id).answer).id]));
+    const level = (await request(app).post('/api/tracks/frontend/level-test/submit').set(me).send({ answers }).expect(201)).body.result.level;
+    assert.equal(level, 'beginner');
+
+    const plan = (await request(app).get('/api/me/plan').set(me).expect(200)).body.plan;
+    for (const step of plan.steps) await request(app).put(`/api/me/plan/steps/${step.id}`).set(me).send({ done: true }).expect(200);
+    const tasks = content.getTrackContent('frontend').tasks.filter((t) => t.level === 'beginner');
+    const ids = [];
+    for (const task of tasks) {
+      const sent = await request(app).post(`/api/tasks/${task.id}/submissions`).set(me).send({ link: `https://github.com/nada/${task.id}` }).expect(201);
+      ids.push(sent.body.submission.id);
+    }
+    const waiting = (await request(app).get('/api/me/certificate').set(me).expect(200)).body;
+    assert.deepEqual(
+      { earned: waiting.earned, stepsDone: waiting.stepsDone, tasksApproved: waiting.tasksApproved, tasksTotal: waiting.tasksTotal },
+      { earned: false, stepsDone: plan.steps.length, tasksApproved: 0, tasksTotal: 2 }
+    );
+    assert.equal(waiting.code, undefined);
+
+    for (const id of ids) await request(app).patch(`/api/admin/submissions/${id}`).set(admin).send({ status: 'approved', feedback: 'Good' }).expect(200);
+    const cert = (await request(app).get('/api/me/certificate').set(me).expect(200)).body;
+    assert.equal(cert.earned, true);
+    assert.equal(cert.name, 'Nada Cert');
+    assert.equal(cert.track.id, 'frontend');
+    assert.equal(cert.level, 'beginner');
+    assert.match(cert.code, /^SKM-FR-\d{4}-[0-9A-F]{6}$/);
+    assert.ok(new Date(cert.completedAt) <= new Date());
+    await query('DELETE FROM users WHERE id = $1', [reg.body.user.id]);
+  });
+
   test('the database itself refuses bad data', async () => {
     await assert.rejects(
       query("INSERT INTO users (name, email, password_hash) VALUES ('X', 'sara@example.com', 'h')"),

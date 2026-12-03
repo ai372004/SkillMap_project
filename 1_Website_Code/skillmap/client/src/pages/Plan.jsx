@@ -91,6 +91,9 @@ export default function Plan() {
   const done = new Set(plan.data.done || []);
   const doneCount = p.steps.filter((step) => done.has(step.id)).length;
   const finished = doneCount === p.steps.length;
+  const approvedCount = levelTasks.filter((task) => task.submission?.status === 'approved').length;
+  // The server checks the same rule before showing the certificate.
+  const earned = finished && approvedCount === levelTasks.length;
 
   return (
     <div className="page" style={{ '--track-base': track.color }}>
@@ -172,6 +175,32 @@ export default function Plan() {
         </section>
 
         <aside className="plan-side">
+          <section className="panel cert-panel" aria-labelledby="cert-title">
+            <h2 id="cert-title" className="panel__title">
+              {t('certificate.panelTitle')}
+            </h2>
+            {earned ? (
+              <>
+                <p>{t('certificate.panelReady')}</p>
+                <Link to="/certificate" className="btn btn--primary btn--small">
+                  {t('certificate.open')}
+                </Link>
+              </>
+            ) : (
+              <>
+                <p className="muted">{t('certificate.notYetLead')}</p>
+                <ul className="cert-left">
+                  <li className={finished ? 'is-done' : ''}>
+                    {t('certificate.leftSteps', { n: doneCount, total: p.steps.length })}
+                  </li>
+                  <li className={approvedCount === levelTasks.length ? 'is-done' : ''}>
+                    {t('certificate.leftTasks', { n: approvedCount, total: levelTasks.length })}
+                  </li>
+                </ul>
+              </>
+            )}
+          </section>
+
           <section className="panel" aria-labelledby="ptasks-title">
             <h2 id="ptasks-title" className="panel__title">
               {t('plan.tasksForLevel')}

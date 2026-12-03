@@ -17,6 +17,16 @@ export async function doneSteps(userId, track, level) {
   return rows.map((r) => r.step_id);
 }
 
+/** When the student ticked the last step of a plan (null if none). */
+export async function lastDoneAt(userId, track, level) {
+  const { rows } = await query('SELECT max(done_at) AS at FROM plan_progress WHERE user_id = $1 AND track_id = $2 AND level = $3', [
+    userId,
+    track,
+    level,
+  ]);
+  return rows[0].at;
+}
+
 /** Ticks a step (done = true) or removes the tick. Ticking twice changes nothing. */
 export async function setStep(userId, track, level, stepId, done) {
   const params = [userId, track, level, stepId];

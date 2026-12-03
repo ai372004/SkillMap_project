@@ -24,7 +24,7 @@ import {
   ScoringError,
 } from '../../server/src/services/scoring.js';
 import { computeBadges } from '../../server/src/services/badges.js';
-import { planSummary } from '../../server/src/services/plan.js';
+import { certificateStatus, planSummary } from '../../server/src/services/plan.js';
 import { toCsv } from '../../server/src/utils/csv.js';
 import { seedDemo } from './seed.js';
 
@@ -500,6 +500,30 @@ route(
       })),
       resources: content.resources,
     };
+  },
+  'user'
+);
+
+// Same rule as the real server: every plan step ticked and every level task approved.
+route(
+  'GET',
+  '/me/certificate',
+  ({ db, user, query }) => {
+    const current = currentPlan(db, user, query);
+    if (current.needs) return { earned: false, needs: current.needs };
+    const { track, levelResult, content, plan, done } = current;
+    const subs = mine(db.submissions, user.id).filter((s) => s.track === track);
+    const { lastApproval, ...status } = certificateStatus({
+      plan,
+      done,
+      tasks: content.tasks,
+      level: levelResult.level,
+      submissions: subs,
+    });
+    const base = { ...status, track: getTrack(track), level: levelResult.level };
+    if (!status.earned) return base;
+    const code = `SKM-${track.slice(0, 2).toUpperCase()}-DEMO-${String(user.id).toUpperCase()}`;
+    return { ...base, name: user.name, completedAt: lastApproval || now(), code };
   },
   'user'
 );

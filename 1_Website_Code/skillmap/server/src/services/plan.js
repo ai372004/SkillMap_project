@@ -30,3 +30,27 @@ export function planSummary(user, levels, submissions) {
     nextTask: next ? { id: next.id, title: next.title, status: byTask[next.id]?.status || null } : null,
   };
 }
+
+/**
+ * Whether the student earned the certificate for their current level: every
+ * step of the plan ticked and every task of the level approved.
+ * @param {{steps: Array<{id}>}} plan          the plan of the current level
+ * @param {string[]} done                       ticked step ids
+ * @param {Array<{id, level}>} tasks            the track's tasks
+ * @param {string} level                        the current level
+ * @param {Array<{taskId, status, reviewedAt}>} submissions   the student's, in this track
+ */
+export function certificateStatus({ plan, done, tasks, level, submissions }) {
+  const ticked = new Set(done);
+  const levelTasks = tasks.filter((t) => t.level === level);
+  const approved = submissions.filter((s) => s.status === 'approved' && levelTasks.some((t) => t.id === s.taskId));
+  const progress = {
+    stepsDone: plan.steps.filter((st) => ticked.has(st.id)).length,
+    stepsTotal: plan.steps.length,
+    tasksApproved: approved.length,
+    tasksTotal: levelTasks.length,
+  };
+  const earned = progress.stepsDone === progress.stepsTotal && progress.tasksApproved === progress.tasksTotal;
+  const lastApproval = approved.map((s) => new Date(s.reviewedAt || 0).getTime()).reduce((a, b) => Math.max(a, b), 0);
+  return { earned, ...progress, lastApproval: lastApproval ? new Date(lastApproval) : null };
+}
