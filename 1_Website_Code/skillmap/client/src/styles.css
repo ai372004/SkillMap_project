@@ -458,6 +458,9 @@ code {
 .footer p {
   margin: 0;
 }
+.footer__install {
+  margin-block-start: 0.6rem;
+}
 
 /* ---------- Buttons and links ---------- */
 

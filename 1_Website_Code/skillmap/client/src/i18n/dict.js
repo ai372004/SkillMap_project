@@ -19,6 +19,7 @@ export const dict = {
       newReplies: '{n} رد جديد من المشرف',
     },
     common: {
+      install: 'ثبّت التطبيق على جهازك',
       loading: 'جارٍ التحميل…',
       retry: 'حاول مرة أخرى',
       back: 'السابق',
@@ -409,6 +410,7 @@ export const dict = {
       newReplies: '{n} new supervisor replies',
     },
     common: {
+      install: 'Install the app',
       loading: 'Loading…',
       retry: 'Try again',
       back: 'Back',

@@ -20,6 +20,13 @@ const app = (
   </ThemeProvider>
 );
 
+// The service worker makes the site installable as an app (see public/sw.js).
+// Only in the real build: not during development, and not in the offline demo,
+// which opens from a file.
+if (import.meta.env.PROD && import.meta.env.MODE !== 'demo' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+
 // The offline demo (npm run build:demo) opens from a file, where only #/ addresses work.
 createRoot(document.getElementById('root')).render(
   <StrictMode>

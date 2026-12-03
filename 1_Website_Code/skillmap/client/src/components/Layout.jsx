@@ -10,8 +10,34 @@ import { useRouteEffects } from '../useRouteEffects.js';
 import { refreshNotifications, resetNotifications, useUnseenReplies } from '../notifications.js';
 import { useTheme } from '../theme/ThemeContext.jsx';
 
+// Browsers that can install the site as an app announce it with this event;
+// we keep it and offer a button in the footer.
+function useInstallPrompt() {
+  const [prompt, setPrompt] = useState(null);
+  useEffect(() => {
+    const keep = (e) => {
+      e.preventDefault();
+      setPrompt(e);
+    };
+    const done = () => setPrompt(null);
+    window.addEventListener('beforeinstallprompt', keep);
+    window.addEventListener('appinstalled', done);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', keep);
+      window.removeEventListener('appinstalled', done);
+    };
+  }, []);
+  const install = async () => {
+    prompt?.prompt();
+    await prompt?.userChoice;
+    setPrompt(null);
+  };
+  return [prompt, install];
+}
+
 export default function Layout() {
   const { t, toggle, lang } = useLang();
+  const [installPrompt, install] = useInstallPrompt();
   const { user, ready, logout } = useAuth();
   const { theme, toggleTheme, allowDark } = useTheme();
   const themeLabel = theme === 'dark' ? t('nav.toLight') : t('nav.toDark');
@@ -129,6 +155,11 @@ export default function Layout() {
 
       <footer className="footer">
         <p>{t('common.footer')}</p>
+        {installPrompt && (
+          <button type="button" className="btn btn--ghost btn--small footer__install" onClick={install}>
+            {t('common.install')}
+          </button>
+        )}
       </footer>
 
       {isStudent && <BadgeToast />}
