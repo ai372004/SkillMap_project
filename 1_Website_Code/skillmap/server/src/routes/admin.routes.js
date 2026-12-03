@@ -47,6 +47,7 @@ router.get('/stats', async (_req, res) => {
       approved: s.students.approved,
     },
     quiet: s.students.quiet,
+    resetRequests: s.students.reset_requests,
   });
 });
 
@@ -64,6 +65,7 @@ router.get('/students', async (req, res) => {
     search: String(req.query.search || '').trim(),
     track: isTrack(req.query.track) ? req.query.track : null,
     quiet: req.query.quiet === '1',
+    resetRequested: req.query.reset === '1',
     limit: pg.limit,
     offset: pg.offset,
   });

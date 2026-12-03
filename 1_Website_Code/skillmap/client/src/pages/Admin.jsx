@@ -15,7 +15,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const isQuiet = (s) => s.approved === 0 && Date.now() - new Date(s.lastSeenAt || s.createdAt).getTime() > WEEK_MS;
 
 // How many students reached each station, and where the biggest drop is.
-function Funnel({ funnel, quiet, pending, onShowQuiet }) {
+function Funnel({ funnel, quiet, pending, onShowQuiet, resetRequests = 0, onShowResets }) {
   const { t } = useLang();
   const total = funnel.registered;
   let drop = null;
@@ -80,11 +80,22 @@ function Funnel({ funnel, quiet, pending, onShowQuiet }) {
           <p className="quiet__text">{t('admin.quietNone')}</p>
         )}
       </div>
+      {resetRequests > 0 && (
+        <div className="quiet quiet--some">
+          <div>
+            <p className="quiet__title">{t('admin.resetTitle', { n: resetRequests })}</p>
+            <p className="quiet__text">{t('admin.resetText')}</p>
+          </div>
+          <button type="button" className="btn btn--small btn--ghost" onClick={onShowResets}>
+            {t('admin.showResets')}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
 
-function Overview({ tracks, onShowQuiet }) {
+function Overview({ tracks, onShowQuiet, onShowResets }) {
   const { t, pick } = useLang();
   const stats = useAsync(() => api('/admin/stats'), []);
   if (stats.loading) return <Loading />;
@@ -118,7 +129,14 @@ function Overview({ tracks, onShowQuiet }) {
       </dl>
 
       {s.funnel && (
-        <Funnel funnel={s.funnel} quiet={s.quiet || 0} pending={s.submissions.pending} onShowQuiet={onShowQuiet} />
+        <Funnel
+          funnel={s.funnel}
+          quiet={s.quiet || 0}
+          pending={s.submissions.pending}
+          onShowQuiet={onShowQuiet}
+          resetRequests={s.resetRequests || 0}
+          onShowResets={onShowResets}
+        />
       )}
 
       <div className="grid-2">
@@ -362,9 +380,9 @@ function ResetPassword({ id }) {
   );
 }
 
-function Students({ tracks, initialQuiet = false }) {
+function Students({ tracks, initialQuiet = false, initialReset = false }) {
   const { t, pick, formatAgo } = useLang();
-  const [query, setQuery] = useState({ search: '', track: '', quiet: initialQuiet, page: 1 });
+  const [query, setQuery] = useState({ search: '', track: '', quiet: initialQuiet, reset: initialReset, page: 1 });
   const [draft, setDraft] = useState('');
   const [openId, setOpenId] = useState(null);
   const list = useAsync(() => {
@@ -372,9 +390,10 @@ function Students({ tracks, initialQuiet = false }) {
     if (query.search) params.set('search', query.search);
     if (query.track) params.set('track', query.track);
     if (query.quiet) params.set('quiet', '1');
+    if (query.reset) params.set('reset', '1');
     params.set('page', query.page);
     return api(`/admin/students?${params}`);
-  }, [query.search, query.track, query.quiet, query.page]);
+  }, [query.search, query.track, query.quiet, query.reset, query.page]);
 
   return (
     <>
@@ -419,13 +438,21 @@ function Students({ tracks, initialQuiet = false }) {
           />
           {t('admin.quietOnly')}
         </label>
+        <label className="filters__check">
+          <input
+            type="checkbox"
+            checked={query.reset}
+            onChange={(e) => setQuery((q) => ({ ...q, reset: e.target.checked, page: 1 }))}
+          />
+          {t('admin.resetOnly')}
+        </label>
       </form>
 
       {list.loading && <Loading shape="rows" />}
       {list.error && <ErrorState error={list.error} onRetry={list.reload} />}
       {list.data &&
         !list.data.students.length &&
-        (query.search || query.track || query.quiet ? (
+        (query.search || query.track || query.quiet || query.reset ? (
           <EmptyState art="start" title={t('admin.noStudents')} text={t('admin.noStudentsHint')} headingLevel={3} />
         ) : (
           <EmptyState
@@ -455,6 +482,7 @@ function Students({ tracks, initialQuiet = false }) {
                     <button type="button" className="link-button" onClick={() => setOpenId(s.id)}>
                       {s.name}
                     </button>
+                    {s.resetRequestedAt && <span className="quiet-chip">{t('admin.resetChip')}</span>}
                   </th>
                   <td dir="ltr">{s.email}</td>
                   <td>{s.chosenTrack ? <TrackChip track={trackById(tracks, s.chosenTrack)} /> : '—'}</td>
@@ -693,6 +721,8 @@ export default function Admin() {
   const [tab, setTab] = useState('overview');
   // Set when the supervisor follows "show their names" from the overview.
   const [quietOnly, setQuietOnly] = useState(false);
+  // Set when the supervisor follows "show the requests" for new passwords.
+  const [resetOnly, setResetOnly] = useState(false);
   const tracks = useTracks();
 
   if (tracks.loading) return <Loading />;
@@ -716,6 +746,7 @@ export default function Admin() {
             className="tabs__tab"
             onClick={() => {
               setQuietOnly(false);
+              setResetOnly(false);
               setTab(key);
             }}
           >
@@ -731,9 +762,13 @@ export default function Admin() {
               setQuietOnly(true);
               setTab('students');
             }}
+            onShowResets={() => {
+              setResetOnly(true);
+              setTab('students');
+            }}
           />
         )}
-        {tab === 'students' && <Students tracks={tracks.data} initialQuiet={quietOnly} />}
+        {tab === 'students' && <Students tracks={tracks.data} initialQuiet={quietOnly} initialReset={resetOnly} />}
         {tab === 'submissions' && <Submissions tracks={tracks.data} />}
       </div>
     </div>

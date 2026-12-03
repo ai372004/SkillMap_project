@@ -177,6 +177,11 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at           TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
+-- Set when a student asks for a new password on the "Forgot password" page;
+-- cleared when the supervisor gives them a temporary one. (Added after the
+-- first release, so older databases get the column here.)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_requested_at TIMESTAMPTZ;
+
 -- One row each time a student takes the track quiz.
 CREATE TABLE IF NOT EXISTS track_results (
   id                SERIAL      PRIMARY KEY,

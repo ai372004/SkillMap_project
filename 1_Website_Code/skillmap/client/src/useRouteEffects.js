@@ -16,6 +16,7 @@ const TITLE_KEYS = [
   ['/tasks', 'nav.tasks'],
   ['/account', 'account.title'],
   ['/login', 'auth.loginTitle'],
+  ['/forgot-password', 'auth.forgotTitle'],
   ['/register', 'auth.registerTitle'],
 ];
 

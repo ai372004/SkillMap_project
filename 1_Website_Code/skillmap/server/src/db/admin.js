@@ -3,7 +3,7 @@ import { query } from './pool.js';
 import { toUser } from './users.js';
 
 const USER_COLUMNS = `u.id, u.name, u.email, u.role, u.university, u.academic_year, u.recommended_track,
-  u.chosen_track, u.token_version, u.must_change_password, u.last_seen_at, u.created_at, u.updated_at`;
+  u.chosen_track, u.token_version, u.must_change_password, u.reset_requested_at, u.last_seen_at, u.created_at, u.updated_at`;
 
 // A student "has gone quiet" when they haven't used the platform for a week
 // and have no approved task yet (finished students are not chased).
@@ -26,7 +26,8 @@ export async function overview() {
              count(*) FILTER (WHERE EXISTS (SELECT 1 FROM submissions s WHERE s.user_id = u.id))::int AS submitted,
              count(*) FILTER (WHERE EXISTS (SELECT 1 FROM submissions s
                                            WHERE s.user_id = u.id AND s.status = 'approved'))::int AS approved,
-             count(*) FILTER (WHERE ${QUIET})::int AS quiet
+             count(*) FILTER (WHERE ${QUIET})::int AS quiet,
+             count(*) FILTER (WHERE u.reset_requested_at IS NOT NULL)::int AS reset_requests
       FROM users u WHERE u.role = 'student'`),
     query(`SELECT recommended_track AS track, count(*)::int AS n FROM users
            WHERE role = 'student' AND recommended_track IS NOT NULL GROUP BY recommended_track`),
@@ -58,7 +59,7 @@ const likePattern = (text) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
  * One page of students, newest first, with their level in their chosen track
  * and how many tasks they submitted and got approved.
  */
-export async function students({ search, track, quiet, limit, offset }) {
+export async function students({ search, track, quiet, resetRequested, limit, offset }) {
   const where = ["u.role = 'student'"];
   const params = [];
   if (search) {
@@ -70,6 +71,7 @@ export async function students({ search, track, quiet, limit, offset }) {
     where.push(`u.chosen_track = $${params.length}`);
   }
   if (quiet) where.push(QUIET);
+  if (resetRequested) where.push('u.reset_requested_at IS NOT NULL');
   const filter = `WHERE ${where.join(' AND ')}`;
 
   const [page, count] = await Promise.all([

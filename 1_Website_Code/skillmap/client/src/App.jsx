@@ -4,7 +4,7 @@ import Layout from './components/Layout.jsx';
 import ProtectedRoute from './auth/ProtectedRoute.jsx';
 import { Loading } from './components/States.jsx';
 import Home from './pages/Home.jsx';
-import { Login, Register } from './pages/Auth.jsx';
+import { ForgotPassword, Login, Register } from './pages/Auth.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 // Signed-in pages load on demand, so the first visit downloads only the
@@ -31,6 +31,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="login" element={<Login />} />
+        <Route path="forgot-password" element={<ForgotPassword />} />
         <Route path="register" element={<Register />} />
         <Route path="dashboard" element={guard(<Dashboard />)} />
         <Route path="track-quiz" element={guard(<TrackQuiz />)} />

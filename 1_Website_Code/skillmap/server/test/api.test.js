@@ -405,7 +405,19 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     await request(app).post(`/api/admin/students/${saraId}/reset-password`).set('Authorization', `Bearer ${studentToken}`).expect(403);
     await request(app).post(`/api/admin/students/${adminId}/reset-password`).set(admin).expect(404);
 
+    // The student asks on the "Forgot password" page; unknown emails get the same answer.
+    await request(app).post('/api/auth/forgot-password').send({ email: 'not-an-email' }).expect(400);
+    await request(app).post('/api/auth/forgot-password').send({ email: 'nobody@example.com' }).expect(202);
+    await request(app).post('/api/auth/forgot-password').send({ email: ' Sara@Example.com ' }).expect(202);
+    const asked = await request(app).get('/api/admin/stats').set(admin).expect(200);
+    assert.equal(asked.body.resetRequests, 1);
+    const waiting = await request(app).get('/api/admin/students?reset=1').set(admin).expect(200);
+    assert.deepEqual(waiting.body.students.map((s) => s.email), ['sara@example.com']);
+    assert.ok(waiting.body.students[0].resetRequestedAt);
+
     const reset = await request(app).post(`/api/admin/students/${saraId}/reset-password`).set(admin).expect(200);
+    assert.equal(reset.body.student.resetRequestedAt, null, 'the reset answers the request');
+    assert.equal((await request(app).get('/api/admin/stats').set(admin).expect(200)).body.resetRequests, 0);
     const temp = reset.body.temporaryPassword;
     assert.match(temp, /^[A-Za-z2-9]{10}$/);
 

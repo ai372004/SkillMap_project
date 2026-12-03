@@ -15,13 +15,22 @@ import {
   publicLevelTest,
   publicTrackQuiz,
 } from './content.js';
-import { explainTrack, levelRetakeAt, pickLevelTest, scoreLevelTest, scoreTrackQuiz, ScoringError } from '../../server/src/services/scoring.js';
+import {
+  explainTrack,
+  levelRetakeAt,
+  pickLevelTest,
+  scoreLevelTest,
+  scoreTrackQuiz,
+  ScoringError,
+} from '../../server/src/services/scoring.js';
 import { computeBadges } from '../../server/src/services/badges.js';
 import { planSummary } from '../../server/src/services/plan.js';
 import { toCsv } from '../../server/src/utils/csv.js';
 import { seedDemo } from './seed.js';
 
-const VARIANT = [import.meta.env.VITE_DEMO_TRACKS, import.meta.env.VITE_DEMO_GUEST && 'guest'].filter(Boolean).join('.');
+const VARIANT = [import.meta.env.VITE_DEMO_TRACKS, import.meta.env.VITE_DEMO_GUEST && 'guest']
+  .filter(Boolean)
+  .join('.');
 const STORAGE_KEY = `skillmap.demo.db${VARIANT ? `.${VARIANT}` : ''}`;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const SEEN_EVERY_MS = 60 * 60 * 1000;
@@ -221,6 +230,17 @@ route('POST', '/auth/login', ({ db, body }) => {
   return { token: tokenFor(user), user: publicUser(user) };
 });
 
+route('POST', '/auth/forgot-password', ({ db, body }) => {
+  const email = String(body?.email || '')
+    .trim()
+    .toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    throw badRequest('VALIDATION', 'Please enter a valid email', { fields: ['email'] });
+  const student = db.users.find((u) => u.email === email && u.role === 'student');
+  if (student) student.resetRequestedAt = now();
+  return [202, { ok: true }];
+});
+
 route('GET', '/auth/me', ({ user }) => ({ user: publicUser(user) }), 'user');
 
 route(
@@ -326,7 +346,10 @@ route(
   ({ db, user, params }) => {
     if (!isTrack(params.track)) throw notFound('UNKNOWN_TRACK', 'Unknown track');
     assertCanTakeLevelTest(db, user, params.track);
-    return { track: getTrack(params.track), questions: publicLevelTest(params.track, nextLevelTest(db, user, params.track)) };
+    return {
+      track: getTrack(params.track),
+      questions: publicLevelTest(params.track, nextLevelTest(db, user, params.track)),
+    };
   },
   'user'
 );
@@ -539,6 +562,7 @@ route(
         approved: reached(db.submissions.filter((s) => s.status === 'approved')),
       },
       quiet: students.filter((s) => isQuiet(db, s, approved)).length,
+      resetRequests: students.filter((s) => s.resetRequestedAt).length,
     };
   },
   'admin'
@@ -558,6 +582,7 @@ route(
       .filter((u) => !search || u.name.toLowerCase().includes(search) || u.email.includes(search))
       .filter((u) => !isTrack(track) || u.chosenTrack === track)
       .filter((u) => query.get('quiet') !== '1' || isQuiet(db, u, approved))
+      .filter((u) => query.get('reset') !== '1' || u.resetRequestedAt)
       .sort(byNewest('createdAt'));
 
     const pg = paging(query);
@@ -656,6 +681,7 @@ route(
       password,
       tokenVersion: student.tokenVersion + 1,
       mustChangePassword: true,
+      resetRequestedAt: null,
       updatedAt: now(),
     });
     return { temporaryPassword: password, student: publicUser(student) };

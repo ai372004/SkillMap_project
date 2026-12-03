@@ -2,7 +2,7 @@
 import { query } from './pool.js';
 
 const COLUMNS = `id, name, email, role, university, academic_year, recommended_track, chosen_track,
-  token_version, must_change_password, last_seen_at, created_at, updated_at`;
+  token_version, must_change_password, reset_requested_at, last_seen_at, created_at, updated_at`;
 
 /**
  * A users row as the app uses it (camelCase). The token version and the
@@ -21,6 +21,7 @@ export function toUser(row) {
     recommendedTrack: row.recommended_track,
     chosenTrack: row.chosen_track,
     mustChangePassword: row.must_change_password,
+    resetRequestedAt: row.reset_requested_at ?? null,
     lastSeenAt: row.last_seen_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -77,12 +78,17 @@ export async function setPassword(id, passwordHash, { mustChange = false, onlySt
   return one(
     await query(
       `UPDATE users
-       SET password_hash = $2, token_version = token_version + 1, must_change_password = $3
+       SET password_hash = $2, token_version = token_version + 1, must_change_password = $3, reset_requested_at = NULL
        WHERE id = $1 ${onlyStudent ? "AND role = 'student'" : ''}
        RETURNING ${COLUMNS}`,
       [id, passwordHash, mustChange]
     )
   );
+}
+
+/** A student asked for a new password: the supervisor sees the request. Unknown emails change nothing. */
+export async function requestPasswordReset(email) {
+  await query("UPDATE users SET reset_requested_at = now() WHERE email = $1 AND role = 'student'", [email]);
 }
 
 /** Records that the user is active now and returns the updated user. */

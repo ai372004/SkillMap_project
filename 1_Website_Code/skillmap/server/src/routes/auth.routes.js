@@ -47,6 +47,16 @@ router.post('/register', authLimiter, async (req, res) => {
   res.status(201).json({ token: signToken(user), user });
 });
 
+// "Forgot password": the student leaves their email and the supervisor sees
+// the request next to the reset button. The answer is the same whether the
+// email exists or not, so the page can't be used to find out who is registered.
+router.post('/forgot-password', authLimiter, async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email) || email.length > 120) throw badRequest('VALIDATION', 'Please enter a valid email', { fields: ['email'] });
+  await users.requestPasswordReset(email);
+  res.status(202).json({ ok: true });
+});
+
 router.post('/login', authLimiter, async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');

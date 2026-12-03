@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { FormError } from '../components/States.jsx';
+import { api } from '../api.js';
 
 function Field({ id, label, hint, error, ...props }) {
   return (
@@ -183,7 +184,73 @@ export function Login() {
         </button>
       </form>
       <p className="auth__switch">
+        <Link to="/forgot-password">{t('auth.forgotLink')}</Link>
+      </p>
+      <p className="auth__switch">
         <Link to="/register">{t('auth.toRegister')}</Link>
+      </p>
+    </section>
+  );
+}
+
+// There is no email sending: the request reaches the supervisor, who gives the
+// student a temporary password from the dashboard (changed at the next login).
+export function ForgotPassword() {
+  const { t } = useLang();
+  const [email, setEmail] = useState('');
+  const [error, setError] = useState(null);
+  const [fieldError, setFieldError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError(null);
+    if (!EMAIL_RE.test(email.trim())) {
+      setFieldError(t('auth.fields.email'));
+      return;
+    }
+    setFieldError('');
+    setBusy(true);
+    try {
+      await api('/auth/forgot-password', { method: 'POST', body: { email: email.trim() } });
+      setSent(true);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="auth">
+      <h1 className="page-title">{t('auth.forgotTitle')}</h1>
+      <p className="page-lead">{t('auth.forgotLead')}</p>
+      {sent ? (
+        <p className="form-success" role="status">
+          {t('auth.forgotDone')}
+        </p>
+      ) : (
+        <form className="form" onSubmit={submit} noValidate>
+          <Field
+            id="email"
+            type="email"
+            dir="ltr"
+            label={t('auth.email')}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            error={fieldError}
+            required
+          />
+          <FormError error={error} />
+          <button type="submit" className="btn btn--primary btn--block" disabled={busy}>
+            {t('auth.forgotSubmit')}
+          </button>
+        </form>
+      )}
+      <p className="auth__switch">
+        <Link to="/login">{t('auth.backToLogin')}</Link>
       </p>
     </section>
   );
