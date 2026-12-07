@@ -22,9 +22,10 @@ services:
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 7d
-      # Ten sample students for the first demo; see DEPLOY.md to remove them later.
+      # "true" adds ten sample students for a demo; "false" for real students.
+      # Render asks for it when the blueprint is created; see DEPLOY.md.
       - key: SAMPLE_DATA_ON_START
-        value: "true"
+        sync: false
       - key: DATABASE_URL
         sync: false   # paste the PostgreSQL connection string (Neon) in the dashboard
       - key: CLIENT_URL

@@ -12,7 +12,7 @@
 2. أنشئ مشروعًا جديدًا (**New Project**):
    - الاسم: `skillmap`
    - إصدار PostgreSQL: الأحدث (16 أو 17)
-   - المنطقة: الأقرب لكم، مثل **AWS Europe Central 1 (Frankfurt)**
+   - المنطقة: **AWS Europe Central 1 (Frankfurt)**، وهي نفس منطقة الموقع على Render (المضبوطة في `render.yaml`)
 3. من زر **Connect** في لوحة المشروع انسخ **Connection string**. سيكون بهذا الشكل:
    ```
    postgresql://neondb_owner:كلمة-سر@ep-xxxx-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require
@@ -38,6 +38,7 @@
    | `ADMIN_NAME` | اسم المشرف |
    | `ADMIN_EMAIL` | بريد المشرف |
    | `ADMIN_PASSWORD` | كلمة مرور المشرف (8 أحرف على الأقل) |
+   | `SAMPLE_DATA_ON_START` | `false` لطلاب حقيقيين، أو `true` لإضافة عشرة طلاب تجريبيين للعرض |
 
    `JWT_SECRET` يولَّد تلقائيًا، و`NODE_ENV` مضبوط على `production`.
 4. اضغط **Apply**. أول بناء يستغرق 3–5 دقائق. عندما يظهر **Live** افتح العنوان.
@@ -52,7 +53,7 @@
 
 ### الطلاب التجريبيون
 
-ملف `render.yaml` يضبط `SAMPLE_DATA_ON_START=true`، فيضيف الخادم عند أول تشغيل عشرة طلاب تجريبيين في مراحل مختلفة من الرحلة (كلمة مرور كل منهم `student123`، ومنهم `omar@example.com`)، فتظهر أرقام في لوحة المشرف من أول مرة. وضّح للمشرفة أنهم بيانات تجريبية.
+يسأل Render عن `SAMPLE_DATA_ON_START` عند إنشاء الخدمة: اكتب `false` إذا كان الموقع لطلاب حقيقيين، أو `true` للعرض. ومع `true` يضيف الخادم عند أول تشغيل عشرة طلاب تجريبيين في مراحل مختلفة من الرحلة (كلمة مرور كل منهم `student123`، ومنهم `omar@example.com`)، فتظهر أرقام في لوحة المشرف من أول مرة. وضّح للمشرفة أنهم بيانات تجريبية.
 
 لحذفهم بعد العرض:
 1. في Render غيّر `SAMPLE_DATA_ON_START` إلى `false` (وإلا أُضيفوا من جديد عند إعادة التشغيل).
