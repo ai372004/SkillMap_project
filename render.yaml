@@ -9,6 +9,8 @@ services:
     name: skillmap
     runtime: node
     plan: free
+    # Same region as the Neon database (AWS Europe Central 1, Frankfurt), so each query stays close.
+    region: frankfurt
     rootDir: 1_Website_Code/skillmap
     buildCommand: npm run build
     startCommand: npm start
