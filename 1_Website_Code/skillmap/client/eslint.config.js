@@ -24,6 +24,8 @@ export default [
       'no-console': ['warn', { allow: ['warn', 'error'] }],
       eqeqeq: ['error', 'always'],
       'prefer-const': 'error',
+      // Saving to localStorage may fail (private mode, blocked storage); the app carries on.
+      'no-empty': ['error', { allowEmptyCatch: true }],
     },
   },
   {
