@@ -22,6 +22,10 @@ services:
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 7d
+      # Sign-up and login attempts allowed per address every 15 minutes (the
+      # code's default is 30). Students on the same Wi-Fi share one address.
+      - key: AUTH_RATE_LIMIT
+        value: "300"
       # "true" adds ten sample students for a demo; "false" for real students.
       # Render asks for it when the blueprint is created; see DEPLOY.md.
       - key: SAMPLE_DATA_ON_START
