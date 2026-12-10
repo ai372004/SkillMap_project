@@ -4,6 +4,7 @@ import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { api, setToken } from '../api.js';
 import { FormError } from '../components/States.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 // Account page: change the password.
 // A student whose password was reset by the supervisor is sent here first.
@@ -55,10 +56,9 @@ export default function Account() {
   const field = (id, label, extra = {}) => (
     <div className={`field${fieldErrors[id] ? ' has-error' : ''}`}>
       <label htmlFor={id}>{label}</label>
-      <input
+      <PasswordInput
         id={id}
         name={id}
-        type="password"
         dir="ltr"
         value={form[id]}
         onChange={update}

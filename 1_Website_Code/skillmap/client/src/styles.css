@@ -54,6 +54,19 @@
   color-scheme: light;
 }
 
+/* Phones: every text size one step smaller (form boxes: see below). */
+@media (max-width: 560px) {
+  :root {
+    --fs-1: 0.75rem;
+    --fs-2: 0.875rem;
+    --fs-3: 0.9375rem;
+    --fs-4: 1.125rem;
+    --fs-5: 1.375rem;
+    --fs-6: 1.75rem;
+    --fs-7: 2.25rem;
+  }
+}
+
 /* Dark mode. The theme is chosen by the user (saved in the browser) and
    falls back to the device setting; index.html sets data-theme before the
    first paint so the page never flashes the wrong colours. */
@@ -1898,6 +1911,15 @@ textarea {
   inline-size: 100%;
 }
 
+/* On phones, form boxes stay at 16px so the iPhone does not zoom in when one is tapped. */
+@media (max-width: 560px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
@@ -1910,6 +1932,46 @@ input[dir='ltr'] {
 
 .field.has-error input {
   border-color: var(--bad);
+}
+
+/* Password box with the show / hide eye button inside it. */
+.password {
+  position: relative;
+}
+
+html[dir='rtl'] .password input {
+  padding-left: 48px;
+}
+
+html[dir='ltr'] .password input {
+  padding-right: 48px;
+}
+
+.password__toggle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 4px;
+  inline-size: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.password__toggle:hover,
+.password__toggle[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.password__toggle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .field__hint {

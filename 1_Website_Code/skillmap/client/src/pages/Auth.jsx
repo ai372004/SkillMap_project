@@ -4,12 +4,14 @@ import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { FormError } from '../components/States.jsx';
 import { api } from '../api.js';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 function Field({ id, label, hint, error, ...props }) {
+  const Input = props.type === 'password' ? PasswordInput : 'input';
   return (
     <div className={`field${error ? ' has-error' : ''}`}>
       <label htmlFor={id}>{label}</label>
-      <input
+      <Input
         id={id}
         name={id}
         aria-invalid={!!error}
