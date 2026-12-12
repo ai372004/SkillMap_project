@@ -47,7 +47,6 @@ export default function TrackQuiz() {
         submitting={submitting}
         storageKey={storageKey}
         retakeNote={t('quiz.retakeTrack')}
-        autoAdvance
       />
       <FormError error={error} />
     </div>

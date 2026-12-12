@@ -70,7 +70,6 @@ export default function LevelTest() {
         showDifficulty
         storageKey={storageKey}
         retakeNote={t('quiz.retakeLevel')}
-        autoAdvance
       />
       <FormError error={error} />
     </div>
