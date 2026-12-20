@@ -2,12 +2,14 @@ SET client_min_messages = warning;
 
 -- skillmap database (PostgreSQL 14 or newer)
 --
--- Two groups of tables:
+-- Four groups of tables:
 --   1. Content: tracks, questions, options, tasks, plans and resources.
 --      Filled from the JSON files in src/content by the seed step, so each
 --      track team can still edit its own file and see the change on the site.
 --   2. Platform data: students, supervisors, quiz and test attempts, task
 --      submissions and plan progress. Written by the app.
+--   3. Community: posts, technologies, likes, comments and uploaded files.
+--   4. AI assistant: questions written per attempt, code reviews, daily usage.
 --
 -- Every statement can run again safely: the server runs this file on each
 -- start, and `npm run db:migrate` runs it by hand.
@@ -271,6 +273,160 @@ CREATE TABLE IF NOT EXISTS plan_progress (
   FOREIGN KEY (track_id, level, step_id) REFERENCES plan_steps (track_id, level, step_id) ON DELETE CASCADE
 );
 
+-- Whether a level test attempt used the fixed question bank or questions the
+-- AI wrote for that attempt (added with the AI features).
+ALTER TABLE level_results ADD COLUMN IF NOT EXISTS source VARCHAR(10) NOT NULL DEFAULT 'bank'
+  CHECK (source IN ('bank', 'ai'));
+
+-- The code files a student sends with a task (HTML, CSS, JavaScript, SQL...),
+-- read by the AI review and by the supervisor. Resubmitting replaces them.
+CREATE TABLE IF NOT EXISTS submission_files (
+  submission_id INTEGER      NOT NULL REFERENCES submissions (id) ON DELETE CASCADE,
+  position      SMALLINT     NOT NULL,
+  file_name     VARCHAR(120) NOT NULL,
+  content       TEXT         NOT NULL,
+  PRIMARY KEY (submission_id, position)
+);
+
+-- =====================================================================
+-- 3. Community
+-- =====================================================================
+
+-- A post: a project the student built, a question, or a general post.
+-- Anyone can read the posts; only signed-in users can write.
+CREATE TABLE IF NOT EXISTS posts (
+  id          SERIAL        PRIMARY KEY,
+  user_id     INTEGER       NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  kind        VARCHAR(10)   NOT NULL CHECK (kind IN ('project', 'question', 'post')),
+  track_id    VARCHAR(20)   REFERENCES tracks (id) ON DELETE SET NULL,
+  title       VARCHAR(120)  NOT NULL,
+  body        VARCHAR(5000) NOT NULL DEFAULT '',
+  project_url VARCHAR(500),                            -- the live website
+  repo_url    VARCHAR(500),                            -- the code (GitHub)
+  created_at  TIMESTAMPTZ   NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ   NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS posts_newest_idx ON posts (created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS posts_user_idx ON posts (user_id);
+
+-- The technologies a post used (React, Figma, SQL...), one row each, so the
+-- feed can be filtered by technology.
+CREATE TABLE IF NOT EXISTS post_tags (
+  post_id INTEGER     NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+  tag     VARCHAR(30) NOT NULL,
+  PRIMARY KEY (post_id, tag)
+);
+CREATE INDEX IF NOT EXISTS post_tags_tag_idx ON post_tags (lower(tag));
+
+-- One like per person per post.
+CREATE TABLE IF NOT EXISTS post_likes (
+  post_id    INTEGER     NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+  user_id    INTEGER     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (post_id, user_id)
+);
+
+-- Comments and replies. A reply points to the comment it answers (one level
+-- deep, as on social sites). On a question, its author can mark one comment
+-- as the accepted answer.
+CREATE TABLE IF NOT EXISTS comments (
+  id          SERIAL        PRIMARY KEY,
+  post_id     INTEGER       NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+  user_id     INTEGER       NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  parent_id   INTEGER       REFERENCES comments (id) ON DELETE CASCADE,
+  body        VARCHAR(2000) NOT NULL,
+  is_accepted BOOLEAN       NOT NULL DEFAULT FALSE,
+  created_at  TIMESTAMPTZ   NOT NULL DEFAULT now(),
+  edited_at   TIMESTAMPTZ                              -- set when its writer edits it
+);
+CREATE INDEX IF NOT EXISTS comments_post_idx ON comments (post_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS comments_one_answer_idx ON comments (post_id) WHERE is_accepted;
+
+-- Images and files added to posts and comments. The bytes are kept in the
+-- database, so there is no separate file storage to set up. A file is uploaded
+-- first (no post yet) and attached when the post or comment is published;
+-- uploads never attached are removed after a day.
+CREATE TABLE IF NOT EXISTS attachments (
+  id         SERIAL       PRIMARY KEY,
+  user_id    INTEGER      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  post_id    INTEGER      REFERENCES posts (id) ON DELETE CASCADE,
+  comment_id INTEGER      REFERENCES comments (id) ON DELETE CASCADE,
+  kind       VARCHAR(10)  NOT NULL CHECK (kind IN ('image', 'file')),
+  file_name  VARCHAR(120) NOT NULL,
+  mime_type  VARCHAR(100) NOT NULL,
+  size_bytes INTEGER      NOT NULL CHECK (size_bytes > 0),
+  width      SMALLINT,                                 -- images only, for the layout
+  height     SMALLINT,
+  data       BYTEA        NOT NULL,
+  created_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  CHECK (post_id IS NULL OR comment_id IS NULL)
+);
+CREATE INDEX IF NOT EXISTS attachments_post_idx ON attachments (post_id) WHERE post_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS attachments_comment_idx ON attachments (comment_id) WHERE comment_id IS NOT NULL;
+
+-- =====================================================================
+-- 4. AI assistant
+-- =====================================================================
+
+-- Level test questions the AI wrote for one attempt of one student, so every
+-- attempt is new and can't be learned by heart (the track quiz before it stays
+-- fixed). Written before the attempt; when it is submitted, the row also keeps
+-- the student's answer and points to the result.
+CREATE SEQUENCE IF NOT EXISTS ai_question_seq;
+CREATE TABLE IF NOT EXISTS ai_questions (
+  id             VARCHAR(20) PRIMARY KEY DEFAULT 'ai' || nextval('ai_question_seq'),
+  user_id        INTEGER     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  track_id       VARCHAR(20) NOT NULL REFERENCES tracks (id) ON DELETE CASCADE,
+  attempt_no     SMALLINT    NOT NULL,                 -- 1 for the first attempt, 2 for the next...
+  position       SMALLINT    NOT NULL,
+  difficulty     VARCHAR(10) NOT NULL CHECK (difficulty IN ('easy', 'medium', 'hard')),
+  text_ar        TEXT        NOT NULL,
+  text_en        TEXT        NOT NULL,
+  correct_option VARCHAR(4)  NOT NULL,                 -- never sent to the browser before the answer
+  explain_ar     TEXT        NOT NULL,
+  explain_en     TEXT        NOT NULL,
+  result_id      INTEGER     REFERENCES level_results (id) ON DELETE CASCADE,
+  chosen_option  VARCHAR(4),
+  is_correct     BOOLEAN,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, track_id, attempt_no, position)
+);
+CREATE INDEX IF NOT EXISTS ai_questions_result_idx ON ai_questions (result_id) WHERE result_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS ai_question_options (
+  question_id VARCHAR(20) NOT NULL REFERENCES ai_questions (id) ON DELETE CASCADE,
+  option_key  VARCHAR(4)  NOT NULL,
+  position    SMALLINT    NOT NULL,
+  text_ar     TEXT        NOT NULL,
+  text_en     TEXT        NOT NULL,
+  PRIMARY KEY (question_id, option_key)
+);
+
+-- The AI's review of the code sent with a task: a score out of 100, a verdict
+-- and short notes (what is good, what to fix, with the file and the line).
+-- Advice only: the supervisor still approves the task. A new submission
+-- replaces it.
+CREATE TABLE IF NOT EXISTS code_reviews (
+  submission_id INTEGER     PRIMARY KEY REFERENCES submissions (id) ON DELETE CASCADE,
+  score         SMALLINT    NOT NULL CHECK (score BETWEEN 0 AND 100),
+  verdict       VARCHAR(12) NOT NULL CHECK (verdict IN ('pass', 'needs_work')),
+  lang          VARCHAR(2)  NOT NULL CHECK (lang IN ('ar', 'en')),
+  summary       TEXT        NOT NULL,
+  notes         JSONB       NOT NULL DEFAULT '[]',     -- [{ kind, file, line, text, fix }]
+  model         VARCHAR(60) NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- How many AI requests each person made per day, by kind, so the daily
+-- limits (and the cost) stay under control.
+CREATE TABLE IF NOT EXISTS ai_usage (
+  user_id INTEGER     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  day     DATE        NOT NULL DEFAULT CURRENT_DATE,
+  kind    VARCHAR(20) NOT NULL CHECK (kind IN ('chat', 'review', 'questions')),
+  count   INTEGER     NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day, kind)
+);
+
 -- =====================================================================
 -- Views and triggers
 -- =====================================================================
@@ -294,3 +450,7 @@ CREATE OR REPLACE TRIGGER users_updated_at
 
 CREATE OR REPLACE TRIGGER submissions_updated_at
   BEFORE UPDATE ON submissions FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE OR REPLACE TRIGGER posts_updated_at
+  BEFORE UPDATE ON posts FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+

@@ -10,7 +10,13 @@ window.fetch = async (input, init = {}) => {
   const at = url.indexOf('/api/');
   if (at === -1 || (at > 0 && !url.startsWith(location.origin))) return realFetch(input, init);
   await pause();
-  return handle((init.method || 'GET').toUpperCase(), url.slice(at + 4), new Headers(init.headers), init.body);
+  return handle(
+    (init.method || 'GET').toUpperCase(),
+    url.slice(at + 4),
+    new Headers(init.headers),
+    init.body,
+    init.signal
+  );
 };
 
 // No-login demo (VITE_DEMO_GUEST=1): the visitor is signed in before the app

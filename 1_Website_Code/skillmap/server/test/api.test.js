@@ -2,7 +2,8 @@
 // Part 1 runs without a database.
 // Part 2 (the full student and admin journey) runs only when DATABASE_URL_TEST
 // points to a PostgreSQL test database. Its name must contain "test", because
-// the tests empty it first. For example:
+// the tests empty it first (community.test.js and aiFlow.test.js do the same,
+// so npm test runs the files one after the other). For example:
 //   DATABASE_URL_TEST=postgres://postgres:postgres@localhost:5432/skillmap_test npm test
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,8 +20,11 @@ const { readContentFiles } = await import('../src/content/files.js');
 const { query, closePool } = await import('../src/db/pool.js');
 const { migrate, seed, prepareDatabase } = await import('../src/db/setup.js');
 const { loadContentFromDb } = await import('../src/db/content.js');
+const { setAi } = await import('../src/services/ai.js');
 
 const app = createApp();
+// These tests cover the platform without the AI (see aiFlow.test.js for it).
+setAi(null);
 
 describe('without a database', () => {
   test('health and public content', async () => {

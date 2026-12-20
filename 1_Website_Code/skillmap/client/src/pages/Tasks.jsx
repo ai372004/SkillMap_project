@@ -7,29 +7,137 @@ import { useAsync } from '../hooks.js';
 import EmptyState from '../components/EmptyState.jsx';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
 import { LevelBadge, Rich, StatusPill } from '../components/Bits.jsx';
+import CodeReview from '../components/CodeReview.jsx';
 import { markRepliesSeen } from '../notifications.js';
 
 const LEVEL_ORDER = ['beginner', 'intermediate', 'advanced'];
 
-function TaskItem({ task, recommended, onSaved, startOpen }) {
-  const { t, pick } = useLang();
+// Code files a student can send with a task (the server checks the same rules).
+const CODE_EXTENSIONS =
+  'html htm css scss js jsx mjs ts tsx vue json py ipynb java kt c cpp h cs php rb go swift dart sql md txt xml svg yml yaml sh'.split(
+    ' '
+  );
+const MAX_CODE_FILES = 8;
+const MAX_FILE_CHARS = 100_000;
+const MAX_CODE_CHARS = 150_000;
+const PASTE_NAME = { frontend: 'index.html', backend: 'server.js', data: 'analysis.sql', uiux: 'notes.md' };
+
+// Reads the chosen files as text and keeps the ones the server accepts.
+function CodeFiles({ id, files, setFiles }) {
+  const { t } = useLang();
+  const [problem, setProblem] = useState('');
+
+  const pick = async (event) => {
+    const chosen = [...event.target.files];
+    event.target.value = '';
+    setProblem('');
+    const next = [...files];
+    for (const file of chosen) {
+      const ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+      if (!CODE_EXTENSIONS.includes(ext) || file.size > MAX_FILE_CHARS * 4) {
+        setProblem(t('tasks.codeFileBad', { name: file.name }));
+        continue;
+      }
+      const content = await file.text();
+      if (content.length > MAX_FILE_CHARS || content.includes('\u0000')) {
+        setProblem(t('tasks.codeFileBad', { name: file.name }));
+        continue;
+      }
+      if (next.length >= MAX_CODE_FILES) break;
+      next.push({ name: file.name, content });
+    }
+    if (next.reduce((sum, f) => sum + f.content.length, 0) > MAX_CODE_CHARS) {
+      setProblem(t('errors.CODE_TOO_LARGE'));
+      return;
+    }
+    setFiles(next);
+  };
+
+  return (
+    <div className="code-files">
+      <label htmlFor={id} className="btn btn--small btn--ghost">
+        {t('tasks.addCode')}
+      </label>
+      <input
+        id={id}
+        type="file"
+        multiple
+        className="sr-only"
+        accept={CODE_EXTENSIONS.map((e) => `.${e}`).join(',')}
+        onChange={pick}
+      />
+      {files.length > 0 && (
+        <ul className="code-files__list">
+          {files.map((f) => (
+            <li key={f.name}>
+              <code dir="ltr">{f.name}</code>
+              <span className="muted">{t('tasks.lines', { n: f.content.split('\n').length })}</span>
+              <button
+                type="button"
+                className="link-button link-button--danger"
+                onClick={() => setFiles(files.filter((x) => x !== f))}
+              >
+                {t('community.delete')}
+                <span className="sr-only"> {f.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {problem && (
+        <p className="form-error" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TaskItem({ task, trackId, recommended, onSaved, startOpen }) {
+  const { t, pick, lang } = useLang();
   const sub = task.submission;
   const [open, setOpen] = useState(startOpen || false);
   const [link, setLink] = useState(sub?.link || '');
   const [notes, setNotes] = useState(sub?.notes || '');
+  const [files, setFiles] = useState([]);
+  const [pasting, setPasting] = useState(false);
+  const [pasteName, setPasteName] = useState(PASTE_NAME[trackId] || 'code.txt');
+  const [pasteCode, setPasteCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewError, setReviewError] = useState(null);
+
+  // Asks the AI to read the code that was sent (it takes a few seconds).
+  const review = async (submission) => {
+    setReviewing(true);
+    setReviewError(null);
+    try {
+      const d = await api(`/submissions/${submission.id}/ai-review`, { method: 'POST', body: { lang } });
+      onSaved(task.id, { ...submission, review: d.review });
+    } catch (err) {
+      setReviewError(err);
+    } finally {
+      setReviewing(false);
+    }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     setDone(false);
+    const code =
+      pasting && pasteCode.trim() ? [...files, { name: pasteName.trim() || 'code.txt', content: pasteCode }] : files;
     try {
-      const d = await api(`/tasks/${task.id}/submissions`, { method: 'POST', body: { link, notes } });
+      const d = await api(`/tasks/${task.id}/submissions`, { method: 'POST', body: { link, notes, files: code } });
       onSaved(task.id, d.submission);
       setDone(true);
+      setFiles([]);
+      setPasteCode('');
+      setOpen(false);
+      if (d.submission.files?.length) review(d.submission);
     } catch (err) {
       setError(err);
     } finally {
@@ -64,6 +172,47 @@ function TaskItem({ task, recommended, onSaved, startOpen }) {
         </div>
       )}
 
+      {sub?.files?.length > 0 && (
+        <p className="task__code">
+          {t('tasks.codeSent')}{' '}
+          {sub.files.map((f) => (
+            <code key={f.name} dir="ltr">
+              {f.name}
+            </code>
+          ))}
+        </p>
+      )}
+      {done && !open && (
+        <p className="form-success" role="status">
+          {t('tasks.submitted')}
+        </p>
+      )}
+      {sub?.review && <CodeReview review={sub.review} />}
+      {reviewing && (
+        <p className="ai-working" role="status">
+          <span className="typing" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+          {t('tasks.reviewing')}
+        </p>
+      )}
+      {sub?.files?.length > 0 && !sub.review && !reviewing && (
+        <div className="task__ai">
+          {reviewError?.code === 'AI_DISABLED' ? (
+            <p className="muted">{t('tasks.reviewOff')}</p>
+          ) : (
+            <>
+              <FormError error={reviewError} />
+              <button type="button" className="btn btn--small btn--primary" onClick={() => review(sub)}>
+                {t('tasks.getReview')}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       {!open && (
         <button type="button" className="btn btn--small btn--ghost" onClick={() => setOpen(true)}>
           {sub ? t('tasks.resubmit') : t('tasks.submit')}
@@ -72,6 +221,7 @@ function TaskItem({ task, recommended, onSaved, startOpen }) {
 
       {open && (
         <form className="form task__form" onSubmit={submit} noValidate>
+          <p className="field__hint">{t('tasks.howToSend')}</p>
           <div className="field">
             <label htmlFor={`${task.id}-link`}>{t('tasks.link')}</label>
             <input
@@ -82,9 +232,37 @@ function TaskItem({ task, recommended, onSaved, startOpen }) {
               placeholder={t('tasks.linkPlaceholder')}
               value={link}
               onChange={(e) => setLink(e.target.value)}
-              required
             />
           </div>
+          <fieldset className="field code-box">
+            <legend>{t('tasks.codeLabel')}</legend>
+            <p className="field__hint">{t('tasks.codeHint')}</p>
+            <CodeFiles id={`${task.id}-files`} files={files} setFiles={setFiles} />
+            <button type="button" className="link-button" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>
+              {pasting ? t('tasks.hidePaste') : t('tasks.pasteCode')}
+            </button>
+            {pasting && (
+              <div className="code-box__paste">
+                <label htmlFor={`${task.id}-paste-name`}>{t('tasks.fileName')}</label>
+                <input
+                  id={`${task.id}-paste-name`}
+                  dir="ltr"
+                  value={pasteName}
+                  onChange={(e) => setPasteName(e.target.value)}
+                />
+                <label htmlFor={`${task.id}-paste`}>{t('tasks.pasteLabel')}</label>
+                <textarea
+                  id={`${task.id}-paste`}
+                  rows={8}
+                  dir="ltr"
+                  className="code-input"
+                  spellCheck={false}
+                  value={pasteCode}
+                  onChange={(e) => setPasteCode(e.target.value)}
+                />
+              </div>
+            )}
+          </fieldset>
           <div className="field">
             <label htmlFor={`${task.id}-notes`}>
               {t('tasks.notes')} ({t('common.optional')})
@@ -98,11 +276,6 @@ function TaskItem({ task, recommended, onSaved, startOpen }) {
             />
           </div>
           <FormError error={error} />
-          {done && (
-            <p className="form-success" role="status">
-              {t('tasks.submitted')}
-            </p>
-          )}
           <button type="submit" className="btn btn--primary" disabled={busy}>
             {sub ? t('tasks.resubmit') : t('tasks.submit')}
           </button>
@@ -175,6 +348,7 @@ export default function Tasks() {
                 <TaskItem
                   key={task.id}
                   task={task}
+                  trackId={trackId}
                   recommended={task.level === level}
                   onSaved={onSaved}
                   startOpen={hash === `#${task.id}`}

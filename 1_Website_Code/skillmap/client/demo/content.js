@@ -11,7 +11,10 @@ import data from '../../server/src/content/data.json';
 
 // Optional: build a demo that shows only some tracks, e.g.
 //   VITE_DEMO_TRACKS=frontend npm run build:demo
-const ONLY = (import.meta.env.VITE_DEMO_TRACKS || '').split(',').map((t) => t.trim()).filter(Boolean);
+const ONLY = (import.meta.env.VITE_DEMO_TRACKS || '')
+  .split(',')
+  .map((t) => t.trim())
+  .filter(Boolean);
 export const TRACKS = ONLY.length ? TRACKS_JSON.filter((t) => ONLY.includes(t.id)) : TRACKS_JSON;
 export const TRACK_IDS = TRACKS.map((t) => t.id);
 export const TRACK_QUIZ = TRACK_QUIZ_JSON;
@@ -53,5 +56,10 @@ export function publicTrackQuiz() {
 export function publicLevelTest(trackId, questions) {
   const content = getTrackContent(trackId);
   if (!content) return null;
-  return (questions ?? content.levelTest).map((q) => ({ id: q.id, difficulty: q.difficulty, q: q.q, options: shuffle(q.options) }));
+  return (questions ?? content.levelTest).map((q) => ({
+    id: q.id,
+    difficulty: q.difficulty,
+    q: q.q,
+    options: shuffle(q.options),
+  }));
 }

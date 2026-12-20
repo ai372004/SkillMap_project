@@ -8,6 +8,9 @@ import * as results from '../db/results.js';
 import * as submissions from '../db/submissions.js';
 import * as planProgress from '../db/planProgress.js';
 import * as admin from '../db/admin.js';
+import * as community from '../db/community.js';
+import * as aiData from '../db/ai.js';
+import { getAi } from '../services/ai.js';
 import { TRACK_IDS, TRACKS, isTrack } from '../content/index.js';
 import { computeBadges } from '../services/badges.js';
 import { planSummary } from '../services/plan.js';
@@ -23,7 +26,7 @@ router.use(requireAuth, requireAdmin);
 const zeroByTrack = () => Object.fromEntries(TRACK_IDS.map((t) => [t, 0]));
 
 router.get('/stats', async (_req, res) => {
-  const s = await admin.overview();
+  const [s, communityStats, aiStats] = await Promise.all([admin.overview(), community.stats(), aiData.stats()]);
 
   const levelsByTrack = Object.fromEntries(TRACK_IDS.map((t) => [t, { beginner: 0, intermediate: 0, advanced: 0 }]));
   for (const row of s.levels) if (levelsByTrack[row.track]) levelsByTrack[row.track][row.level] = row.n;
@@ -48,6 +51,8 @@ router.get('/stats', async (_req, res) => {
     },
     quiet: s.students.quiet,
     resetRequests: s.students.reset_requests,
+    community: communityStats,
+    ai: { enabled: !!getAi(), ...aiStats },
   });
 });
 
@@ -104,6 +109,11 @@ router.get('/submissions', async (req, res) => {
     offset: pg.offset,
   });
   res.json({ submissions: list, ...pageInfo(pg, total) });
+});
+
+// The code files a student sent with a task, to read next to the AI review.
+router.get('/submissions/:id/files', async (req, res) => {
+  res.json({ files: await submissions.filesOf(parseId(req.params.id)) });
 });
 
 router.patch('/submissions/:id', async (req, res) => {

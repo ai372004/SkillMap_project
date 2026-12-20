@@ -26,7 +26,18 @@ import {
 import { computeBadges } from '../../server/src/services/badges.js';
 import { certificateStatus, planSummary } from '../../server/src/services/plan.js';
 import { toCsv } from '../../server/src/utils/csv.js';
-import { seedDemo } from './seed.js';
+import { writeLevelTest } from '../../server/src/ai/levelTest.js';
+import {
+  ASSISTANT_SYSTEM,
+  CODE_REVIEWER,
+  REVIEW_SCHEMA,
+  assistantContext,
+  checkReview,
+  readChatMessages,
+  reviewPrompt,
+} from '../../server/src/ai/prompts.js';
+import { seedCommunity, seedDemo } from './seed.js';
+import { demoAi, demoKey, setDemoKey } from './ai.js';
 
 const VARIANT = [import.meta.env.VITE_DEMO_TRACKS, import.meta.env.VITE_DEMO_GUEST && 'guest']
   .filter(Boolean)
@@ -45,7 +56,15 @@ function load() {
   if (memory) return memory;
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved?.version === 1) return (memory = saved);
+    if (saved?.version === 2) return (memory = saved);
+    // Saved before the community existed: keep the progress and add the rest.
+    if (saved?.version === 1) {
+      seedCommunity(saved);
+      saved.version = 2;
+      memory = saved;
+      save();
+      return memory;
+    }
   } catch {
     /* fall through to a fresh demo */
   }
@@ -340,16 +359,65 @@ function nextLevelTest(db, user, track) {
   return pickLevelTest(track, `demo:${user.id}:${track}:${attempt}`);
 }
 
+// With an AI key, every attempt gets a new test written by the AI (the same
+// rule as the real server); without one, or if writing fails, the bank is used.
+const attemptNoOf = (db, user, track) =>
+  db.levelResults.filter((r) => r.user === user.id && r.track === track).length + 1;
+const writingTests = new Map();
+
+function prepareDemoTest(db, user, track) {
+  const key = `${user.id}:${track}:${attemptNoOf(db, user, track)}`;
+  if (db.aiDrafts[key]) return Promise.resolve(db.aiDrafts[key]);
+  const ai = demoAi();
+  if (!ai) return Promise.resolve(null);
+  if (!writingTests.has(key)) {
+    const seen = db.aiSeen?.[`${user.id}:${track}`] || [];
+    const job = writeLevelTest(ai, { track: getTrack(track), content: getTrackContent(track), seen })
+      .then((questions) => {
+        db.aiDrafts[key] ??= questions.map((q) => ({ ...q, id: `ai${newId(db)}` }));
+        save();
+        return db.aiDrafts[key];
+      })
+      .finally(() => writingTests.delete(key));
+    writingTests.set(key, job);
+  }
+  return writingTests.get(key);
+}
+
 route(
   'GET',
   '/tracks/:track/level-test',
-  ({ db, user, params }) => {
+  async ({ db, user, params }) => {
     if (!isTrack(params.track)) throw notFound('UNKNOWN_TRACK', 'Unknown track');
     assertCanTakeLevelTest(db, user, params.track);
+    let written = null;
+    try {
+      written = await prepareDemoTest(db, user, params.track);
+    } catch (err) {
+      console.warn('The AI could not write a level test, using the question bank', err);
+    }
     return {
       track: getTrack(params.track),
-      questions: publicLevelTest(params.track, nextLevelTest(db, user, params.track)),
+      source: written ? 'ai' : 'bank',
+      questions: publicLevelTest(params.track, written || nextLevelTest(db, user, params.track)),
     };
+  },
+  'user'
+);
+
+route(
+  'POST',
+  '/tracks/:track/level-test/prepare',
+  ({ db, user, params }) => {
+    if (!isTrack(params.track)) throw notFound('UNKNOWN_TRACK', 'Unknown track');
+    if (!demoAi()) return { preparing: false };
+    try {
+      assertCanTakeLevelTest(db, user, params.track);
+    } catch {
+      return { preparing: false };
+    }
+    prepareDemoTest(db, user, params.track).catch(() => {});
+    return [202, { preparing: true }];
   },
   'user'
 );
@@ -358,12 +426,22 @@ route(
   'POST',
   '/tracks/:track/level-test/submit',
   ({ db, user, params, body }) => {
-    if (!isTrack(params.track)) throw notFound('UNKNOWN_TRACK', 'Unknown track');
-    assertCanTakeLevelTest(db, user, params.track);
-    const { review, ...result } = scoreLevelTest(params.track, body?.answers, nextLevelTest(db, user, params.track));
+    const { track } = params;
+    if (!isTrack(track)) throw notFound('UNKNOWN_TRACK', 'Unknown track');
+    assertCanTakeLevelTest(db, user, track);
+    const source = body?.source === 'ai' ? 'ai' : 'bank';
+    const draft = db.aiDrafts[`${user.id}:${track}:${attemptNoOf(db, user, track)}`];
+    if (source === 'ai' && !draft) throw conflict('TEST_CHANGED', 'This test is no longer available; open it again');
+    const questions = source === 'ai' ? draft : nextLevelTest(db, user, track);
+    const { review, ...result } = scoreLevelTest(track, body?.answers, questions);
     const at = now();
-    const saved = { id: newId(db), user: user.id, track: params.track, ...result, createdAt: at, updatedAt: at };
+    const saved = { id: newId(db), user: user.id, track, ...result, source, createdAt: at, updatedAt: at };
     db.levelResults.push(saved);
+    if (source === 'ai') {
+      db.aiSeen ??= {};
+      (db.aiSeen[`${user.id}:${track}`] ??= []).push(...questions.map((q) => q.q.en));
+    }
+    for (const k of Object.keys(db.aiDrafts)) if (k.startsWith(`${user.id}:${track}:`)) delete db.aiDrafts[k];
     return [201, { result: levelOut(saved), review }];
   },
   'user'
@@ -381,6 +459,35 @@ route(
   'user'
 );
 
+// Code files sent with a task: the same rules as server/src/routes/student.routes.js.
+const CODE_EXTENSIONS = new Set(
+  'html htm css scss js jsx mjs ts tsx vue json py ipynb java kt c cpp h cs php rb go swift dart sql md txt xml svg yml yaml sh'.split(
+    ' '
+  )
+);
+
+function readCodeFiles(value) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > 8) throw badRequest('VALIDATION', 'Invalid files', { fields: ['files'] });
+  let total = 0;
+  const files = value.map((file) => {
+    const name = String(file?.name ?? '')
+      .split(/[/\\]/)
+      .pop()
+      .trim()
+      .slice(0, 120);
+    const content = typeof file?.content === 'string' ? file.content : '';
+    const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+    total += content.length;
+    if (!CODE_EXTENSIONS.has(ext) || !content.trim() || content.length > 100_000) {
+      throw badRequest('CODE_FILE', 'Only text code files can be sent', { fields: ['files'], name });
+    }
+    return { name, content };
+  });
+  if (total > 150_000) throw badRequest('CODE_TOO_LARGE', 'The files are too large', { fields: ['files'] });
+  return files;
+}
+
 route(
   'POST',
   '/tasks/:taskId/submissions',
@@ -391,7 +498,8 @@ route(
     const notes = String(body?.notes || '')
       .trim()
       .slice(0, 1000);
-    if (!isHttpUrl(link) || link.length > 500)
+    const files = readCodeFiles(body?.files);
+    if ((link || !files.length) && (!isHttpUrl(link) || link.length > 500))
       throw badRequest('INVALID_LINK', 'Please add a valid link that starts with http or https');
 
     const at = now();
@@ -411,8 +519,176 @@ route(
       reviewedAt: null,
       seenByStudent: true,
       updatedAt: at,
+      files: files.map((f) => ({ name: f.name, size: f.content.length })),
+      review: null,
     });
+    db.submissionCode[submission.id] = files;
     return [201, { submission }];
+  },
+  'user'
+);
+
+// ---------- AI (the visitor's own key, see demo/ai.js) ----------
+
+const CHAT_LIMIT = 40;
+const REVIEW_LIMIT = 10;
+const today = () => new Date().toISOString().slice(0, 10);
+
+function useQuota(db, userId, kind, limit) {
+  const key = `${userId}:${today()}:${kind}`;
+  const used = db.aiUsage[key] || 0;
+  if (used >= limit) throw new HttpError(429, 'AI_LIMIT', 'You reached today’s limit', { limit });
+  db.aiUsage[key] = used + 1;
+  return used + 1;
+}
+
+function refundQuota(db, userId, kind) {
+  const key = `${userId}:${today()}:${kind}`;
+  if (db.aiUsage[key] > 0) db.aiUsage[key] -= 1;
+}
+
+// A refused key gets its own message, so the visitor knows to check it.
+const aiFailure = (err) =>
+  err?.status === 401
+    ? new HttpError(400, 'DEMO_KEY_REFUSED', 'Anthropic refused this API key')
+    : new HttpError(502, 'AI_ERROR', 'The AI could not answer; try again in a moment');
+
+// What the assistant is told about the student (like server/src/services/aiContext.js).
+function snapshotFor(db, user, lang) {
+  const snapshot = { name: user.name, role: user.role };
+  const trackId = user.chosenTrack || user.recommendedTrack;
+  if (user.role === 'admin' || !trackId) return snapshot;
+  const content = getTrackContent(trackId);
+  snapshot.track = { id: trackId, name: getTrack(trackId).name[lang] };
+  const level = latestLevels(db, user.id)[trackId];
+  if (!level) return snapshot;
+  snapshot.level = { level: level.level, percent: level.percent };
+  const plan = content.plans[level.level];
+  const prefix = `${trackId}:${level.level}:`;
+  const done = (user.planDone || []).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
+  snapshot.plan = {
+    title: plan.title[lang],
+    steps: plan.steps.map((step) => ({ title: step.title[lang], done: done.includes(step.id) })),
+  };
+  const subs = mine(db.submissions, user.id);
+  snapshot.tasks = content.tasks
+    .filter((t) => t.level === level.level)
+    .map((t) => {
+      const sub = subs.find((x) => x.taskId === t.id);
+      return { title: t.title[lang], status: sub?.status ?? null, feedback: sub?.feedback || '' };
+    });
+  return snapshot;
+}
+
+route(
+  'GET',
+  '/ai/status',
+  ({ db, user }) => ({
+    enabled: !!demoAi(),
+    chat: { used: db.aiUsage[`${user.id}:${today()}:chat`] || 0, limit: CHAT_LIMIT },
+    demoKey: demoKey() ? 'set' : 'missing',
+  }),
+  'user'
+);
+
+route(
+  'POST',
+  '/ai/key',
+  ({ body }) => {
+    const key = String(body?.key || '').trim();
+    if (!/^sk-ant-[\w-]{20,}$/.test(key)) throw badRequest('DEMO_KEY', 'Not an Anthropic API key', { fields: ['key'] });
+    setDemoKey(key);
+    return { ok: true };
+  },
+  'user'
+);
+
+route(
+  'DELETE',
+  '/ai/key',
+  () => {
+    setDemoKey('');
+    return { ok: true };
+  },
+  'user'
+);
+
+route(
+  'POST',
+  '/ai/chat',
+  ({ db, user, body, signal }) => {
+    const ai = demoAi();
+    if (!ai) throw new HttpError(503, 'AI_DISABLED', 'The AI assistant is not set up');
+    let messages;
+    try {
+      messages = readChatMessages(body?.messages);
+    } catch {
+      throw badRequest('VALIDATION', 'Invalid messages', { fields: ['messages'] });
+    }
+    const used = useQuota(db, user.id, 'chat', CHAT_LIMIT);
+    const context = snapshotFor(db, user, body?.lang === 'en' ? 'en' : 'ar');
+    return {
+      stream: async (send) => {
+        send({ type: 'start', used, limit: CHAT_LIMIT });
+        let wrote = false;
+        try {
+          await ai.chat({
+            system: [
+              { type: 'text', text: ASSISTANT_SYSTEM },
+              { type: 'text', text: assistantContext(context, String(body?.page || '').slice(0, 80)) },
+            ],
+            messages,
+            signal,
+            onText: (text) => {
+              wrote = true;
+              send({ type: 'text', text });
+            },
+          });
+          send({ type: 'done' });
+        } catch (err) {
+          if (signal?.aborted) return;
+          if (!wrote) refundQuota(db, user.id, 'chat');
+          console.warn('Assistant error', err);
+          const code = err.code === 'AI_REFUSED' ? 'AI_REFUSED' : aiFailure(err).code;
+          send({ type: 'error', code });
+        }
+      },
+    };
+  },
+  'user'
+);
+
+route(
+  'POST',
+  '/submissions/:id/ai-review',
+  async ({ db, user, params, body }) => {
+    const submission = db.submissions.find((s) => s.id === params.id && s.user === user.id);
+    if (!submission) throw notFound('UNKNOWN_SUBMISSION', 'Submission not found');
+    if (submission.review) return { review: submission.review };
+    const code = db.submissionCode[submission.id] || [];
+    if (!code.length) throw badRequest('NO_CODE', 'Add your code files to get an AI review');
+    const ai = demoAi();
+    if (!ai) throw new HttpError(503, 'AI_DISABLED', 'The AI review is not set up');
+    useQuota(db, user.id, 'review', REVIEW_LIMIT);
+    const version = submission.updatedAt;
+    const lang = body?.lang === 'en' ? 'en' : 'ar';
+    let review;
+    try {
+      const json = await ai.json({
+        system: CODE_REVIEWER,
+        prompt: reviewPrompt({ task: findTask(submission.taskId), files: code, notes: submission.notes, lang }),
+        schema: REVIEW_SCHEMA,
+        effort: 'medium',
+      });
+      review = checkReview(json);
+    } catch (err) {
+      refundQuota(db, user.id, 'review');
+      console.warn('AI review failed', err);
+      throw aiFailure(err);
+    }
+    if (submission.updatedAt !== version) throw conflict('SUBMISSION_CHANGED', 'The task was sent again');
+    submission.review = { submissionId: submission.id, ...review, lang, model: ai.model, createdAt: now() };
+    return { review: submission.review };
   },
   'user'
 );
@@ -547,6 +823,421 @@ route(
   'user'
 );
 
+// ---------- Community (the routes and shapes of server/src/routes/community.routes.js) ----------
+
+const POST_KINDS = ['project', 'question', 'post'];
+const COMMUNITY_PAGE = 10;
+const TAG_RE = /^[\p{L}\p{N}][\p{L}\p{N} .#+\-_/]{0,29}$/u;
+const UPLOAD_IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+const UPLOAD_FILES = new Set(
+  'pdf zip txt md html htm css js jsx ts tsx json py java c cpp h cs php sql csv ipynb docx pptx xlsx fig'.split(' ')
+);
+// The browser's storage is small, so the demo keeps uploads smaller than the server does.
+const DEMO_MAX_UPLOAD = 1024 * 1024;
+
+function authorOf(db, userId) {
+  const u = db.users.find((x) => x.id === userId);
+  if (!u) return { id: userId, name: '?', role: 'student', track: null, level: null };
+  return {
+    id: u.id,
+    name: u.name,
+    role: u.role,
+    track: u.chosenTrack,
+    level: latestLevels(db, u.id)[u.chosenTrack]?.level ?? null,
+  };
+}
+
+const fileOut = ({ id, kind, name, mimeType, size, width, height, url }) => ({
+  id,
+  kind,
+  name,
+  mimeType,
+  size,
+  width,
+  height,
+  url,
+});
+const filesOf = (db, ids) =>
+  ids
+    .map((id) => db.files.find((f) => f.id === id))
+    .filter(Boolean)
+    .map(fileOut);
+
+function postOut(db, p, viewer) {
+  return {
+    id: p.id,
+    kind: p.kind,
+    title: p.title,
+    body: p.body,
+    track: p.track,
+    projectUrl: p.projectUrl,
+    repoUrl: p.repoUrl,
+    tags: [...p.tags].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())),
+    author: authorOf(db, p.user),
+    likeCount: db.likes.filter((l) => l.post === p.id).length,
+    commentCount: db.comments.filter((c) => c.post === p.id).length,
+    liked: !!viewer && db.likes.some((l) => l.post === p.id && l.user === viewer.id),
+    solved: db.comments.some((c) => c.post === p.id && c.accepted),
+    attachments: filesOf(db, p.attachments),
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  };
+}
+
+const commentOut = (db, c) => ({
+  id: c.id,
+  postId: c.post,
+  parentId: c.parentId,
+  body: c.body,
+  accepted: c.accepted,
+  author: authorOf(db, c.user),
+  attachments: filesOf(db, c.attachments),
+  createdAt: c.createdAt,
+  editedAt: c.editedAt,
+});
+
+function readIds(value, max, fields) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > max) {
+    fields.push('attachments');
+    return [];
+  }
+  return [...new Set(value.map(String))];
+}
+
+function readPost(body = {}) {
+  const fields = [];
+  const title = String(body.title ?? '').trim();
+  const text = String(body.body ?? '').trim();
+  const url = (value, name) => {
+    const v = String(value ?? '').trim();
+    if (v && (v.length > 500 || !isHttpUrl(v))) fields.push(name);
+    return v || null;
+  };
+  if (!POST_KINDS.includes(body.kind)) fields.push('kind');
+  if (title.length < 3 || title.length > 120) fields.push('title');
+  if (text.length > 5000) fields.push('body');
+  if (body.track && !isTrack(body.track)) fields.push('track');
+  const tags = [];
+  for (const raw of Array.isArray(body.tags) ? body.tags : []) {
+    const tag = String(raw ?? '')
+      .trim()
+      .replace(/\s+/g, ' ');
+    if (!tag) continue;
+    if (!TAG_RE.test(tag)) fields.push('tags');
+    else if (!tags.some((t) => t.toLowerCase() === tag.toLowerCase())) tags.push(tag);
+  }
+  if (tags.length > 8) fields.push('tags');
+  const post = {
+    kind: body.kind,
+    title,
+    body: text,
+    track: body.track || null,
+    tags,
+    projectUrl: url(body.projectUrl, 'projectUrl'),
+    repoUrl: url(body.repoUrl, 'repoUrl'),
+    attachments: readIds(body.attachments, 6, fields),
+  };
+  if (fields.length) throw badRequest('VALIDATION', 'Invalid data', { fields: [...new Set(fields)] });
+  return post;
+}
+
+// Only the writer's own uploads that are not attached yet can be attached.
+function attach(db, user, ids, owner) {
+  const files = ids.map((id) => db.files.find((f) => f.id === id && f.user === user.id && !f.post && !f.comment));
+  if (files.some((f) => !f)) throw badRequest('INVALID_ATTACHMENT', 'A file could not be attached; upload it again');
+  for (const f of files) Object.assign(f, owner);
+}
+
+function findPost(db, id) {
+  const post = db.posts.find((p) => p.id === id);
+  if (!post) throw notFound('UNKNOWN_POST', 'Post not found');
+  return post;
+}
+
+function findComment(db, id) {
+  const comment = db.comments.find((c) => c.id === id);
+  if (!comment) throw notFound('UNKNOWN_COMMENT', 'Comment not found');
+  return comment;
+}
+
+const notYours = () => new HttpError(403, 'NOT_YOURS', 'Only its writer can do this');
+
+function removeComments(db, ids) {
+  db.comments = db.comments.filter((c) => !ids.includes(c.id));
+  db.files = db.files.filter((f) => !ids.includes(f.comment));
+}
+
+route(
+  'GET',
+  '/community/posts',
+  ({ db, user, query }) => {
+    const kind = POST_KINDS.includes(query.get('kind')) ? query.get('kind') : null;
+    const tag = (query.get('tag') || '').trim().toLowerCase();
+    const q = (query.get('q') || '').trim().toLowerCase();
+    const authorId = query.get('author');
+    const counts = (p) => [
+      db.likes.filter((l) => l.post === p.id).length,
+      db.comments.filter((c) => c.post === p.id).length,
+    ];
+    const list = db.posts
+      .filter((p) => !kind || p.kind === kind)
+      .filter((p) => !tag || p.tags.some((t) => t.toLowerCase() === tag))
+      .filter((p) => !q || p.title.toLowerCase().includes(q) || p.body.toLowerCase().includes(q))
+      .filter((p) => !authorId || p.user === authorId)
+      .sort((a, b) => {
+        if (query.get('sort') === 'top') {
+          const [la, ca] = counts(a);
+          const [lb, cb] = counts(b);
+          if (lb !== la) return lb - la;
+          if (cb !== ca) return cb - ca;
+        }
+        return a.createdAt < b.createdAt ? 1 : -1;
+      });
+    const page = Math.max(1, Number.parseInt(query.get('page'), 10) || 1);
+    return {
+      posts: list.slice((page - 1) * COMMUNITY_PAGE, page * COMMUNITY_PAGE).map((p) => postOut(db, p, user)),
+      page,
+      pageSize: COMMUNITY_PAGE,
+      total: list.length,
+      pages: Math.max(1, Math.ceil(list.length / COMMUNITY_PAGE)),
+    };
+  },
+  'optional'
+);
+
+route('GET', '/community/tags', ({ db }) => {
+  const counts = new Map();
+  for (const p of db.posts) {
+    for (const tag of p.tags) {
+      const key = tag.toLowerCase();
+      counts.set(key, { tag: counts.get(key)?.tag ?? tag, count: (counts.get(key)?.count ?? 0) + 1 });
+    }
+  }
+  return { tags: [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).slice(0, 12) };
+});
+
+route(
+  'GET',
+  '/community/posts/:id',
+  ({ db, user, params }) => {
+    const post = findPost(db, params.id);
+    const comments = db.comments
+      .filter((c) => c.post === post.id)
+      .sort((a, b) => (a.createdAt > b.createdAt ? 1 : -1))
+      .map((c) => commentOut(db, c));
+    return { post: postOut(db, post, user), comments };
+  },
+  'optional'
+);
+
+route(
+  'POST',
+  '/community/posts',
+  ({ db, user, body }) => {
+    const data = readPost(body);
+    const at = now();
+    const post = { id: newId(db), user: user.id, ...data, createdAt: at, updatedAt: at };
+    attach(db, user, data.attachments, { post: post.id });
+    db.posts.push(post);
+    return [201, { post: postOut(db, post, user) }];
+  },
+  'user'
+);
+
+route(
+  'PATCH',
+  '/community/posts/:id',
+  ({ db, user, params, body }) => {
+    const post = findPost(db, params.id);
+    if (post.user !== user.id) throw notYours();
+    const data = readPost(body);
+    attach(
+      db,
+      user,
+      data.attachments.filter((id) => !post.attachments.includes(id)),
+      { post: post.id }
+    );
+    db.files = db.files.filter((f) => f.post !== post.id || data.attachments.includes(f.id));
+    if (data.kind !== 'question') for (const c of db.comments) if (c.post === post.id) c.accepted = false;
+    Object.assign(post, data, { updatedAt: now() });
+    return { post: postOut(db, post, user) };
+  },
+  'user'
+);
+
+route(
+  'DELETE',
+  '/community/posts/:id',
+  ({ db, user, params }) => {
+    const post = findPost(db, params.id);
+    if (post.user !== user.id && user.role !== 'admin') throw notYours();
+    removeComments(
+      db,
+      db.comments.filter((c) => c.post === post.id).map((c) => c.id)
+    );
+    db.posts = db.posts.filter((p) => p.id !== post.id);
+    db.likes = db.likes.filter((l) => l.post !== post.id);
+    db.files = db.files.filter((f) => f.post !== post.id);
+    return [204, null];
+  },
+  'user'
+);
+
+route(
+  'PUT',
+  '/community/posts/:id/like',
+  ({ db, user, params, body }) => {
+    const post = findPost(db, params.id);
+    if (typeof body?.liked !== 'boolean') throw badRequest('VALIDATION', 'liked must be true or false');
+    db.likes = db.likes.filter((l) => !(l.post === post.id && l.user === user.id));
+    if (body.liked) db.likes.push({ post: post.id, user: user.id });
+    return { liked: body.liked, likeCount: db.likes.filter((l) => l.post === post.id).length };
+  },
+  'user'
+);
+
+route(
+  'PUT',
+  '/community/posts/:id/answer',
+  ({ db, user, params, body }) => {
+    const post = findPost(db, params.id);
+    if (post.user !== user.id) throw notYours();
+    if (post.kind !== 'question') throw badRequest('NOT_A_QUESTION', 'Only a question has an answer');
+    const commentId = body?.commentId ?? null;
+    if (commentId && !db.comments.some((c) => c.id === commentId && c.post === post.id)) {
+      throw notFound('UNKNOWN_COMMENT', 'Comment not found');
+    }
+    for (const c of db.comments) if (c.post === post.id) c.accepted = c.id === commentId;
+    return { commentId };
+  },
+  'user'
+);
+
+route(
+  'POST',
+  '/community/posts/:id/comments',
+  ({ db, user, params, body }) => {
+    const post = findPost(db, params.id);
+    const fields = [];
+    const text = String(body?.body ?? '').trim();
+    if (!text || text.length > 2000) fields.push('body');
+    const attachments = readIds(body?.attachments, 2, fields);
+    if (fields.length) throw badRequest('VALIDATION', 'Invalid data', { fields });
+    let parentId = null;
+    if (body?.parentId) {
+      const parent = db.comments.find((c) => c.id === String(body.parentId) && c.post === post.id);
+      if (!parent) throw notFound('UNKNOWN_COMMENT', 'Comment not found');
+      parentId = parent.parentId ?? parent.id;
+    }
+    const comment = {
+      id: newId(db),
+      post: post.id,
+      user: user.id,
+      parentId,
+      body: text,
+      accepted: false,
+      attachments,
+      createdAt: now(),
+      editedAt: null,
+    };
+    attach(db, user, attachments, { comment: comment.id });
+    db.comments.push(comment);
+    return [201, { comment: commentOut(db, comment) }];
+  },
+  'user'
+);
+
+route(
+  'PATCH',
+  '/community/comments/:id',
+  ({ db, user, params, body }) => {
+    const comment = findComment(db, params.id);
+    if (comment.user !== user.id) throw notYours();
+    const text = String(body?.body ?? '').trim();
+    if (!text || text.length > 2000) throw badRequest('VALIDATION', 'Invalid data', { fields: ['body'] });
+    Object.assign(comment, { body: text, editedAt: now() });
+    return { comment: commentOut(db, comment) };
+  },
+  'user'
+);
+
+route(
+  'DELETE',
+  '/community/comments/:id',
+  ({ db, user, params }) => {
+    const comment = findComment(db, params.id);
+    const post = findPost(db, comment.post);
+    if (comment.user !== user.id && post.user !== user.id && user.role !== 'admin') throw notYours();
+    removeComments(db, [comment.id, ...db.comments.filter((c) => c.parentId === comment.id).map((c) => c.id)]);
+    return [204, null];
+  },
+  'user'
+);
+
+const readAsDataUrl = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+// The first bytes of each image type, so only real images are kept as images.
+async function isImage(blob, type) {
+  const b = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  const text = (from, to) => String.fromCharCode(...b.slice(from, to));
+  return (
+    (type === 'image/jpeg' && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) ||
+    (type === 'image/png' && text(1, 4) === 'PNG') ||
+    (type === 'image/gif' && text(0, 4) === 'GIF8') ||
+    (type === 'image/webp' && text(0, 4) === 'RIFF' && text(8, 12) === 'WEBP')
+  );
+}
+
+route(
+  'POST',
+  '/community/uploads',
+  async ({ db, user, body, query, headers }) => {
+    if (!(body instanceof Blob) || !body.size) throw badRequest('EMPTY_FILE', 'The file is empty');
+    if (body.size > DEMO_MAX_UPLOAD)
+      throw badRequest('FILE_TOO_LARGE', 'Too large for the demo', { max: DEMO_MAX_UPLOAD });
+    const name = (query.get('name') || 'file').split(/[/\\]/).pop().slice(-120);
+    const type = (headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+    const image = UPLOAD_IMAGES.includes(type) && (await isImage(body, type));
+    const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+    if (!image && !UPLOAD_FILES.has(ext)) throw badRequest('FILE_TYPE', 'This kind of file cannot be shared');
+    const size = (v) => Math.min(30000, Math.max(0, Number.parseInt(v, 10) || 0)) || null;
+    const file = {
+      id: newId(db),
+      user: user.id,
+      kind: image ? 'image' : 'file',
+      name,
+      mimeType: image ? type : 'application/octet-stream',
+      size: body.size,
+      width: image ? size(query.get('width')) : null,
+      height: image ? size(query.get('height')) : null,
+      url: await readAsDataUrl(image ? body : new Blob([body], { type: 'application/octet-stream' })),
+      createdAt: now(),
+    };
+    db.files.push(file);
+    return [201, { attachment: fileOut(file) }];
+  },
+  'user'
+);
+
+route(
+  'DELETE',
+  '/community/uploads/:id',
+  ({ db, user, params }) => {
+    const file = db.files.find((f) => f.id === params.id && f.user === user.id && !f.post && !f.comment);
+    if (!file) throw notFound('UNKNOWN_FILE', 'File not found');
+    db.files = db.files.filter((f) => f !== file);
+    return [204, null];
+  },
+  'user'
+);
+
 // Supervisor
 route(
   'GET',
@@ -590,8 +1281,39 @@ route(
       },
       quiet: students.filter((s) => isQuiet(db, s, approved)).length,
       resetRequests: students.filter((s) => s.resetRequestedAt).length,
+      community: {
+        posts: db.posts.length,
+        projects: db.posts.filter((p) => p.kind === 'project').length,
+        questions: db.posts.filter((p) => p.kind === 'question').length,
+        comments: db.comments.length,
+        likes: db.likes.length,
+        postsThisWeek: db.posts.filter((p) => new Date(p.createdAt).getTime() >= weekAgo).length,
+      },
+      ai: aiStats(db),
     };
   },
+  'admin'
+);
+
+function aiStats(db) {
+  const chats = Object.entries(db.aiUsage).filter(([k]) => k.endsWith(':chat'));
+  const reviews = db.submissions.filter((s) => s.review);
+  return {
+    enabled: !!demoAi(),
+    chatsToday: chats.filter(([k]) => k.includes(`:${today()}:`)).reduce((sum, [, n]) => sum + n, 0),
+    chats: chats.reduce((sum, [, n]) => sum + n, 0),
+    reviews: reviews.length,
+    averageScore: reviews.length
+      ? Math.round(reviews.reduce((sum, s) => sum + s.review.score, 0) / reviews.length)
+      : null,
+    aiTests: db.levelResults.filter((r) => r.source === 'ai').length,
+  };
+}
+
+route(
+  'GET',
+  '/admin/submissions/:id/files',
+  ({ db, params }) => ({ files: db.submissionCode[params.id] || [] }),
   'admin'
 );
 
@@ -819,6 +1541,38 @@ route(
 
 // ---------- request handling ----------
 
+// For pages anyone can read: the user when a valid token is sent, else a visitor.
+function maybeUser(db, headers) {
+  try {
+    return headers.get('Authorization') ? authenticate(db, headers) : null;
+  } catch {
+    return null;
+  }
+}
+
+// The assistant's answer as server-sent events, like the real server sends it.
+function streamResponse(run, signal) {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream({
+    async start(controller) {
+      const stop = () => controller.error(new DOMException('The request was stopped', 'AbortError'));
+      signal?.addEventListener('abort', stop);
+      try {
+        await run((event) => {
+          if (!signal?.aborted) controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+        });
+        if (!signal?.aborted) controller.close();
+      } catch (err) {
+        if (!signal?.aborted) controller.error(err);
+      } finally {
+        signal?.removeEventListener('abort', stop);
+        save();
+      }
+    },
+  });
+  return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } });
+}
+
 function authenticate(db, headers) {
   const header = headers.get('Authorization') || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
@@ -834,8 +1588,11 @@ function authenticate(db, headers) {
 const json = (status, body) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-/** Answers one API request (path without the /api prefix) as a fetch Response. */
-export function handle(method, path, headers, bodyText) {
+/**
+ * Answers one API request (path without the /api prefix) as a fetch Response.
+ * `body` is the JSON text, or the file itself for an upload.
+ */
+export async function handle(method, path, headers, body, signal) {
   const url = new URL(path, 'http://demo.local');
   const found = routes.find((r) => r.method === method && r.re.test(url.pathname));
   if (!found) return json(404, { error: { code: 'NOT_FOUND', message: `No route for ${method} ${url.pathname}` } });
@@ -845,17 +1602,25 @@ export function handle(method, path, headers, bodyText) {
     const params = Object.fromEntries(
       found.keys.map((k, i) => [k, decodeURIComponent(url.pathname.match(found.re)[i + 1])])
     );
-    let body;
-    try {
-      body = bodyText ? JSON.parse(bodyText) : undefined;
-    } catch {
-      throw badRequest('INVALID_JSON', 'Request body is not valid JSON');
+    let parsed = body;
+    if (typeof body === 'string' || body === undefined || body === null) {
+      try {
+        parsed = body ? JSON.parse(body) : undefined;
+      } catch {
+        throw badRequest('INVALID_JSON', 'Request body is not valid JSON');
+      }
     }
-    const user = found.access === 'public' ? null : authenticate(db, headers);
+    const user =
+      found.access === 'public'
+        ? null
+        : found.access === 'optional'
+          ? maybeUser(db, headers)
+          : authenticate(db, headers);
     if (found.access === 'admin' && user.role !== 'admin') throw forbidden();
 
-    const out = found.handler({ db, user, params, body, query: url.searchParams });
+    const out = await found.handler({ db, user, params, body: parsed, query: url.searchParams, headers, signal });
     save();
+    if (out?.stream) return streamResponse(out.stream, signal);
     if (out?.csv !== undefined) {
       return new Response(out.csv, {
         status: 200,
@@ -866,6 +1631,7 @@ export function handle(method, path, headers, bodyText) {
       });
     }
     const [status, payload] = Array.isArray(out) ? out : [200, out];
+    if (status === 204) return new Response(null, { status });
     return json(status, payload);
   } catch (err) {
     save();

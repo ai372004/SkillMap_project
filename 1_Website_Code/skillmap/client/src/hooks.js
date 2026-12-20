@@ -63,3 +63,17 @@ export function useErrorText() {
     return text === `errors.${code}` ? t('errors.default') : text;
   };
 }
+
+/** "5 minutes ago", "yesterday", then the date: for posts and comments. */
+export function useTimeAgo() {
+  const { lang, formatDate } = useLang();
+  return (date) => {
+    const seconds = Math.round((Date.now() - new Date(date).getTime()) / 1000);
+    const rtf = new Intl.RelativeTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en', { numeric: 'auto' });
+    if (seconds < 45) return rtf.format(0, 'second');
+    if (seconds < 3600) return rtf.format(-Math.max(1, Math.round(seconds / 60)), 'minute');
+    if (seconds < 86400) return rtf.format(-Math.round(seconds / 3600), 'hour');
+    if (seconds < 7 * 86400) return rtf.format(-Math.round(seconds / 86400), 'day');
+    return formatDate(date);
+  };
+}

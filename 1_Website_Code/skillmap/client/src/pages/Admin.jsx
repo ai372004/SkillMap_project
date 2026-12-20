@@ -8,6 +8,7 @@ import { LevelBadge, Meter, StatusPill, TrackChip, trackById } from '../componen
 import Pager from '../components/Pager.jsx';
 import { LevelChart, TrackChart } from '../components/Charts.jsx';
 import ContentEditor from '../components/ContentEditor.jsx';
+import CodeReview from '../components/CodeReview.jsx';
 
 // Content editing needs the real server; the offline demo shows the other tabs only.
 const TABS = ['overview', 'students', 'submissions', ...(import.meta.env.MODE === 'demo' ? [] : ['content'])];
@@ -129,6 +130,62 @@ function Overview({ tracks, onShowQuiet, onShowResets }) {
           <dd>{s.submissions.pending}</dd>
         </div>
       </dl>
+
+      {(s.community || s.ai) && (
+        <div className="grid-2">
+          {s.community && (
+            <section className="panel" aria-labelledby="community-stats">
+              <h2 id="community-stats" className="panel__title">
+                {t('admin.communityTitle')}
+              </h2>
+              <dl className="counts">
+                <div>
+                  <dt>{t('admin.posts')}</dt>
+                  <dd>{s.community.posts}</dd>
+                </div>
+                <div>
+                  <dt>{t('admin.projects')}</dt>
+                  <dd>{s.community.projects}</dd>
+                </div>
+                <div>
+                  <dt>{t('admin.questions')}</dt>
+                  <dd>{s.community.questions}</dd>
+                </div>
+                <div>
+                  <dt>{t('admin.comments')}</dt>
+                  <dd>{s.community.comments}</dd>
+                </div>
+              </dl>
+            </section>
+          )}
+          {s.ai && (
+            <section className="panel" aria-labelledby="ai-stats">
+              <h2 id="ai-stats" className="panel__title">
+                {t('admin.aiTitle')}
+              </h2>
+              {!s.ai.enabled && <p className="muted">{t('admin.aiOff')}</p>}
+              <dl className="counts">
+                <div>
+                  <dt>{t('admin.aiChatsToday')}</dt>
+                  <dd>{s.ai.chatsToday}</dd>
+                </div>
+                <div>
+                  <dt>{t('admin.aiReviews')}</dt>
+                  <dd>{s.ai.reviews}</dd>
+                </div>
+                <div>
+                  <dt>{t('admin.aiAverage')}</dt>
+                  <dd>{s.ai.averageScore ?? '—'}</dd>
+                </div>
+                <div>
+                  <dt>{t('admin.aiTests')}</dt>
+                  <dd>{s.ai.aiTests}</dd>
+                </div>
+              </dl>
+            </section>
+          )}
+        </div>
+      )}
 
       {s.funnel && (
         <Funnel
@@ -508,6 +565,41 @@ function Students({ tracks, initialQuiet = false, initialReset = false }) {
   );
 }
 
+// The code files a student sent, with line numbers, loaded when opened.
+function SubmissionCode({ id }) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  const files = useAsync(() => (open ? api(`/admin/submissions/${id}/files`) : Promise.resolve(null)), [id, open]);
+  return (
+    <div className="submission-code">
+      <button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? t('admin.hideCode') : t('admin.showCode')}
+      </button>
+      {open && files.loading && <Loading shape="rows" />}
+      {open && files.error && <ErrorState error={files.error} onRetry={files.reload} />}
+      {open &&
+        files.data?.files.map((f) => (
+          <details key={f.name} className="code-view" open>
+            <summary dir="ltr">{f.name}</summary>
+            <pre dir="ltr">
+              <code>
+                {f.content.split('\n').map((line, i) => (
+                  <span key={i} className="code-view__line">
+                    <span className="code-view__no" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    {line}
+                    {'\n'}
+                  </span>
+                ))}
+              </code>
+            </pre>
+          </details>
+        ))}
+    </div>
+  );
+}
+
 function ReviewItem({ sub, task, track, onSaved }) {
   const { t, pick, formatDate } = useLang();
   const [feedback, setFeedback] = useState(sub.feedback || '');
@@ -540,11 +632,20 @@ function ReviewItem({ sub, task, track, onSaved }) {
         </span>
         <span>{formatDate(sub.updatedAt)}</span>
       </p>
-      <p>
-        <a href={sub.link} target="_blank" rel="noreferrer" dir="ltr" className="break">
-          {sub.link}
-        </a>
-      </p>
+      {sub.link && (
+        <p>
+          <a href={sub.link} target="_blank" rel="noreferrer" dir="ltr" className="break">
+            {sub.link}
+          </a>
+        </p>
+      )}
+      {sub.files?.length > 0 && <SubmissionCode id={sub.id} />}
+      {sub.review && (
+        <details className="admin-ai">
+          <summary>{t('admin.aiScore', { n: sub.review.score })}</summary>
+          <CodeReview review={sub.review} />
+        </details>
+      )}
       {sub.notes && (
         <p className="muted">
           {t('admin.notes')}: {sub.notes}

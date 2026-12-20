@@ -5,7 +5,7 @@ import { DEMO_ADMIN, DEMO_STUDENT } from '../../demo/seed.js';
 
 async function call(method, path, { body, token } = {}) {
   const headers = new Headers(token ? { Authorization: `Bearer ${token}` } : {});
-  const res = handle(method, path, headers, body === undefined ? undefined : JSON.stringify(body));
+  const res = await handle(method, path, headers, body === undefined ? undefined : JSON.stringify(body));
   const type = res.headers.get('Content-Type') || '';
   return { status: res.status, data: type.includes('json') ? await res.json() : await res.text() };
 }

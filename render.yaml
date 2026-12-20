@@ -40,3 +40,8 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # The AI features (assistant, code review, a new level test every
+      # attempt) need an Anthropic API key; without it the site works with
+      # the AI switched off. See DEPLOY.md.
+      - key: ANTHROPIC_API_KEY
+        sync: false

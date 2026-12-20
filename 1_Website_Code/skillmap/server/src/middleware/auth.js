@@ -39,6 +39,18 @@ export async function requireAuth(req, _res, next) {
   next();
 }
 
+// For pages anyone can read (the community): loads the user when a valid token
+// is sent, and carries on as a visitor otherwise, even with an expired token.
+export async function optionalAuth(req, res, next) {
+  if (!req.headers.authorization) return next();
+  try {
+    await requireAuth(req, res, () => {});
+  } catch {
+    req.user = undefined;
+  }
+  next();
+}
+
 export function requireAdmin(req, _res, next) {
   if (req.user?.role !== 'admin') throw forbidden('ADMIN_ONLY', 'Admins only');
   next();

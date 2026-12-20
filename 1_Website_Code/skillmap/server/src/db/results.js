@@ -113,20 +113,26 @@ function toLevelResult(row, byDifficulty) {
     percent: row.percent,
     level: row.level,
     byDifficulty,
+    // 'ai' when the AI wrote this attempt's questions, 'bank' for the question bank.
+    source: row.source,
     createdAt: row.created_at,
     // When the student may take this track's test again.
     retakeAt: levelRetakeAt(row.created_at),
   };
 }
 
-// Right answers out of all, per difficulty, worked out from the stored answers.
+// Right answers out of all, per difficulty, worked out from the stored answers
+// (bank questions in level_result_answers, AI questions in ai_questions).
 async function byDifficultyFor(ids) {
   const { rows } = await query(
     `SELECT result_id, difficulty,
             count(*) FILTER (WHERE is_correct)::int AS correct,
             count(*)::int AS total
-     FROM level_result_answers
-     WHERE result_id = ANY($1)
+     FROM (
+       SELECT result_id, difficulty, is_correct FROM level_result_answers WHERE result_id = ANY($1)
+       UNION ALL
+       SELECT result_id, difficulty, is_correct FROM ai_questions WHERE result_id = ANY($1)
+     ) answers
      GROUP BY result_id, difficulty
      ORDER BY result_id, ${DIFFICULTY_ORDER}`,
     [ids]
@@ -163,32 +169,45 @@ export async function assertCanTakeLevelTest(userId, track, db = { query }) {
 /**
  * Saves a scored level test attempt (see scoreLevelTest) with each answer.
  * The student's row is locked first, so two quick submits can't both pass the
- * retake check.
+ * retake check. `source` says where the questions came from: for 'ai' the
+ * answers are kept on the AI's questions themselves.
  */
-export async function saveLevelResult(userId, track, result, questions) {
+export async function saveLevelResult(userId, track, result, questions, source = 'bank') {
   return transaction(async (db) => {
     await db.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
     await assertCanTakeLevelTest(userId, track, db);
     const {
       rows: [row],
     } = await db.query(
-      `INSERT INTO level_results (user_id, track_id, correct_count, total, weighted_score, max_score, percent, level)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-      [userId, track, result.correctCount, result.total, result.weightedScore, result.maxScore, result.percent, result.level]
+      `INSERT INTO level_results (user_id, track_id, correct_count, total, weighted_score, max_score, percent, level, source)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+      [userId, track, result.correctCount, result.total, result.weightedScore, result.maxScore, result.percent, result.level, source]
     );
     const difficulty = Object.fromEntries(questions.map((q) => [q.id, q.difficulty]));
     const review = result.review;
-    await db.query(
-      `INSERT INTO level_result_answers (result_id, question_id, option_key, difficulty, is_correct)
-       SELECT $1::int, * FROM unnest($2::text[], $3::text[], $4::text[], $5::boolean[])`,
-      [
-        row.id,
-        review.map((r) => r.id),
-        review.map((r) => r.chosen),
-        review.map((r) => difficulty[r.id]),
-        review.map((r) => r.isCorrect),
-      ]
-    );
+    if (source === 'ai') {
+      await db.query(
+        `UPDATE ai_questions AS q SET result_id = $1, chosen_option = a.option_key, is_correct = a.is_correct
+         FROM unnest($2::text[], $3::text[], $4::boolean[]) AS a (question_id, option_key, is_correct)
+         WHERE q.id = a.question_id AND q.user_id = $5`,
+        [row.id, review.map((r) => r.id), review.map((r) => r.chosen), review.map((r) => r.isCorrect), userId]
+      );
+    } else {
+      await db.query(
+        `INSERT INTO level_result_answers (result_id, question_id, option_key, difficulty, is_correct)
+         SELECT $1::int, * FROM unnest($2::text[], $3::text[], $4::text[], $5::boolean[])`,
+        [
+          row.id,
+          review.map((r) => r.id),
+          review.map((r) => r.chosen),
+          review.map((r) => difficulty[r.id]),
+          review.map((r) => r.isCorrect),
+        ]
+      );
+    }
+    // Questions written for this attempt but never used (the bank was used
+    // instead) are no longer needed.
+    await db.query('DELETE FROM ai_questions WHERE user_id = $1 AND track_id = $2 AND result_id IS NULL', [userId, track]);
     return toLevelResult(row, result.byDifficulty);
   });
 }

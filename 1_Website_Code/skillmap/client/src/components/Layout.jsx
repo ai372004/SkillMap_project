@@ -6,6 +6,7 @@ import { Logo } from './Bits.jsx';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import OfflineBanner from './OfflineBanner.jsx';
 import BadgeToast from './BadgeToast.jsx';
+import Assistant from './Assistant.jsx';
 import { useRouteEffects } from '../useRouteEffects.js';
 import { refreshNotifications, resetNotifications, useUnseenReplies } from '../notifications.js';
 import { useTheme } from '../theme/ThemeContext.jsx';
@@ -110,6 +111,7 @@ export default function Layout() {
                 </NavLink>
               </>
             )}
+            <NavLink to="/community">{t('nav.community')}</NavLink>
             {/* Until a saved session is checked we don't know which links to show,
                 so neither set appears; this avoids a flash of "Log in" on refresh. */}
             {ready && !user && (
@@ -163,6 +165,7 @@ export default function Layout() {
       </footer>
 
       {isStudent && <BadgeToast />}
+      {user && !user.mustChangePassword && <Assistant key={user.id} />}
     </div>
   );
 }

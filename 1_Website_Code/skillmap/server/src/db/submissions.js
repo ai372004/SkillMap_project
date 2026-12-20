@@ -1,5 +1,7 @@
 // Task submissions. The track and level of a submission come from its task (a join).
-import { query } from './pool.js';
+// Each one can carry code files, and the AI's review of them (see db/ai.js).
+import { query, transaction } from './pool.js';
+import { toReview } from './ai.js';
 
 const FROM = 'FROM submissions s JOIN tasks t ON t.id = s.task_id';
 const WITH_USER = `${FROM} JOIN users u ON u.id = s.user_id`;
@@ -26,6 +28,27 @@ export function toSubmission(row) {
   return submission;
 }
 
+// Adds the names and sizes of the code files and the AI review to a list of
+// submissions (two queries for the whole list).
+async function withCode(list) {
+  if (!list.length) return list;
+  const ids = list.map((s) => s.id);
+  const [files, reviews] = await Promise.all([
+    query(
+      `SELECT submission_id, file_name, length(content)::int AS size FROM submission_files
+       WHERE submission_id = ANY($1) ORDER BY submission_id, position`,
+      [ids]
+    ),
+    query('SELECT * FROM code_reviews WHERE submission_id = ANY($1)', [ids]),
+  ]);
+  const reviewOf = new Map(reviews.rows.map((r) => [r.submission_id, toReview(r)]));
+  return list.map((s) => ({
+    ...s,
+    files: files.rows.filter((f) => f.submission_id === s.id).map((f) => ({ name: f.file_name, size: f.size })),
+    review: reviewOf.get(s.id) ?? null,
+  }));
+}
+
 /** A student's submissions, most recently changed first; `track` keeps one track only. */
 export async function forUser(userId, { track } = {}) {
   const { rows } = await query(
@@ -34,26 +57,51 @@ export async function forUser(userId, { track } = {}) {
      ORDER BY s.updated_at DESC, s.id DESC`,
     [userId, track ?? null]
   );
-  return rows.map(toSubmission);
+  return withCode(rows.map(toSubmission));
+}
+
+/** One submission of a student, or null if it is not theirs. */
+export async function findForUser(id, userId) {
+  const { rows } = await query(`SELECT s.*, t.track_id, t.level ${FROM} WHERE s.id = $1 AND s.user_id = $2`, [id, userId]);
+  return rows[0] ? (await withCode([toSubmission(rows[0])]))[0] : null;
+}
+
+/** The code files of a submission, with their contents. */
+export async function filesOf(id) {
+  const { rows } = await query('SELECT file_name, content FROM submission_files WHERE submission_id = $1 ORDER BY position', [id]);
+  return rows.map((r) => ({ name: r.file_name, content: r.content }));
 }
 
 /**
  * Saves a submission. Resubmitting the same task updates it and sends it back
- * to "pending", clearing the previous review.
+ * to "pending": the previous review, files and AI review are replaced.
  */
-export async function save(userId, taskId, { link, notes }) {
-  const { rows } = await query(
-    `WITH s AS (
-       INSERT INTO submissions (user_id, task_id, link, notes) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (user_id, task_id) DO UPDATE
-         SET link = EXCLUDED.link, notes = EXCLUDED.notes, status = 'pending', feedback = '',
-             reviewed_by = NULL, reviewed_at = NULL, seen_by_student = TRUE
-       RETURNING *
-     )
-     SELECT s.*, t.track_id, t.level FROM s JOIN tasks t ON t.id = s.task_id`,
-    [userId, taskId, link, notes]
-  );
-  return toSubmission(rows[0]);
+export async function save(userId, taskId, { link, notes, files = [] }) {
+  const row = await transaction(async (db) => {
+    const { rows } = await db.query(
+      `WITH s AS (
+         INSERT INTO submissions (user_id, task_id, link, notes) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (user_id, task_id) DO UPDATE
+           SET link = EXCLUDED.link, notes = EXCLUDED.notes, status = 'pending', feedback = '',
+               reviewed_by = NULL, reviewed_at = NULL, seen_by_student = TRUE
+         RETURNING *
+       )
+       SELECT s.*, t.track_id, t.level FROM s JOIN tasks t ON t.id = s.task_id`,
+      [userId, taskId, link, notes]
+    );
+    const id = rows[0].id;
+    await db.query('DELETE FROM submission_files WHERE submission_id = $1', [id]);
+    await db.query('DELETE FROM code_reviews WHERE submission_id = $1', [id]);
+    if (files.length) {
+      await db.query(
+        `INSERT INTO submission_files (submission_id, position, file_name, content)
+         SELECT $1::int, * FROM unnest($2::int[], $3::text[], $4::text[])`,
+        [id, files.map((_, i) => i + 1), files.map((f) => f.name), files.map((f) => f.content)]
+      );
+    }
+    return rows[0];
+  });
+  return (await withCode([toSubmission(row)]))[0];
 }
 
 /** Supervisor replies the student hasn't opened yet. */
@@ -83,7 +131,7 @@ export async function list({ status, track, limit, offset }) {
     ),
     query(`SELECT count(*)::int AS total ${FROM} ${where}`, params),
   ]);
-  return { submissions: page.rows.map(toSubmission), total: count.rows[0].total };
+  return { submissions: await withCode(page.rows.map(toSubmission)), total: count.rows[0].total };
 }
 
 /** The supervisor's review: the student sees it as a new reply. */
@@ -99,5 +147,5 @@ export async function review(id, { status, feedback, reviewerId }) {
      FROM s JOIN tasks t ON t.id = s.task_id JOIN users u ON u.id = s.user_id`,
     [id, status, feedback, reviewerId]
   );
-  return rows[0] ? toSubmission(rows[0]) : null;
+  return rows[0] ? (await withCode([toSubmission(rows[0])]))[0] : null;
 }

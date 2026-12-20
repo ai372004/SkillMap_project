@@ -12,6 +12,8 @@ import contentRoutes from './routes/content.routes.js';
 import studentRoutes from './routes/student.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import contentAdminRoutes from './routes/content-admin.routes.js';
+import communityRoutes from './routes/community.routes.js';
+import aiRoutes from './routes/ai.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
 
 export function createApp() {
@@ -19,7 +21,8 @@ export function createApp() {
 
   app.set('trust proxy', 1);
   // Strict security headers. The React app has no inline scripts and loads nothing
-  // from other sites; inline style attributes are allowed for track colours.
+  // from other sites; inline style attributes are allowed for track colours, and
+  // blob: images for the preview of a photo before it is uploaded.
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -27,7 +30,7 @@ export function createApp() {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", 'data:'],
+          imgSrc: ["'self'", 'data:', 'blob:'],
           fontSrc: ["'self'", 'data:'],
           connectSrc: ["'self'"],
           objectSrc: ["'none'"],
@@ -41,7 +44,15 @@ export function createApp() {
   // gzip every text response: the app's JavaScript shrinks to about a third.
   app.use(compression());
   app.use(cors({ origin: env.clientUrls }));
-  app.use(express.json({ limit: '100kb' }));
+  // JSON bodies are small, except task submissions, which can carry code files.
+  // Community uploads are raw bytes that their own route reads.
+  const json = express.json({ limit: '100kb' });
+  const largeJson = express.json({ limit: '600kb' });
+  app.use((req, res, next) => {
+    if (req.path === '/api/community/uploads') return next();
+    if (/^\/api\/tasks\/[^/]+\/submissions$/.test(req.path)) return largeJson(req, res, next);
+    return json(req, res, next);
+  });
 
   app.get('/api/health', async (_req, res) => {
     let db = 'connected';
@@ -55,6 +66,8 @@ export function createApp() {
 
   app.use('/api/auth', authRoutes);
   app.use('/api', contentRoutes);
+  app.use('/api/community', communityRoutes);
+  app.use('/api/ai', aiRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/admin', contentAdminRoutes);
   app.use('/api', studentRoutes);

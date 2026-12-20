@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
@@ -20,6 +20,12 @@ export default function TrackResult() {
   const tracks = useTracks();
   const [saving, setSaving] = useState(null);
   const [error, setError] = useState(null);
+
+  // The level test of the chosen track comes next: ask the server to start
+  // writing it now (when the AI is on), so it is ready when the student opens it.
+  useEffect(() => {
+    if (user.chosenTrack) api(`/tracks/${user.chosenTrack}/level-test/prepare`, { method: 'POST' }).catch(() => {});
+  }, [user.chosenTrack]);
 
   if (progress.loading || tracks.loading) return <Loading />;
   if (progress.error || tracks.error)
