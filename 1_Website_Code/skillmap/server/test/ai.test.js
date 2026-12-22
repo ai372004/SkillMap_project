@@ -250,6 +250,14 @@ describe('requests through the SDK', () => {
     await assert.rejects(cut.json({ prompt: 'P', schema: {} }), { code: 'AI_BAD_OUTPUT' });
   });
 
+  test('an answer that never matched the schema is dropped and counted as a failure', async () => {
+    const calls = [];
+    const message = { stop_reason: 'schema_enforcement_failed', content: [{ type: 'text', text: '{"score":90}' }] };
+    const ai = anthropicAi(fakeClient(message), DEFAULT_MODEL, { onCall: (call) => calls.push(call) });
+    await assert.rejects(ai.json({ prompt: 'P', schema: {} }), { code: 'AI_BAD_OUTPUT' });
+    assert.equal(calls[0].ok, false);
+  });
+
   test('chat() streams the pieces of the answer', async () => {
     const client = fakeClient({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Hi there' }] }, ['Hi ', 'there']);
     const pieces = [];

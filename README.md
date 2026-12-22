@@ -13,7 +13,7 @@
 | **قاعدة البيانات** | PostgreSQL، فيها 35 جدول مكتوبين بلغة SQL |
 | **الذكاء الاصطناعي** | Claude من Anthropic: مساعد، ومراجعة كود، واختبار مستوى جديد في كل محاولة |
 | **اللغة** | عربي وإنجليزي، ومعاه وضع ليلي، وشغال على الموبايل |
-| **الاختبارات** | 171 اختبار آلي: 80 للسيرفر و91 للواجهة |
+| **الاختبارات** | 172 اختبار آلي: 81 للسيرفر و91 للواجهة |
 
 <img src="4_Screenshots/01_home.jpg" width="49%"> <img src="4_Screenshots/04_dashboard.jpg" width="49%">
 <img src="4_Screenshots/19_community.jpg" width="49%"> <img src="4_Screenshots/10b_code_review.jpg" width="49%">

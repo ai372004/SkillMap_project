@@ -13,7 +13,9 @@ export const DEFAULT_MODEL = 'claude-opus-5-5';
 // Dollars per million tokens, to show the supervisor an approximate cost.
 // A model that is not here simply shows no cost.
 const PRICES = {
+  'claude-opus-5-6': { input: 4, output: 20 },
   'claude-opus-5-5': { input: 4, output: 20 },
+  'claude-sonnet-5-6': { input: 2, output: 10 },
   'claude-sonnet-5-5': { input: 2, output: 10 },
   'claude-haiku-5-5': { input: 0.1, output: 0.5 },
 };
@@ -25,6 +27,10 @@ export function costOf(model, inputTokens, outputTokens) {
 }
 
 const FALLBACK = { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' };
+
+// Ways an answer can end without being usable: the model declined the request,
+// or (on the newest models) its JSON never matched the schema.
+const FAILED = ['refusal', 'schema_enforcement_failed'];
 
 export class AiError extends Error {
   constructor(code, message) {
@@ -76,7 +82,7 @@ export function anthropicAi(client, model = DEFAULT_MODEL, { onCall } = {}) {
     try {
       const message = await run();
       usage = message.usage;
-      ok = message.stop_reason !== 'refusal';
+      ok = !FAILED.includes(message.stop_reason);
       return message;
     } finally {
       // A request the student stopped is not a failure, so it is left out.
@@ -127,6 +133,7 @@ export function anthropicAi(client, model = DEFAULT_MODEL, { onCall } = {}) {
       const message = await measured({ kind, signal, onUsage }, () => stream.finalMessage());
       if (message.stop_reason === 'refusal') throw new AiError('AI_REFUSED', 'The model declined this request');
       if (message.stop_reason === 'max_tokens') throw new AiError('AI_BAD_OUTPUT', 'The answer was cut off');
+      if (message.stop_reason === 'schema_enforcement_failed') throw new AiError('AI_BAD_OUTPUT', 'The answer did not match the schema');
       try {
         return JSON.parse(textOf(message));
       } catch {
