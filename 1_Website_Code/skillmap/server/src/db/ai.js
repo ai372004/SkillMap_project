@@ -136,25 +136,56 @@ export async function getReview(submissionId) {
 }
 
 /**
- * Saves a review, only if the submission was not sent again while the AI was
- * reading it (`updatedAt` is the version that was reviewed). Returns the saved
- * review, or null if the submission changed.
+ * Saves a review, only if the code did not change while the AI was reading it
+ * (`codeVersion` is the version that was reviewed). Returns the saved review,
+ * or null if the code changed.
  */
-export async function saveReview(submissionId, updatedAt, review) {
+export async function saveReview(submissionId, codeVersion, review) {
   const { rows } = await query(
     `INSERT INTO code_reviews (submission_id, score, verdict, lang, summary, notes, model)
      SELECT $1, $3, $4, $5, $6, $7, $8
-     WHERE EXISTS (
-       SELECT 1 FROM submissions WHERE id = $1
-       AND updated_at BETWEEN $2::timestamptz - interval '1 millisecond' AND $2::timestamptz + interval '1 millisecond'
-     )
+     WHERE EXISTS (SELECT 1 FROM submissions WHERE id = $1 AND code_version = $2)
      ON CONFLICT (submission_id) DO UPDATE
        SET score = EXCLUDED.score, verdict = EXCLUDED.verdict, lang = EXCLUDED.lang, summary = EXCLUDED.summary,
            notes = EXCLUDED.notes, model = EXCLUDED.model, created_at = now()
      RETURNING *`,
-    [submissionId, updatedAt, review.score, review.verdict, review.lang, review.summary, JSON.stringify(review.notes), review.model]
+    [submissionId, codeVersion, review.score, review.verdict, review.lang, review.summary, JSON.stringify(review.notes), review.model]
   );
   return rows[0] ? toReview(rows[0]) : null;
+}
+
+// ---------- Requests to the AI ----------
+
+/** Records one finished request: how long it took, its size, and whether it worked. */
+export async function logCall({ kind, model, ok, ms, inputTokens, outputTokens }) {
+  await query('INSERT INTO ai_calls (kind, model, ok, ms, input_tokens, output_tokens) VALUES ($1, $2, $3, $4, $5, $6)', [
+    kind,
+    model,
+    ok,
+    ms,
+    inputTokens,
+    outputTokens,
+  ]);
+}
+
+/** The last 30 days of requests, by kind and model. */
+export async function callStats() {
+  const { rows } = await query(
+    `SELECT kind, model, count(*)::int AS calls, count(*) FILTER (WHERE NOT ok)::int AS failed,
+            COALESCE(round(avg(ms) FILTER (WHERE ok)), 0)::int AS ms,
+            sum(input_tokens)::float8 AS input_tokens, sum(output_tokens)::float8 AS output_tokens
+     FROM ai_calls WHERE created_at >= now() - interval '30 days'
+     GROUP BY kind, model ORDER BY kind, model`
+  );
+  return rows.map((r) => ({
+    kind: r.kind,
+    model: r.model,
+    calls: r.calls,
+    failed: r.failed,
+    ms: r.ms,
+    inputTokens: r.input_tokens,
+    outputTokens: r.output_tokens,
+  }));
 }
 
 /** Numbers for the supervisor's dashboard. */

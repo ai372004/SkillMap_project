@@ -2,6 +2,7 @@
 // Each one can carry code files, and the AI's review of them (see db/ai.js).
 import { query, transaction } from './pool.js';
 import { toReview } from './ai.js';
+import { notify } from './notifications.js';
 
 const FROM = 'FROM submissions s JOIN tasks t ON t.id = s.task_id';
 const WITH_USER = `${FROM} JOIN users u ON u.id = s.user_id`;
@@ -20,6 +21,8 @@ export function toSubmission(row) {
     reviewedBy: row.reviewed_by,
     reviewedAt: row.reviewed_at,
     seenByStudent: row.seen_by_student,
+    codeSource: row.code_source,
+    codeVersion: row.code_version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -72,36 +75,61 @@ export async function filesOf(id) {
   return rows.map((r) => ({ name: r.file_name, content: r.content }));
 }
 
+// Replaces the code of a submission. The AI review was about the old code, so
+// it goes too, and the version goes up.
+async function replaceCode(db, id, files, source) {
+  await db.query('DELETE FROM submission_files WHERE submission_id = $1', [id]);
+  await db.query('DELETE FROM code_reviews WHERE submission_id = $1', [id]);
+  await db.query('UPDATE submissions SET code_source = $2, code_version = code_version + 1 WHERE id = $1', [id, files.length ? source : null]);
+  if (files.length) {
+    await db.query(
+      `INSERT INTO submission_files (submission_id, position, file_name, content)
+       SELECT $1::int, * FROM unnest($2::int[], $3::text[], $4::text[])`,
+      [id, files.map((_, i) => i + 1), files.map((f) => f.name), files.map((f) => f.content)]
+    );
+  }
+}
+
+/** The student's submission for a task, or null. */
+export async function findForTask(userId, taskId) {
+  const { rows } = await query('SELECT id FROM submissions WHERE user_id = $1 AND task_id = $2', [userId, taskId]);
+  return rows[0] ? findForUser(rows[0].id, userId) : null;
+}
+
 /**
  * Saves a submission. Resubmitting the same task updates it and sends it back
- * to "pending": the previous review, files and AI review are replaced.
+ * to "pending" without the previous reply. `files` replaces the code ([] removes
+ * it); without `files` the uploaded code and its AI review stay as they are.
+ * Code read from GitHub is always read again, because the repository moves on.
  */
-export async function save(userId, taskId, { link, notes, files = [] }) {
-  const row = await transaction(async (db) => {
+export async function save(userId, taskId, { link, notes, files }) {
+  const id = await transaction(async (db) => {
     const { rows } = await db.query(
-      `WITH s AS (
-         INSERT INTO submissions (user_id, task_id, link, notes) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (user_id, task_id) DO UPDATE
-           SET link = EXCLUDED.link, notes = EXCLUDED.notes, status = 'pending', feedback = '',
-               reviewed_by = NULL, reviewed_at = NULL, seen_by_student = TRUE
-         RETURNING *
-       )
-       SELECT s.*, t.track_id, t.level FROM s JOIN tasks t ON t.id = s.task_id`,
+      `INSERT INTO submissions (user_id, task_id, link, notes) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (user_id, task_id) DO UPDATE
+         SET link = EXCLUDED.link, notes = EXCLUDED.notes, status = 'pending', feedback = '',
+             reviewed_by = NULL, reviewed_at = NULL, seen_by_student = TRUE
+       RETURNING id, code_source`,
       [userId, taskId, link, notes]
     );
-    const id = rows[0].id;
-    await db.query('DELETE FROM submission_files WHERE submission_id = $1', [id]);
-    await db.query('DELETE FROM code_reviews WHERE submission_id = $1', [id]);
-    if (files.length) {
-      await db.query(
-        `INSERT INTO submission_files (submission_id, position, file_name, content)
-         SELECT $1::int, * FROM unnest($2::int[], $3::text[], $4::text[])`,
-        [id, files.map((_, i) => i + 1), files.map((f) => f.name), files.map((f) => f.content)]
-      );
-    }
-    return rows[0];
+    if (files) await replaceCode(db, rows[0].id, files, 'upload');
+    else if (rows[0].code_source === 'github') await replaceCode(db, rows[0].id, [], null);
+    return rows[0].id;
   });
-  return (await withCode([toSubmission(row)]))[0];
+  return findForUser(id, userId);
+}
+
+/**
+ * Keeps the code read from the submission's GitHub link, unless the student
+ * sent something else meanwhile. Returns whether it was kept.
+ */
+export async function saveGithubCode(id, codeVersion, files) {
+  return transaction(async (db) => {
+    const { rows } = await db.query('SELECT code_version FROM submissions WHERE id = $1 FOR UPDATE', [id]);
+    if (rows[0]?.code_version !== codeVersion) return false;
+    await replaceCode(db, id, files, 'github');
+    return true;
+  });
 }
 
 /** Supervisor replies the student hasn't opened yet. */
@@ -136,16 +164,20 @@ export async function list({ status, track, limit, offset }) {
 
 /** The supervisor's review: the student sees it as a new reply. */
 export async function review(id, { status, feedback, reviewerId }) {
-  const { rows } = await query(
-    `WITH s AS (
-       UPDATE submissions
-       SET status = $2, feedback = $3, reviewed_by = $4, reviewed_at = now(), seen_by_student = FALSE
-       WHERE id = $1
-       RETURNING *
-     )
-     SELECT s.*, t.track_id, t.level, u.name AS user_name, u.email AS user_email
-     FROM s JOIN tasks t ON t.id = s.task_id JOIN users u ON u.id = s.user_id`,
-    [id, status, feedback, reviewerId]
-  );
-  return rows[0] ? (await withCode([toSubmission(rows[0])]))[0] : null;
+  const row = await transaction(async (db) => {
+    const { rows } = await db.query(
+      `WITH s AS (
+         UPDATE submissions
+         SET status = $2, feedback = $3, reviewed_by = $4, reviewed_at = now(), seen_by_student = FALSE
+         WHERE id = $1
+         RETURNING *
+       )
+       SELECT s.*, t.track_id, t.level, u.name AS user_name, u.email AS user_email
+       FROM s JOIN tasks t ON t.id = s.task_id JOIN users u ON u.id = s.user_id`,
+      [id, status, feedback, reviewerId]
+    );
+    if (rows[0]) await notify(db, { userId: rows[0].user_id, actorId: reviewerId, kind: 'task_review', submissionId: id });
+    return rows[0];
+  });
+  return row ? (await withCode([toSubmission(row)]))[0] : null;
 }

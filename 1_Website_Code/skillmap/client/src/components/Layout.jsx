@@ -7,6 +7,7 @@ import ErrorBoundary from './ErrorBoundary.jsx';
 import OfflineBanner from './OfflineBanner.jsx';
 import BadgeToast from './BadgeToast.jsx';
 import Assistant from './Assistant.jsx';
+import Bell from './Bell.jsx';
 import { useRouteEffects } from '../useRouteEffects.js';
 import { refreshNotifications, resetNotifications, useUnseenReplies } from '../notifications.js';
 import { useTheme } from '../theme/ThemeContext.jsx';
@@ -52,6 +53,8 @@ export default function Layout() {
   useRouteEffects();
   const unseen = useUnseenReplies();
   const isStudent = user && user.role !== 'admin';
+  // During a test there is no assistant to ask for the answers, and nothing pops up over the questions.
+  const inTest = /^\/(level-test|track-quiz)(\/|$)/.test(location.pathname);
 
   // Check for new supervisor replies and badges on every page change and when the tab regains focus.
   const studentId = isStudent ? user.id : null;
@@ -82,6 +85,8 @@ export default function Layout() {
           >
             <Logo />
           </Link>
+
+          {user && !user.mustChangePassword && <Bell key={user.id} />}
 
           <button
             type="button"
@@ -164,8 +169,8 @@ export default function Layout() {
         )}
       </footer>
 
-      {isStudent && <BadgeToast />}
-      {user && !user.mustChangePassword && <Assistant key={user.id} />}
+      {isStudent && !inTest && <BadgeToast />}
+      {user && !user.mustChangePassword && !inTest && <Assistant key={user.id} />}
     </div>
   );
 }

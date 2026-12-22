@@ -14,6 +14,8 @@ import adminRoutes from './routes/admin.routes.js';
 import contentAdminRoutes from './routes/content-admin.routes.js';
 import communityRoutes from './routes/community.routes.js';
 import aiRoutes from './routes/ai.routes.js';
+import moderationRoutes from './routes/moderation.routes.js';
+import notificationRoutes from './routes/notifications.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
 
 export function createApp() {
@@ -68,8 +70,10 @@ export function createApp() {
   app.use('/api', contentRoutes);
   app.use('/api/community', communityRoutes);
   app.use('/api/ai', aiRoutes);
+  app.use('/api/notifications', notificationRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/admin', contentAdminRoutes);
+  app.use('/api/admin', moderationRoutes);
   app.use('/api', studentRoutes);
   app.use('/api', notFoundHandler);
 

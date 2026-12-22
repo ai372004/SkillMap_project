@@ -67,7 +67,8 @@ describe('Level test retakes', () => {
 
   it('hides the retake button on the result until the test reopens', async () => {
     renderAt('/level-result/data', {
-      '/me/progress': () => reply(200, { levelResults: { data: { ...RESULT, retakeAt: inDays(6) } } }),
+      '/me/level-results/data/review': () =>
+        reply(200, { result: { ...RESULT, id: 1, retakeAt: inDays(6) }, review: [], reports: {} }),
     });
     expect(await screen.findByText(/You can retake the test from/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Retake the test' })).not.toBeInTheDocument();
@@ -75,7 +76,8 @@ describe('Level test retakes', () => {
 
   it('offers the retake once the waiting time has passed', async () => {
     renderAt('/level-result/data', {
-      '/me/progress': () => reply(200, { levelResults: { data: { ...RESULT, retakeAt: inDays(-1) } } }),
+      '/me/level-results/data/review': () =>
+        reply(200, { result: { ...RESULT, id: 1, retakeAt: inDays(-1) }, review: [], reports: {} }),
     });
     expect(await screen.findByRole('link', { name: 'Retake the test' })).toHaveAttribute('href', '/level-test/data');
   });

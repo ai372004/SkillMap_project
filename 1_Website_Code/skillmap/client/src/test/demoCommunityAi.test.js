@@ -1,6 +1,6 @@
 // The offline demo's community and AI routes answer like the real server.
 // The AI is replaced by a stand-in, so nothing is sent to Anthropic.
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const ai = vi.hoisted(() => {
   const state = { key: '', calls: [] };
@@ -46,6 +46,7 @@ vi.mock('../../demo/ai.js', () => ({
   setDemoKey: (key) => {
     ai.state.key = key;
   },
+  onAiCall: () => {},
   demoAi: () => (ai.state.key ? ai.fake : null),
 }));
 
@@ -172,7 +173,9 @@ describe('Offline demo: AI with the visitor’s own key', () => {
     expect(test.data.questions).toHaveLength(15);
     const again = await call('GET', '/tracks/frontend/level-test', { token });
     expect(again.data.questions.map((q) => q.id)).toEqual(test.data.questions.map((q) => q.id));
-    const answers = Object.fromEntries(test.data.questions.map((q) => [q.id, 'c']));
+    const answers = Object.fromEntries(
+      test.data.questions.map((q) => [q.id, q.options.find((o) => o.text.en.startsWith('c')).id])
+    );
     const done = await call('POST', '/tracks/frontend/level-test/submit', { token, body: { answers, source: 'ai' } });
     expect(done.status).toBe(201);
     expect(done.data.result).toMatchObject({ source: 'ai', percent: 100, level: 'advanced' });
@@ -194,5 +197,169 @@ describe('Offline demo: AI with the visitor’s own key', () => {
     expect(stats.data.ai).toMatchObject({ enabled: true, reviews: 1, averageScore: 64, aiTests: 1 });
     const files = await call('GET', `/admin/submissions/${sent.data.submission.id}/files`, { token: admin });
     expect(files.data.files[0].content).toContain('<!doctype html>');
+  });
+});
+
+describe('Offline demo: the bell, reports and limits', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetDemo();
+    ai.state.key = '';
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const KEY = 'skillmap.demo.db';
+  const saved = () => JSON.parse(localStorage.getItem(KEY));
+
+  it('starts with something in the bell and a report for the supervisor, whose decision reaches the student', async () => {
+    const omar = await login(DEMO_STUDENT);
+    const bell = await call('GET', '/notifications', { token: omar });
+    expect(bell.data.unread).toBeGreaterThan(0);
+    expect(bell.data.items.map((n) => n.kind)).toContain('reply');
+    // Only what was shown is marked as read.
+    const read = (upTo) => call('POST', '/notifications/read', { token: omar, body: { upTo } });
+    expect((await read(bell.data.items[1].id)).data.unread).toBe(1);
+    expect((await read(bell.data.items[0].id)).data.unread).toBe(0);
+    expect((await call('GET', '/notifications', { token: omar })).data.unread).toBe(0);
+
+    const admin = await login(DEMO_ADMIN);
+    expect((await call('GET', '/admin/open-reports', { token: admin })).data).toEqual({ questions: 1, content: 0 });
+    const report = (await call('GET', '/admin/question-reports', { token: admin })).data.reports[0];
+    expect(report.chosen).not.toBe(report.question.answer);
+    const mariam = await login({ email: 'mariam@example.com', password: 'student123' });
+    const review = () => call('GET', '/me/level-results/uiux/review', { token: mariam });
+    const before = (await review()).data;
+    const decided = await call('PATCH', `/admin/question-reports/${report.id}`, {
+      token: admin,
+      body: { accepted: true, reply: 'Right!' },
+    });
+    expect(decided.data.report.change.after.percent).toBeGreaterThanOrEqual(before.result.percent);
+    const after = (await review()).data;
+    expect(after.result.total).toBe(before.result.total - 1);
+    expect(after.review.find((q) => q.id === report.question.id).voided).toBe(true);
+    expect(after.reports[report.question.id]).toEqual({ status: 'accepted', reply: 'Right!' });
+    expect((await call('GET', '/notifications', { token: mariam })).data.items[0]).toMatchObject({
+      kind: 'report_accepted',
+      track: 'uiux',
+      attempt: before.result.id,
+    });
+
+    // The reply stays with the attempt it was about, after another one.
+    const db = saved();
+    const first = db.levelResults.find((r) => r.id === before.result.id);
+    db.levelResults.push({ ...first, id: 'later', voided: [], createdAt: new Date().toISOString() });
+    localStorage.setItem(KEY, JSON.stringify(db));
+    vi.resetModules();
+    const again = await import('../../demo/server.js');
+    const open = async (query) => {
+      const headers = new Headers({ Authorization: `Bearer ${mariam}` });
+      return (await again.handle('GET', `/me/level-results/uiux/review${query}`, headers)).json();
+    };
+    expect(await open('')).toMatchObject({ latest: true, result: { id: 'later' }, reports: {} });
+    expect(await open(`?attempt=${before.result.id}`)).toMatchObject({
+      latest: false,
+      result: { id: before.result.id },
+      reports: { [report.question.id]: { reply: 'Right!' } },
+    });
+  });
+
+  it('members report content, and the supervisor removes it', async () => {
+    const omar = await login(DEMO_STUDENT);
+    const posts = (await call('GET', '/community/posts')).data.posts;
+    const theirs = posts.find((p) => p.kind === 'question');
+    const own = posts.find((p) => p.author.id === posts.find((x) => x.title.includes('Portfolio')).author.id);
+    const send = (id) => call('POST', `/community/posts/${id}/report`, { token: omar, body: { reason: 'spam' } });
+    expect((await send(own.id)).data.error.code).toBe('OWN_CONTENT');
+    expect((await send(theirs.id)).status).toBe(201);
+
+    const admin = await login(DEMO_ADMIN);
+    const list = await call('GET', '/admin/content-reports', { token: admin });
+    expect(list.data.items).toMatchObject([{ postId: theirs.id, commentId: null, count: 1 }]);
+    // Kept once, reported again after a change: it comes back to the supervisor.
+    await call('POST', '/admin/content-reports/keep', { token: admin, body: { postId: theirs.id, commentId: null } });
+    expect((await call('GET', '/admin/open-reports', { token: admin })).data.content).toBe(0);
+    await send(theirs.id);
+    expect((await call('GET', '/admin/open-reports', { token: admin })).data.content).toBe(1);
+    await call('DELETE', `/community/posts/${theirs.id}`, { token: admin });
+    expect((await call('GET', '/admin/content-reports', { token: admin })).data.total).toBe(0);
+    const hana = await login({ email: 'hana@example.com', password: 'student123' });
+    expect((await call('GET', '/notifications', { token: hana })).data.items[0]).toMatchObject({
+      kind: 'post_removed',
+      about: theirs.title,
+    });
+  });
+
+  it('reads a GitHub repository for the AI review, and checks the AI', async () => {
+    ai.state.key = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz';
+    ai.state.calls = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) =>
+      Promise.resolve(
+        String(url).includes('api.github.com')
+          ? Response.json({ tree: [{ type: 'blob', path: 'index.html', size: 20 }] })
+          : new Response('<h1>From GitHub</h1>')
+      )
+    );
+    const omar = await login(DEMO_STUDENT);
+    const task = (await call('GET', '/tracks/frontend/tasks', { token: omar })).data.tasks[0];
+    const sent = await call('POST', `/tasks/${task.id}/submissions`, {
+      token: omar,
+      body: { link: 'https://github.com/omar/landing' },
+    });
+    const url = `/submissions/${sent.data.submission.id}/ai-review`;
+    const review = await call('POST', url, { token: omar, body: { lang: 'en' } });
+    expect(review.data.submission).toMatchObject({ codeSource: 'github', files: [{ name: 'index.html' }] });
+    expect(review.data.review.score).toBe(64);
+    expect(ai.state.calls[0].prompt).toContain('<h1>From GitHub</h1>');
+
+    const admin = await login(DEMO_ADMIN);
+    const check = await call('POST', '/admin/ai-check', { token: admin, body: {} });
+    expect(check.data).toMatchObject({ ok: true, cost: null });
+    expect(check.data.questions).toHaveLength(5);
+  });
+
+  it('refuses files before the browser’s storage is full, so nothing already saved is lost', async () => {
+    const omar = await login(DEMO_STUDENT);
+    const upload = () =>
+      call('POST', '/community/uploads?name=a.zip', {
+        token: omar,
+        raw: new Blob([new Uint8Array(500 * 1024)]),
+        type: 'application/zip',
+      });
+    const results = [];
+    for (let i = 0; i < 6; i++) results.push(await upload());
+    expect(results.map((r) => r.status)).toEqual([201, 201, 201, 201, 507, 507]);
+    expect(results[5].data.error.code).toBe('STORAGE_FULL');
+    const post = await call('POST', '/community/posts', { token: omar, body: { kind: 'post', title: 'Still works' } });
+    expect(post.status).toBe(201);
+    expect(saved().posts.at(-1).title).toBe('Still works');
+  });
+
+  it('keeps what a visitor did in an earlier version of the demo', async () => {
+    const omar = await login(DEMO_STUDENT);
+    await call('POST', '/community/posts', { token: omar, body: { kind: 'post', title: 'Mine' } });
+    const task = (await call('GET', '/tracks/frontend/tasks', { token: omar })).data.tasks[0];
+    const files = [{ name: 'index.html', content: '<h1>Hi</h1>' }];
+    await call('POST', `/tasks/${task.id}/submissions`, { token: omar, body: { files } });
+    const old = saved();
+    for (const key of ['notifications', 'questionReports', 'contentReports', 'aiCalls']) delete old[key];
+    for (const f of old.files) delete f.post;
+    for (const s of old.submissions) delete s.codeSource;
+    old.version = 2;
+    vi.resetModules();
+    localStorage.setItem(KEY, JSON.stringify(old));
+    const again = await import('../../demo/server.js');
+    const { posts } = await (await again.handle('GET', '/community/posts', new Headers())).json();
+    expect(posts[0].title).toBe('Mine');
+    expect(posts.filter((p) => p.attachments.length)).toHaveLength(3); // the sample posts keep their pictures
+    expect(saved().submissions.find((s) => s.taskId === task.id && s.files?.length)).toMatchObject({
+      codeSource: 'upload',
+    });
+    expect(saved()).toMatchObject({
+      version: 3,
+      notifications: [],
+      questionReports: [],
+      contentReports: [],
+      aiCalls: [],
+    });
   });
 });

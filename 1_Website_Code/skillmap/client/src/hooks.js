@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { loadTracks } from './api.js';
 import { useLang } from './i18n/LanguageContext.jsx';
 
@@ -9,7 +10,8 @@ const keyOf = (deps) =>
 
 /**
  * Runs an async loader and tracks loading / error / data.
- * Re-runs when `deps` change or when `reload()` is called.
+ * Re-runs when `deps` change or when `reload()` is called; `refresh()` also
+ * loads again, but the page keeps what it shows until the new data is here.
  * The loader is read through a ref, so callers can pass an inline function.
  */
 export function useAsync(loader, deps = []) {
@@ -18,9 +20,12 @@ export function useAsync(loader, deps = []) {
   const depsKey = keyOf(deps);
   const requestKey = `${tick}|${depsKey}`;
   const [result, setResult] = useState({ key: null, error: null, data: null });
+  const keyRef = useRef(requestKey);
+  const editsRef = useRef(0);
 
   useEffect(() => {
     loaderRef.current = loader;
+    keyRef.current = requestKey;
   });
 
   useEffect(() => {
@@ -35,10 +40,20 @@ export function useAsync(loader, deps = []) {
   }, [requestKey]);
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
-  const setData = useCallback(
-    (updater) => setResult((r) => ({ ...r, data: typeof updater === 'function' ? updater(r.data) : updater })),
-    []
-  );
+  const setData = useCallback((updater) => {
+    editsRef.current += 1;
+    setResult((r) => ({ ...r, data: typeof updater === 'function' ? updater(r.data) : updater }));
+  }, []);
+  const refresh = useCallback(() => {
+    const key = keyRef.current;
+    const edits = editsRef.current;
+    loaderRef.current().then(
+      // Left out if the page moved on, or changed the data itself, meanwhile.
+      (data) =>
+        edits === editsRef.current && setResult((r) => (r.key === key && !r.error ? { key, error: null, data } : r)),
+      () => {} // the page keeps what it has
+    );
+  }, []);
 
   const settled = result.key === requestKey;
   return {
@@ -46,8 +61,23 @@ export function useAsync(loader, deps = []) {
     error: settled ? result.error : null,
     data: settled ? result.data : null,
     reload,
+    refresh,
     setData,
   };
+}
+
+/**
+ * Calls `refresh` when a link leads to the page that is already open, as a
+ * notification about it does: the address is the same, but there is news.
+ */
+export function useArrival(refresh) {
+  const { key } = useLocation();
+  const seenRef = useRef(key);
+  useEffect(() => {
+    if (seenRef.current === key) return;
+    seenRef.current = key;
+    refresh();
+  }, [key, refresh]);
 }
 
 export function useTracks() {

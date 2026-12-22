@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -22,7 +22,16 @@ export default function Community() {
   const tag = params.get('tag') || '';
   const q = params.get('q') || '';
   const sort = params.get('sort') === 'top' ? 'top' : 'new';
+  // The search box follows the address: a link to the feed or the back button
+  // changes the box too. Only our own update after typing leaves it alone, so
+  // nothing typed meanwhile is lost.
   const [search, setSearch] = useState(q);
+  const [shownQ, setShownQ] = useState(q);
+  const typedHere = useNavigationType() === 'REPLACE' && location.state?.typed === true;
+  if (q !== shownQ) {
+    setShownQ(q);
+    if (!typedHere) setSearch(q);
+  }
   const tags = useAsync(() => api('/community/tags'), []);
 
   // The first page comes with the filters; "Show more" adds the next pages,
@@ -48,7 +57,7 @@ export default function Community() {
           else next.delete(name);
           return next;
         },
-        { replace: name === 'q' }
+        name === 'q' ? { replace: true, state: { typed: true } } : undefined
       ),
     [setParams]
   );

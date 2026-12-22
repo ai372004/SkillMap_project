@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useHref, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../api.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
+import { textDir } from '../../i18n/textDir.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import Markdown from '../Markdown.jsx';
 import { Attachments, AuthorLine, CommentIcon, HeartIcon, KindBadge, TagList } from './parts.jsx';
@@ -75,7 +76,7 @@ function ShareButton({ id }) {
  * One post in the feed (title links to its page, long text is shortened) or
  * on its own page (`full`). `onChange` receives the post after a like.
  */
-export default function PostCard({ post, full = false, onChange, onTag, actions }) {
+export default function PostCard({ post, full = false, onChange, onTag, actions, report }) {
   const { t } = useLang();
   const href = `/community/${post.id}`;
   const long = !full && (post.body.length > 420 || post.body.split('\n').length > 8);
@@ -87,7 +88,7 @@ export default function PostCard({ post, full = false, onChange, onTag, actions 
         <AuthorLine author={post.author} date={post.createdAt} edited={wasEdited(post)} />
         <KindBadge kind={post.kind} solved={post.solved} />
       </header>
-      <Title id={`post-${post.id}`} className="post__title" dir="auto">
+      <Title id={`post-${post.id}`} className="post__title" dir={textDir(post.title)}>
         {full ? post.title : <Link to={href}>{post.title}</Link>}
       </Title>
       {post.body && (
@@ -151,6 +152,7 @@ export default function PostCard({ post, full = false, onChange, onTag, actions 
         <ShareButton id={post.id} />
         {actions}
       </footer>
+      {report}
     </article>
   );
 }

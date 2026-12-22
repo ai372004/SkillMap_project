@@ -2,14 +2,15 @@ SET client_min_messages = warning;
 
 -- skillmap database (PostgreSQL 14 or newer)
 --
--- Four groups of tables:
+-- Five groups of tables:
 --   1. Content: tracks, questions, options, tasks, plans and resources.
 --      Filled from the JSON files in src/content by the seed step, so each
 --      track team can still edit its own file and see the change on the site.
 --   2. Platform data: students, supervisors, quiz and test attempts, task
 --      submissions and plan progress. Written by the app.
 --   3. Community: posts, technologies, likes, comments and uploaded files.
---   4. AI assistant: questions written per attempt, code reviews, daily usage.
+--   4. AI assistant: questions written per attempt, code reviews, usage.
+--   5. Reports and notifications: wrong questions, bad content, the bell.
 --
 -- Every statement can run again safely: the server runs this file on each
 -- start, and `npm run db:migrate` runs it by hand.
@@ -278,8 +279,18 @@ CREATE TABLE IF NOT EXISTS plan_progress (
 ALTER TABLE level_results ADD COLUMN IF NOT EXISTS source VARCHAR(10) NOT NULL DEFAULT 'bank'
   CHECK (source IN ('bank', 'ai'));
 
+-- Where a submission's code came from ('upload' or 'github', NULL without
+-- code), and a number that goes up each time the code changes, so an AI review
+-- of older code is never saved on newer code.
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS code_source VARCHAR(10) CHECK (code_source IN ('upload', 'github'));
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS code_version INTEGER NOT NULL DEFAULT 0;
+
+-- TRUE when a supervisor agreed that the question was wrong: it no longer
+-- counts in the score of that attempt.
+ALTER TABLE level_result_answers ADD COLUMN IF NOT EXISTS voided BOOLEAN NOT NULL DEFAULT FALSE;
+
 -- The code files a student sends with a task (HTML, CSS, JavaScript, SQL...),
--- read by the AI review and by the supervisor. Resubmitting replaces them.
+-- read by the AI review and by the supervisor. New files replace them.
 CREATE TABLE IF NOT EXISTS submission_files (
   submission_id INTEGER      NOT NULL REFERENCES submissions (id) ON DELETE CASCADE,
   position      SMALLINT     NOT NULL,
@@ -287,6 +298,9 @@ CREATE TABLE IF NOT EXISTS submission_files (
   content       TEXT         NOT NULL,
   PRIMARY KEY (submission_id, position)
 );
+-- Code sent before submissions.code_source was added came from the form.
+UPDATE submissions s SET code_source = 'upload'
+WHERE code_source IS NULL AND EXISTS (SELECT 1 FROM submission_files f WHERE f.submission_id = s.id);
 
 -- =====================================================================
 -- 3. Community
@@ -392,6 +406,8 @@ CREATE TABLE IF NOT EXISTS ai_questions (
   UNIQUE (user_id, track_id, attempt_no, position)
 );
 CREATE INDEX IF NOT EXISTS ai_questions_result_idx ON ai_questions (result_id) WHERE result_id IS NOT NULL;
+-- See level_result_answers.voided.
+ALTER TABLE ai_questions ADD COLUMN IF NOT EXISTS voided BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS ai_question_options (
   question_id VARCHAR(20) NOT NULL REFERENCES ai_questions (id) ON DELETE CASCADE,
@@ -426,6 +442,83 @@ CREATE TABLE IF NOT EXISTS ai_usage (
   count   INTEGER     NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, day, kind)
 );
+
+-- One row per request to the AI: how long it took, its size in tokens and
+-- whether it worked. The supervisor's dashboard shows the averages and the
+-- cost from here. Kept without the person or the text.
+CREATE TABLE IF NOT EXISTS ai_calls (
+  id            SERIAL      PRIMARY KEY,
+  kind          VARCHAR(20) NOT NULL CHECK (kind IN ('chat', 'review', 'questions', 'check')),
+  model         VARCHAR(60) NOT NULL,
+  ok            BOOLEAN     NOT NULL,
+  ms            INTEGER     NOT NULL,
+  input_tokens  INTEGER     NOT NULL DEFAULT 0,
+  output_tokens INTEGER     NOT NULL DEFAULT 0,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ai_calls_newest_idx ON ai_calls (created_at DESC);
+
+-- =====================================================================
+-- 5. Reports and notifications
+-- =====================================================================
+
+-- "This question is wrong": a student's report about one question of a level
+-- test attempt, from the bank or written by the AI (exactly one of the two).
+-- If the supervisor accepts it, the question is taken out of the score.
+CREATE TABLE IF NOT EXISTS question_reports (
+  id               SERIAL       PRIMARY KEY,
+  user_id          INTEGER      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  result_id        INTEGER      NOT NULL REFERENCES level_results (id) ON DELETE CASCADE,
+  bank_question_id VARCHAR(20)  REFERENCES level_questions (id) ON DELETE CASCADE,
+  ai_question_id   VARCHAR(20)  REFERENCES ai_questions (id) ON DELETE CASCADE,
+  note             VARCHAR(500) NOT NULL DEFAULT '',
+  status           VARCHAR(10)  NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'rejected')),
+  reply            VARCHAR(500) NOT NULL DEFAULT '',
+  reviewed_by      INTEGER      REFERENCES users (id) ON DELETE SET NULL,
+  reviewed_at      TIMESTAMPTZ,
+  created_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  CHECK (num_nonnulls(bank_question_id, ai_question_id) = 1),
+  UNIQUE (result_id, bank_question_id),
+  UNIQUE (result_id, ai_question_id)
+);
+CREATE INDEX IF NOT EXISTS question_reports_open_idx ON question_reports (created_at DESC) WHERE status = 'open';
+
+-- A member's report about a post or one of its comments. The supervisor keeps
+-- the content (status 'kept') or deletes it, and its reports go with it.
+CREATE TABLE IF NOT EXISTS content_reports (
+  id          SERIAL       PRIMARY KEY,
+  user_id     INTEGER      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  post_id     INTEGER      NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+  comment_id  INTEGER      REFERENCES comments (id) ON DELETE CASCADE,
+  reason      VARCHAR(10)  NOT NULL CHECK (reason IN ('spam', 'rude', 'copied', 'other')),
+  note        VARCHAR(500) NOT NULL DEFAULT '',
+  status      VARCHAR(10)  NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'kept')),
+  reviewed_by INTEGER      REFERENCES users (id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+-- One report per person for each post and for each comment.
+CREATE UNIQUE INDEX IF NOT EXISTS content_reports_post_idx ON content_reports (user_id, post_id) WHERE comment_id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS content_reports_comment_idx ON content_reports (user_id, comment_id) WHERE comment_id IS NOT NULL;
+
+-- What the bell shows: something happened that concerns this person. `text`
+-- keeps the title of the post or the task, so it still reads well later.
+CREATE TABLE IF NOT EXISTS notifications (
+  id            SERIAL       PRIMARY KEY,
+  user_id       INTEGER      NOT NULL REFERENCES users (id) ON DELETE CASCADE,   -- who gets it
+  actor_id      INTEGER      REFERENCES users (id) ON DELETE CASCADE,            -- who did it
+  kind          VARCHAR(20)  NOT NULL CHECK (kind IN
+                  ('comment', 'reply', 'answer', 'like', 'task_review',
+                   'report_accepted', 'report_rejected', 'post_removed', 'comment_removed')),
+  post_id       INTEGER      REFERENCES posts (id) ON DELETE CASCADE,
+  comment_id    INTEGER      REFERENCES comments (id) ON DELETE CASCADE,
+  submission_id INTEGER      REFERENCES submissions (id) ON DELETE CASCADE,
+  report_id     INTEGER      REFERENCES question_reports (id) ON DELETE CASCADE,
+  text          VARCHAR(200) NOT NULL DEFAULT '',
+  read_at       TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, created_at DESC);
 
 -- =====================================================================
 -- Views and triggers

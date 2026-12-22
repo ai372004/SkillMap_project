@@ -36,8 +36,13 @@ import {
   readChatMessages,
   reviewPrompt,
 } from '../../server/src/ai/prompts.js';
-import { seedCommunity, seedDemo } from './seed.js';
-import { demoAi, demoKey, setDemoKey } from './ai.js';
+import { costOf } from '../../server/src/ai/anthropic.js';
+import { readCodeFiles } from '../../server/src/services/codeFiles.js';
+import { parseGithubUrl, readGithubCode } from '../../server/src/services/github.js';
+import { HttpError, badRequest, conflict, notFound, unauthorized } from '../../server/src/utils/httpError.js';
+import { emptyExtras, seedCommunity, seedDemo } from './seed.js';
+import { demoAi, demoKey, onAiCall, setDemoKey } from './ai.js';
+import { addOversightRoutes, notify } from './oversight.js';
 
 const VARIANT = [import.meta.env.VITE_DEMO_TRACKS, import.meta.env.VITE_DEMO_GUEST && 'guest']
   .filter(Boolean)
@@ -56,12 +61,10 @@ function load() {
   if (memory) return memory;
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved?.version === 2) return (memory = saved);
-    // Saved before the community existed: keep the progress and add the rest.
-    if (saved?.version === 1) {
-      seedCommunity(saved);
-      saved.version = 2;
+    if (saved?.version === 1 || saved?.version === 2) upgrade(saved);
+    if (saved?.version === 3) {
       memory = saved;
+      dropWaitingUploads(memory); // a page load ends whatever was being written
       save();
       return memory;
     }
@@ -73,11 +76,34 @@ function load() {
   return memory;
 }
 
+// Saved by an earlier version of the demo: keeps the progress and adds the rest.
+function upgrade(db) {
+  Object.assign(db, emptyExtras());
+  if (db.version === 1) seedCommunity(db);
+  const own = (kind, list) => {
+    for (const item of list) {
+      for (const file of db.files) if (item.attachments.includes(file.id)) file[kind] = item.id;
+    }
+  };
+  own('post', db.posts);
+  own('comment', db.comments);
+  for (const s of db.submissions) if (db.submissionCode[s.id]?.length) s.codeSource ??= 'upload';
+  db.version = 3;
+}
+
+// Files uploaded for a post that was never published only take up room.
+function dropWaitingUploads(db, olderThanMs = 0) {
+  const limit = Date.now() - olderThanMs;
+  db.files = db.files.filter((f) => f.post || f.comment || new Date(f.createdAt).getTime() > limit);
+}
+
+/** Saves the demo; false when the browser has no room for it (or blocks storage). */
 function save() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(memory));
+    return true;
   } catch {
-    /* storage full or blocked: the demo keeps working until the tab closes */
+    return false; // the demo keeps working until the tab closes
   }
 }
 
@@ -95,17 +121,7 @@ const newId = (db) => `d${(db.seq += 1).toString(36)}${Math.random().toString(36
 
 // ---------- errors, shaped like server/src/middleware/errors.js ----------
 
-class HttpError extends Error {
-  constructor(status, code, message, details) {
-    super(message || code);
-    Object.assign(this, { status, code, details });
-  }
-}
-const badRequest = (code, message, details) => new HttpError(400, code, message, details);
-const unauthorized = (code = 'UNAUTHORIZED', message = 'Please log in') => new HttpError(401, code, message);
 const forbidden = () => new HttpError(403, 'ADMIN_ONLY', 'Admins only');
-const notFound = (code = 'NOT_FOUND', message = 'Not found') => new HttpError(404, code, message);
-const conflict = (code, message) => new HttpError(409, code, message);
 
 // ---------- serialization, matching the models' toJSON ----------
 
@@ -114,7 +130,7 @@ function publicUser(u) {
   const { password: _p, tokenVersion: _v, planDone: _d, ...rest } = u;
   return rest;
 }
-const withoutAnswers = ({ answers: _a, ...rest }) => rest;
+const withoutAnswers = ({ answers: _a, questions: _q, voided: _v, ...rest }) => rest;
 // A level result as the API sends it, with the date the test opens again.
 const levelOut = (r) => ({ ...withoutAnswers(r), retakeAt: levelRetakeAt(r.createdAt) });
 const tokenFor = (u) => `demo.${u.id}.${u.tokenVersion}`;
@@ -436,6 +452,7 @@ route(
     const { review, ...result } = scoreLevelTest(track, body?.answers, questions);
     const at = now();
     const saved = { id: newId(db), user: user.id, track, ...result, source, createdAt: at, updatedAt: at };
+    if (source === 'ai') saved.questions = questions; // kept for the review
     db.levelResults.push(saved);
     if (source === 'ai') {
       db.aiSeen ??= {};
@@ -459,33 +476,15 @@ route(
   'user'
 );
 
-// Code files sent with a task: the same rules as server/src/routes/student.routes.js.
-const CODE_EXTENSIONS = new Set(
-  'html htm css scss js jsx mjs ts tsx vue json py ipynb java kt c cpp h cs php rb go swift dart sql md txt xml svg yml yaml sh'.split(
-    ' '
-  )
-);
-
-function readCodeFiles(value) {
-  if (value === undefined || value === null) return [];
-  if (!Array.isArray(value) || value.length > 8) throw badRequest('VALIDATION', 'Invalid files', { fields: ['files'] });
-  let total = 0;
-  const files = value.map((file) => {
-    const name = String(file?.name ?? '')
-      .split(/[/\\]/)
-      .pop()
-      .trim()
-      .slice(0, 120);
-    const content = typeof file?.content === 'string' ? file.content : '';
-    const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
-    total += content.length;
-    if (!CODE_EXTENSIONS.has(ext) || !content.trim() || content.length > 100_000) {
-      throw badRequest('CODE_FILE', 'Only text code files can be sent', { fields: ['files'], name });
-    }
-    return { name, content };
+// Replaces the code of a submission; the review was about the old code, so it goes too.
+function setCode(db, submission, files, source) {
+  db.submissionCode[submission.id] = files;
+  Object.assign(submission, {
+    files: files.map((f) => ({ name: f.name, size: f.content.length })),
+    codeSource: files.length ? source : null,
+    codeVersion: (submission.codeVersion || 0) + 1,
+    review: null,
   });
-  if (total > 150_000) throw badRequest('CODE_TOO_LARGE', 'The files are too large', { fields: ['files'] });
-  return files;
 }
 
 route(
@@ -498,12 +497,14 @@ route(
     const notes = String(body?.notes || '')
       .trim()
       .slice(0, 1000);
-    const files = readCodeFiles(body?.files);
-    if ((link || !files.length) && (!isHttpUrl(link) || link.length > 500))
+    let submission = db.submissions.find((s) => s.user === user.id && s.taskId === task.id);
+    // Without `files` the uploaded code stays; code read from GitHub is always read again.
+    const files = body?.files ? readCodeFiles(body.files) : undefined;
+    const kept = !files && submission?.codeSource === 'upload';
+    if ((link || !(files?.length || kept)) && (!isHttpUrl(link) || link.length > 500))
       throw badRequest('INVALID_LINK', 'Please add a valid link that starts with http or https');
 
     const at = now();
-    let submission = db.submissions.find((s) => s.user === user.id && s.taskId === task.id);
     if (!submission) {
       submission = { id: newId(db), user: user.id, taskId: task.id, createdAt: at };
       db.submissions.push(submission);
@@ -519,10 +520,8 @@ route(
       reviewedAt: null,
       seenByStudent: true,
       updatedAt: at,
-      files: files.map((f) => ({ name: f.name, size: f.content.length })),
-      review: null,
     });
-    db.submissionCode[submission.id] = files;
+    if (!kept) setCode(db, submission, files ?? [], 'upload');
     return [201, { submission }];
   },
   'user'
@@ -632,7 +631,7 @@ route(
         send({ type: 'start', used, limit: CHAT_LIMIT });
         let wrote = false;
         try {
-          await ai.chat({
+          const { stopReason } = await ai.chat({
             system: [
               { type: 'text', text: ASSISTANT_SYSTEM },
               { type: 'text', text: assistantContext(context, String(body?.page || '').slice(0, 80)) },
@@ -644,7 +643,7 @@ route(
               send({ type: 'text', text });
             },
           });
-          send({ type: 'done' });
+          send({ type: 'done', cut: stopReason === 'max_tokens' });
         } catch (err) {
           if (signal?.aborted) return;
           if (!wrote) refundQuota(db, user.id, 'chat');
@@ -664,31 +663,47 @@ route(
   async ({ db, user, params, body }) => {
     const submission = db.submissions.find((s) => s.id === params.id && s.user === user.id);
     if (!submission) throw notFound('UNKNOWN_SUBMISSION', 'Submission not found');
-    if (submission.review) return { review: submission.review };
-    const code = db.submissionCode[submission.id] || [];
-    if (!code.length) throw badRequest('NO_CODE', 'Add your code files to get an AI review');
+    if (submission.review) return { review: submission.review, submission };
+    let code = db.submissionCode[submission.id] || [];
+    if (!code.length && !parseGithubUrl(submission.link))
+      throw badRequest('NO_CODE', 'Add your code files or a GitHub link');
     const ai = demoAi();
     if (!ai) throw new HttpError(503, 'AI_DISABLED', 'The AI review is not set up');
     useQuota(db, user.id, 'review', REVIEW_LIMIT);
-    const version = submission.updatedAt;
+    let version = submission.codeVersion;
+    const changed = () => conflict('SUBMISSION_CHANGED', 'The code changed while it was being reviewed');
     const lang = body?.lang === 'en' ? 'en' : 'ar';
     let review;
     try {
+      if (!code.length) {
+        code = await readGithubCode(submission.link);
+        if (submission.codeVersion !== version) throw changed();
+        setCode(db, submission, code, 'github');
+        version = submission.codeVersion;
+      }
       const json = await ai.json({
         system: CODE_REVIEWER,
-        prompt: reviewPrompt({ task: findTask(submission.taskId), files: code, notes: submission.notes, lang }),
+        prompt: reviewPrompt({
+          task: findTask(submission.taskId),
+          files: code,
+          notes: submission.notes,
+          lang,
+          source: submission.codeSource,
+        }),
         schema: REVIEW_SCHEMA,
         effort: 'medium',
+        kind: 'review',
       });
       review = checkReview(json);
     } catch (err) {
       refundQuota(db, user.id, 'review');
+      if (err instanceof HttpError) throw err;
       console.warn('AI review failed', err);
       throw aiFailure(err);
     }
-    if (submission.updatedAt !== version) throw conflict('SUBMISSION_CHANGED', 'The task was sent again');
+    if (submission.codeVersion !== version) throw changed();
     submission.review = { submissionId: submission.id, ...review, lang, model: ai.model, createdAt: now() };
-    return { review: submission.review };
+    return { review: submission.review, submission };
   },
   'user'
 );
@@ -832,8 +847,10 @@ const UPLOAD_IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 const UPLOAD_FILES = new Set(
   'pdf zip txt md html htm css js jsx ts tsx json py java c cpp h cs php sql csv ipynb docx pptx xlsx fig'.split(' ')
 );
-// The browser's storage is small, so the demo keeps uploads smaller than the server does.
-const DEMO_MAX_UPLOAD = 1024 * 1024;
+// Everything in the demo lives in the browser's storage (about 5 million
+// characters), so uploads are smaller than on the server and share a fixed part of it.
+const DEMO_MAX_UPLOAD = 700 * 1024;
+const DEMO_UPLOAD_ROOM = 2_800_000; // characters of all uploads together
 
 function authorOf(db, userId) {
   const u = db.users.find((x) => x.id === userId);
@@ -965,6 +982,7 @@ const notYours = () => new HttpError(403, 'NOT_YOURS', 'Only its writer can do t
 
 function removeComments(db, ids) {
   db.comments = db.comments.filter((c) => !ids.includes(c.id));
+  db.contentReports = db.contentReports.filter((x) => !ids.includes(x.comment));
   db.files = db.files.filter((f) => !ids.includes(f.comment));
 }
 
@@ -1077,6 +1095,9 @@ route(
       db.comments.filter((c) => c.post === post.id).map((c) => c.id)
     );
     db.posts = db.posts.filter((p) => p.id !== post.id);
+    db.contentReports = db.contentReports.filter((x) => x.post !== post.id);
+    db.notifications = db.notifications.filter((n) => n.post !== post.id);
+    notify(db, { userId: post.user, actorId: user.id, kind: 'post_removed', text: post.title });
     db.likes = db.likes.filter((l) => l.post !== post.id);
     db.files = db.files.filter((f) => f.post !== post.id);
     return [204, null];
@@ -1092,6 +1113,8 @@ route(
     if (typeof body?.liked !== 'boolean') throw badRequest('VALIDATION', 'liked must be true or false');
     db.likes = db.likes.filter((l) => !(l.post === post.id && l.user === user.id));
     if (body.liked) db.likes.push({ post: post.id, user: user.id });
+    const told = db.notifications.some((n) => n.kind === 'like' && n.post === post.id && n.actor === user.id);
+    if (body.liked && !told) notify(db, { userId: post.user, actorId: user.id, kind: 'like', post: post.id });
     return { liked: body.liked, likeCount: db.likes.filter((l) => l.post === post.id).length };
   },
   'user'
@@ -1109,6 +1132,8 @@ route(
       throw notFound('UNKNOWN_COMMENT', 'Comment not found');
     }
     for (const c of db.comments) if (c.post === post.id) c.accepted = c.id === commentId;
+    const answer = db.comments.find((c) => c.id === commentId);
+    notify(db, { userId: answer?.user, actorId: user.id, kind: 'answer', post: post.id, comment: commentId });
     return { commentId };
   },
   'user'
@@ -1125,10 +1150,12 @@ route(
     const attachments = readIds(body?.attachments, 2, fields);
     if (fields.length) throw badRequest('VALIDATION', 'Invalid data', { fields });
     let parentId = null;
+    let repliedTo = null;
     if (body?.parentId) {
       const parent = db.comments.find((c) => c.id === String(body.parentId) && c.post === post.id);
       if (!parent) throw notFound('UNKNOWN_COMMENT', 'Comment not found');
       parentId = parent.parentId ?? parent.id;
+      repliedTo = parent.user;
     }
     const comment = {
       id: newId(db),
@@ -1143,6 +1170,9 @@ route(
     };
     attach(db, user, attachments, { comment: comment.id });
     db.comments.push(comment);
+    const about = { actorId: user.id, post: post.id, comment: comment.id };
+    notify(db, { ...about, userId: repliedTo, kind: 'reply' });
+    if (post.user !== repliedTo) notify(db, { ...about, userId: post.user, kind: 'comment' });
     return [201, { comment: commentOut(db, comment) }];
   },
   'user'
@@ -1169,11 +1199,23 @@ route(
     const comment = findComment(db, params.id);
     const post = findPost(db, comment.post);
     if (comment.user !== user.id && post.user !== user.id && user.role !== 'admin') throw notYours();
+    notify(db, { userId: comment.user, actorId: user.id, kind: 'comment_removed', post: post.id });
     removeComments(db, [comment.id, ...db.comments.filter((c) => c.parentId === comment.id).map((c) => c.id)]);
     return [204, null];
   },
   'user'
 );
+
+// Whether the browser lets the demo store anything at all (a private window may not).
+function storageWorks() {
+  try {
+    localStorage.setItem(`${STORAGE_KEY}.try`, '1');
+    localStorage.removeItem(`${STORAGE_KEY}.try`);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const readAsDataUrl = (blob) =>
   new Promise((resolve, reject) => {
@@ -1220,7 +1262,16 @@ route(
       url: await readAsDataUrl(image ? body : new Blob([body], { type: 'application/octet-stream' })),
       createdAt: now(),
     };
+    // Refused before the storage is full, so nothing else the visitor did is lost.
+    dropWaitingUploads(db, 60 * 60 * 1000);
+    const used = db.files.reduce((sum, f) => sum + f.url.length, 0);
+    const full = () => new HttpError(507, 'STORAGE_FULL', 'The demo has no more room for files');
+    if (used + file.url.length > DEMO_UPLOAD_ROOM) throw full();
     db.files.push(file);
+    if (!save() && storageWorks()) {
+      db.files.pop();
+      throw full();
+    }
     return [201, { attachment: fileOut(file) }];
   },
   'user'
@@ -1299,6 +1350,7 @@ function aiStats(db) {
   const chats = Object.entries(db.aiUsage).filter(([k]) => k.endsWith(':chat'));
   const reviews = db.submissions.filter((s) => s.review);
   return {
+    demo: true, // the key is added in the assistant's window, not on a server
     enabled: !!demoAi(),
     chatsToday: chats.filter(([k]) => k.includes(`:${today()}:`)).reduce((sum, [, n]) => sum + n, 0),
     chats: chats.reduce((sum, [, n]) => sum + n, 0),
@@ -1307,6 +1359,14 @@ function aiStats(db) {
       ? Math.round(reviews.reduce((sum, s) => sum + s.review.score, 0) / reviews.length)
       : null,
     aiTests: db.levelResults.filter((r) => r.source === 'ai').length,
+    calls: db.aiCalls.map((c) => ({
+      kind: c.kind,
+      model: c.model,
+      calls: c.calls,
+      failed: c.failed,
+      ms: c.calls > c.failed ? Math.round(c.totalMs / (c.calls - c.failed)) : 0,
+      cost: costOf(c.model, c.inputTokens, c.outputTokens),
+    })),
   };
 }
 
@@ -1412,6 +1472,7 @@ route(
       seenByStudent: false,
       updatedAt: at,
     });
+    notify(db, { userId: submission.user, actorId: user.id, kind: 'task_review', submission: submission.id });
     return { submission: withAuthor(db, submission) };
   },
   'admin'
@@ -1538,6 +1599,37 @@ route(
   },
   'admin'
 );
+
+// ---------- The bell, reports and the AI check ----------
+
+addOversightRoutes({
+  route,
+  paging,
+  pageInfo,
+  levelOut,
+  findPost,
+  findComment,
+  latestResult: (db, userId, track) =>
+    mine(db.levelResults, userId)
+      .filter((r) => r.track === track)
+      .sort(byNewest('createdAt'))[0],
+});
+
+// Adds up the requests to the AI, by kind and model, for the supervisor's overview.
+onAiCall((call) => {
+  const db = load();
+  let row = db.aiCalls.find((c) => c.kind === call.kind && c.model === call.model);
+  if (!row) {
+    row = { kind: call.kind, model: call.model, calls: 0, failed: 0, totalMs: 0, inputTokens: 0, outputTokens: 0 };
+    db.aiCalls.push(row);
+  }
+  row.calls += 1;
+  if (call.ok) row.totalMs += call.ms;
+  else row.failed += 1;
+  row.inputTokens += call.inputTokens;
+  row.outputTokens += call.outputTokens;
+  save();
+});
 
 // ---------- request handling ----------
 

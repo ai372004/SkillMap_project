@@ -2,7 +2,7 @@
 // the model's answers, and the calls made through the SDK (with a stand-in client).
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AiError, DEFAULT_MODEL, anthropicAi } from '../src/ai/anthropic.js';
+import { AiError, DEFAULT_MODEL, anthropicAi, costOf, failureReason } from '../src/ai/anthropic.js';
 import {
   ASSISTANT_SYSTEM,
   QUESTIONS_SCHEMA,
@@ -13,7 +13,7 @@ import {
   readChatMessages,
   reviewPrompt,
 } from '../src/ai/prompts.js';
-import { writeLevelTest } from '../src/ai/levelTest.js';
+import { spreadAnswers, writeLevelTest } from '../src/ai/levelTest.js';
 import { getTrack, getTrackContent } from '../src/content/index.js';
 
 const question = (n, correct = 1) => ({
@@ -80,6 +80,21 @@ describe('level test questions', () => {
     assert.deepEqual(questions.map((q) => q.difficulty).slice(0, 6), ['easy', 'easy', 'easy', 'easy', 'easy', 'medium']);
     assert.deepEqual(asked.sort(), ['easy', 'hard', 'hard', 'medium']);
   });
+
+  test('the right answers are spread over the four places', () => {
+    const written = Array.from({ length: 8 }, (_, n) => ({
+      q: { en: `Q${n}` },
+      options: ['a', 'b', 'c', 'd'].map((id) => ({ id, text: { en: id === 'b' ? 'right' : `wrong ${id}` } })),
+      answer: 'b', // the model's favourite place
+    }));
+    const spread = spreadAnswers(written);
+    assert.deepEqual(spread.map((q) => q.answer).sort(), ['a', 'a', 'b', 'b', 'c', 'c', 'd', 'd']);
+    for (const q of spread) {
+      assert.deepEqual(q.options.map((o) => o.id), ['a', 'b', 'c', 'd']);
+      assert.equal(q.options.find((o) => o.id === q.answer).text.en, 'right');
+      assert.equal(new Set(q.options.map((o) => o.text.en)).size, 4);
+    }
+  });
 });
 
 describe('code review', () => {
@@ -117,16 +132,32 @@ describe('code review', () => {
 });
 
 describe('assistant', () => {
-  test('the conversation is checked and trimmed', () => {
+  test('the conversation is checked, and made shorter instead of refused', () => {
     assert.throws(() => readChatMessages([]), AiError);
     assert.throws(() => readChatMessages([{ role: 'system', content: 'x' }]), AiError);
     assert.throws(() => readChatMessages([{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'hello' }]), AiError);
-    const long = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `m${i}` }));
+    const long = Array.from({ length: 80 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `m${i}` }));
     long.push({ role: 'user', content: 'last' });
     const kept = readChatMessages(long);
     assert.equal(kept.length, 19, 'the 20 newest, starting with the student');
     assert.equal(kept[0].role, 'user');
     assert.equal(kept.at(-1).content, 'last');
+
+    // Long answers are cut in the middle, the last one least, so the chat goes
+    // on and an answer that stopped can be continued from its end.
+    const page = (n) => `start${n} ${'😀'.repeat(15_000)} end${n}`;
+    const code = readChatMessages([
+      { role: 'user', content: 'Give me a full page' },
+      { role: 'assistant', content: page(1) },
+      { role: 'user', content: 'Another one' },
+      { role: 'assistant', content: page(2) },
+      { role: 'user', content: 'Continue' },
+    ]);
+    assert.equal(code.length, 5);
+    assert.match(code[1].content, /^start1 .*\n\[…\]\n.* end1$/su);
+    assert.match(code[3].content, /^start2 .*\n\[…\]\n.* end2$/su);
+    assert.ok(code[1].content.length < 6100 && code[3].content.length > 15_000 && code[3].content.length < 16_100);
+    assert.ok(code.every((m) => !/\p{Cs}/u.test(m.content)), 'no half emoji');
   });
 
   test('the context describes the student', () => {
@@ -189,6 +220,27 @@ describe('requests through the SDK', () => {
     assert.equal(body.fallbacks, 'default');
     assert.deepEqual(body.betas, ['server-side-fallback-2026-07-01']);
     assert.equal(body.thinking, undefined, 'adaptive thinking is the default');
+  });
+
+  test('each request reports its time and size, and a failure says why', async () => {
+    const calls = [];
+    const usage = { input_tokens: 100, cache_read_input_tokens: 900, output_tokens: 500 };
+    const ai = anthropicAi(fakeClient({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{}' }], usage }), DEFAULT_MODEL, {
+      onCall: (call) => calls.push(call),
+    });
+    await ai.json({ prompt: 'P', schema: {}, kind: 'questions' });
+    assert.equal(calls.length, 1);
+    assert.deepEqual([calls[0].kind, calls[0].ok, calls[0].inputTokens, calls[0].outputTokens], ['questions', true, 1000, 500]);
+    assert.ok(Math.abs(costOf(DEFAULT_MODEL, 1_000_000, 100_000) - 6) < 1e-9);
+    assert.equal(costOf('another-model', 1, 1), null);
+    assert.equal(failureReason({ status: 401 }), 'key');
+    assert.equal(failureReason({ status: 402 }), 'credit');
+    assert.equal(failureReason({ status: 400, message: 'Your credit balance is too low to access the API.' }), 'credit');
+    assert.equal(failureReason({ status: 400, message: 'max_tokens: must be positive' }), 'other');
+    assert.equal(failureReason({ status: 404 }), 'model');
+    assert.equal(failureReason({ status: 529 }), 'busy');
+    assert.equal(failureReason(new Error('fetch failed')), 'network');
+    assert.equal(failureReason(new AiError('AI_BAD_OUTPUT', 'x')), 'answer');
   });
 
   test('refusals and cut-off answers become clear errors', async () => {

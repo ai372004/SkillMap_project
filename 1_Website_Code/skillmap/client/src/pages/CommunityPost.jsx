@@ -3,10 +3,11 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { useAsync } from '../hooks.js';
+import { useArrival, useAsync } from '../hooks.js';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
 import PostCard from '../components/community/PostCard.jsx';
 import Comments from '../components/community/Comments.jsx';
+import ReportButton from '../components/community/ReportButton.jsx';
 
 // One post on its own page, with its comments. Anyone can read it.
 export default function CommunityPost() {
@@ -16,11 +17,16 @@ export default function CommunityPost() {
   const navigate = useNavigate();
   const { hash } = useLocation();
   const data = useAsync(() => api(`/community/posts/${id}`), [id]);
+  // A notification can lead to a new comment on the post already open.
+  useArrival(data.refresh);
   const [error, setError] = useState(null);
 
+  // The comment the link points to, once it is on the page.
+  const target = hash.slice(1);
+  const shown = !!data.data && (target === 'comments' || data.data.comments.some((c) => `comment-${c.id}` === target));
   useEffect(() => {
-    if (hash && data.data) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
-  }, [hash, data.data]);
+    if (shown) document.getElementById(target)?.scrollIntoView({ block: 'center' });
+  }, [target, shown]);
 
   if (data.loading) return <Loading />;
   if (data.error) {
@@ -81,6 +87,7 @@ export default function CommunityPost() {
             </span>
           )
         }
+        report={user && !mine && user.role !== 'admin' && <ReportButton path={`/community/posts/${post.id}`} />}
       />
       <FormError error={error} />
       <section id="comments" className="comments-section" aria-labelledby="comments-title">

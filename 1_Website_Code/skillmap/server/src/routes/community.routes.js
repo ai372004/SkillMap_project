@@ -5,6 +5,7 @@ import express, { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import * as community from '../db/community.js';
+import * as reports from '../db/reports.js';
 import { isTrack } from '../content/index.js';
 import { parseId } from '../utils/ids.js';
 import { badRequest, forbidden, notFound } from '../utils/httpError.js';
@@ -31,7 +32,8 @@ const perUser = (minutes, limit) =>
   });
 const postLimiter = perUser(60, 15);
 const commentLimiter = perUser(10, 40);
-const uploadLimiter = perUser(60, 60);
+const uploadLimiter = perUser(60, 30);
+const reportLimiter = perUser(60, 20);
 const likeLimiter = perUser(1, 120);
 
 // ---------- Checking what the browser sends ----------
@@ -267,7 +269,7 @@ router.patch('/posts/:id', requireAuth, async (req, res) => {
 router.delete('/posts/:id', requireAuth, async (req, res) => {
   const info = await findPost(req.params.id);
   if (info.userId !== req.user.id && req.user.role !== 'admin') throw notYours();
-  await community.deletePost(info.id);
+  await community.deletePost(info.id, req.user.id);
   res.status(204).end();
 });
 
@@ -284,7 +286,7 @@ router.put('/posts/:id/answer', requireAuth, async (req, res) => {
   if (info.userId !== req.user.id) throw notYours();
   if (info.kind !== 'question') throw badRequest('NOT_A_QUESTION', 'Only a question has an answer');
   const commentId = req.body?.commentId == null ? null : parseId(req.body.commentId);
-  await community.setAnswer(info.id, commentId);
+  await community.setAnswer(info.id, commentId, req.user.id);
   res.json({ commentId });
 });
 
@@ -308,8 +310,31 @@ router.delete('/comments/:id', requireAuth, async (req, res) => {
   const info = await findComment(req.params.id);
   const allowed = info.userId === req.user.id || info.postUserId === req.user.id || req.user.role === 'admin';
   if (!allowed) throw notYours();
-  await community.deleteComment(info.id);
+  await community.deleteComment(info.id, req.user.id);
   res.status(204).end();
+});
+
+// ---------- Reports ----------
+
+// A member tells the supervisors about a post or comment that doesn't belong here.
+const REASONS = ['spam', 'rude', 'copied', 'other'];
+function readReport(body) {
+  if (!REASONS.includes(body?.reason)) throw badRequest('VALIDATION', 'Invalid reason', { fields: ['reason'] });
+  return { reason: body.reason, note: String(body.note ?? '').trim().slice(0, 500) };
+}
+
+router.post('/posts/:id/report', requireAuth, reportLimiter, async (req, res) => {
+  const info = await findPost(req.params.id);
+  if (info.userId === req.user.id) throw badRequest('OWN_CONTENT', 'You can edit or delete your own post');
+  await reports.addContentReport(req.user.id, { postId: info.id, ...readReport(req.body) });
+  res.status(201).json({ ok: true });
+});
+
+router.post('/comments/:id/report', requireAuth, reportLimiter, async (req, res) => {
+  const info = await findComment(req.params.id);
+  if (info.userId === req.user.id) throw badRequest('OWN_CONTENT', 'You can edit or delete your own comment');
+  await reports.addContentReport(req.user.id, { postId: info.postId, commentId: info.id, ...readReport(req.body) });
+  res.status(201).json({ ok: true });
 });
 
 export default router;

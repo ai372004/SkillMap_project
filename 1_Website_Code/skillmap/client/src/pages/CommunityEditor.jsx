@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
+import { textDir } from '../i18n/textDir.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useAsync, useTracks } from '../hooks.js';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
@@ -118,12 +119,26 @@ function EditorForm({ initial, editingId }) {
 
       <div className={fieldClass('title')}>
         <label htmlFor="post-title">{t(`community.titleLabel.${form.kind}`)}</label>
-        <input id="post-title" maxLength={120} value={form.title} onChange={set('title')} required dir="auto" />
+        <input
+          id="post-title"
+          maxLength={120}
+          value={form.title}
+          onChange={set('title')}
+          required
+          dir={textDir(form.title)}
+        />
       </div>
 
       <div className={fieldClass('body')}>
         <label htmlFor="post-body">{t(`community.bodyLabel.${form.kind}`)}</label>
-        <textarea id="post-body" rows={8} maxLength={5000} value={form.body} onChange={set('body')} dir="auto" />
+        <textarea
+          id="post-body"
+          rows={8}
+          maxLength={5000}
+          value={form.body}
+          onChange={set('body')}
+          dir={textDir(form.body)}
+        />
         <p className="field__hint">{t('community.markdownHint')}</p>
       </div>
 

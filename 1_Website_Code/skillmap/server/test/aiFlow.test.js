@@ -17,11 +17,14 @@ const { prepareDatabase } = await import('../src/db/setup.js');
 const { AI_LIMITS, setAi } = await import('../src/services/ai.js');
 const { QUESTIONS_SCHEMA, REVIEW_SCHEMA } = await import('../src/ai/prompts.js');
 const content = await import('../src/content/index.js');
+const { setRepositoryReader } = await import('../src/services/codeReview.js');
 
 const app = createApp();
+const right = (q) => q.options.find((o) => o.text.en.startsWith('x')).id;
+const wrong = (q) => q.options.find((o) => o.text.en.startsWith('w')).id;
 
 // A stand-in for the model. It writes numbered questions whose right answer
-// is always the second option, reviews code with a set score, and chats in
+// is always the "x" option, reviews code with a set score, and chats in
 // two pieces. Every request is recorded.
 function fakeAi() {
   let n = 0;
@@ -32,6 +35,7 @@ function fakeAi() {
     async json(req) {
       fake.calls.json.push(req);
       if (req.schema === REVIEW_SCHEMA) {
+        await fake.hold?.(req);
         return {
           score: 82,
           summary: 'Good structure.',
@@ -131,7 +135,7 @@ describe('AI features', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, ()
     assert.equal(ai.calls.json.length, 3);
 
     // The page says which test it answered; answers to a bank test don't match.
-    const answers = Object.fromEntries(first.body.questions.map((q, i) => [q.id, q.options.find((o) => o.id === (i < 10 ? 'b' : 'a')).id]));
+    const answers = Object.fromEntries(first.body.questions.map((q, i) => [q.id, i < 10 ? right(q) : wrong(q)]));
     await request(app).post('/api/tracks/frontend/level-test/submit').set(auth()).send({ answers, source: 'bank' }).expect(400);
     const res = await request(app).post('/api/tracks/frontend/level-test/submit').set(auth()).send({ answers, source: 'ai' }).expect(201);
     assert.equal(res.body.result.source, 'ai');
@@ -139,7 +143,8 @@ describe('AI features', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, ()
     assert.equal(res.body.result.level, 'intermediate');
     assert.deepEqual(res.body.result.byDifficulty, { easy: { correct: 5, total: 5 }, medium: { correct: 5, total: 5 }, hard: { correct: 0, total: 5 } });
     assert.equal(res.body.review.length, 15);
-    assert.equal(res.body.review[0].correct, 'b');
+    const reviewed = res.body.review[0];
+    assert.equal(reviewed.correct, right(first.body.questions.find((q) => q.id === reviewed.id)));
 
     // The answers are kept on the AI's questions, and the result reads them back.
     const stored = await query('SELECT count(*)::int AS n FROM ai_questions WHERE result_id = $1 AND is_correct', [res.body.result.id]);
@@ -241,8 +246,19 @@ describe('AI features', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, ()
     assert.deepEqual(opened.body.files, files);
     await request(app).get(`/api/admin/submissions/${sub.id}/files`).set(auth()).expect(403);
 
-    // Sending the task again starts over; a link-only submission has nothing to review.
-    const again = await request(app).post(url).set(auth()).send({ link: 'https://github.com/omar/landing' }).expect(201);
+    // Changing only the link or the notes keeps the code and its review...
+    const kept = await request(app).post(url).set(auth()).send({ link: 'https://omar.example.com', notes: 'New link' }).expect(201);
+    assert.equal(kept.body.submission.files.length, 2);
+    assert.equal(kept.body.submission.review.score, 82);
+    assert.equal(kept.body.submission.status, 'pending');
+    await request(app).post(url).set(auth()).send({ notes: 'the files are enough' }).expect(201);
+    // ...new files replace both...
+    const replaced = await request(app).post(url).set(auth()).send({ files: [files[1]] }).expect(201);
+    assert.deepEqual(replaced.body.submission.files.map((f) => f.name), ['style.css']);
+    assert.equal(replaced.body.submission.review, null);
+    // ...and an empty list removes the code, so a link is needed again.
+    await request(app).post(url).set(auth()).send({ files: [] }).expect(400);
+    const again = await request(app).post(url).set(auth()).send({ link: 'https://www.figma.com/file/x', files: [] }).expect(201);
     assert.equal(again.body.submission.review, null);
     assert.deepEqual(again.body.submission.files, []);
     const noCode = await request(app).post(`/api/submissions/${sub.id}/ai-review`).set(auth()).expect(400);
@@ -252,5 +268,85 @@ describe('AI features', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, ()
     assert.equal(stats.body.ai.enabled, true);
     assert.equal(stats.body.ai.aiTests, 1);
     assert.equal(stats.body.ai.chatsToday, 2);
+  });
+
+  test('new code sent during a review gets its own review', async () => {
+    const task = content.getTrackContent('frontend').tasks.find((t) => t.level === 'intermediate');
+    const send = (code) => request(app).post(`/api/tasks/${task.id}/submissions`).set(auth()).send({ files: [{ name: 'app.js', content: code }] });
+    const sub = (await send('old();').expect(201)).body.submission;
+    const review = () => request(app).post(`/api/submissions/${sub.id}/ai-review`).set(auth()).send({ lang: 'en' });
+
+    // The review of the old code is still being written when the new code arrives.
+    let finishOld;
+    const oldStarted = new Promise((started) => {
+      ai.hold = (req) => req.prompt.includes('old();') && new Promise((done) => ((finishOld = done), started()));
+    });
+    const old = review().then((res) => res);
+    await oldStarted;
+    await send('fixed();').expect(201);
+    const fresh = await review().expect(200);
+    assert.match(ai.calls.json.at(-1).prompt, /fixed\(\);/);
+    assert.equal(fresh.body.review.score, 82);
+    finishOld();
+    assert.equal((await old).body.error.code, 'SUBMISSION_CHANGED');
+    ai.hold = null;
+    const kept = (await request(app).get('/api/tracks/frontend/tasks').set(auth()).expect(200)).body.tasks.find((t) => t.id === task.id);
+    assert.equal(kept.submission.review.score, 82);
+
+    // A database from before `code_source` existed: files mean the code was uploaded.
+    await query('UPDATE submissions SET code_source = NULL WHERE id = $1', [sub.id]);
+    await prepareDatabase({ log: { error: (m) => assert.fail(m) } });
+    const { rows } = await query('SELECT code_source FROM submissions WHERE id = $1', [sub.id]);
+    assert.equal(rows[0].code_source, 'upload');
+  });
+
+  test('a GitHub link is read and reviewed, again after each submission', async () => {
+    const task = content.getTrackContent('frontend').tasks.find((t) => t.level === 'beginner');
+    const url = `/api/tasks/${task.id}/submissions`;
+    const asked = [];
+    let code = 'console.log(1);';
+    setRepositoryReader(async (link) => {
+      asked.push(link);
+      return [{ name: 'src/app.js', content: code }];
+    });
+    const link = 'https://github.com/omar/landing';
+    const sent = await request(app).post(url).set(auth()).send({ link }).expect(201);
+    assert.deepEqual(sent.body.submission.files, [], 'nothing is read until a review is asked for');
+    const review = `/api/submissions/${sent.body.submission.id}/ai-review`;
+    // Two clicks at once make one request.
+    const calls = ai.calls.json.length;
+    const [a, b] = await Promise.all([request(app).post(review).set(auth()), request(app).post(review).set(auth())]);
+    assert.deepEqual([a.status, b.status], [200, 200]);
+    assert.equal(ai.calls.json.length, calls + 1);
+    assert.deepEqual(asked, [link]);
+    assert.equal(a.body.submission.codeSource, 'github');
+    assert.deepEqual(a.body.submission.files.map((f) => f.name), ['src/app.js']);
+    assert.match(ai.calls.json.at(-1).prompt, /GitHub repository/);
+
+    // The repository moves on, so sending the same link again reads it again.
+    code = 'console.log(2);';
+    const again = await request(app).post(url).set(auth()).send({ link }).expect(201);
+    assert.equal(again.body.submission.review, null);
+    await request(app).post(review).set(auth()).expect(200);
+    assert.equal(asked.length, 2);
+    assert.match(ai.calls.json.at(-1).prompt, /console\.log\(2\)/);
+  });
+
+  test('the supervisor can check that the AI works', async () => {
+    const check = () => request(app).post('/api/admin/ai-check').set('Authorization', `Bearer ${adminToken}`).send({ track: 'data' });
+    await request(app).post('/api/admin/ai-check').set(auth()).expect(403);
+    const good = await check().expect(200);
+    assert.equal(good.body.ok, true);
+    assert.equal(good.body.questions.length, 5);
+    assert.equal(good.body.questions[0].answer, right(good.body.questions[0]));
+    assert.equal((await query("SELECT count(*)::int AS n FROM ai_questions WHERE text_en LIKE '%medium%' AND track_id = 'data'")).rows[0].n, 0, 'not saved');
+
+    const real = ai.json;
+    ai.json = async () => {
+      throw Object.assign(new Error('invalid x-api-key'), { status: 401 });
+    };
+    const bad = await check().expect(200);
+    assert.deepEqual([bad.body.ok, bad.body.reason], [false, 'key']);
+    ai.json = real;
   });
 });

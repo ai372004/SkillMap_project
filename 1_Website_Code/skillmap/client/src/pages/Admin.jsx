@@ -9,9 +9,17 @@ import Pager from '../components/Pager.jsx';
 import { LevelChart, TrackChart } from '../components/Charts.jsx';
 import ContentEditor from '../components/ContentEditor.jsx';
 import CodeReview from '../components/CodeReview.jsx';
+import AiPanel from '../components/AiPanel.jsx';
+import Moderation from '../components/Moderation.jsx';
 
 // Content editing needs the real server; the offline demo shows the other tabs only.
-const TABS = ['overview', 'students', 'submissions', ...(import.meta.env.MODE === 'demo' ? [] : ['content'])];
+const TABS = [
+  'overview',
+  'students',
+  'submissions',
+  'reports',
+  ...(import.meta.env.MODE === 'demo' ? [] : ['content']),
+];
 const STATUSES = ['pending', 'needs_revision', 'approved'];
 
 const STATIONS = ['registered', 'trackQuiz', 'levelTest', 'submitted', 'approved'];
@@ -131,61 +139,32 @@ function Overview({ tracks, onShowQuiet, onShowResets }) {
         </div>
       </dl>
 
-      {(s.community || s.ai) && (
-        <div className="grid-2">
-          {s.community && (
-            <section className="panel" aria-labelledby="community-stats">
-              <h2 id="community-stats" className="panel__title">
-                {t('admin.communityTitle')}
-              </h2>
-              <dl className="counts">
-                <div>
-                  <dt>{t('admin.posts')}</dt>
-                  <dd>{s.community.posts}</dd>
-                </div>
-                <div>
-                  <dt>{t('admin.projects')}</dt>
-                  <dd>{s.community.projects}</dd>
-                </div>
-                <div>
-                  <dt>{t('admin.questions')}</dt>
-                  <dd>{s.community.questions}</dd>
-                </div>
-                <div>
-                  <dt>{t('admin.comments')}</dt>
-                  <dd>{s.community.comments}</dd>
-                </div>
-              </dl>
-            </section>
-          )}
-          {s.ai && (
-            <section className="panel" aria-labelledby="ai-stats">
-              <h2 id="ai-stats" className="panel__title">
-                {t('admin.aiTitle')}
-              </h2>
-              {!s.ai.enabled && <p className="muted">{t('admin.aiOff')}</p>}
-              <dl className="counts">
-                <div>
-                  <dt>{t('admin.aiChatsToday')}</dt>
-                  <dd>{s.ai.chatsToday}</dd>
-                </div>
-                <div>
-                  <dt>{t('admin.aiReviews')}</dt>
-                  <dd>{s.ai.reviews}</dd>
-                </div>
-                <div>
-                  <dt>{t('admin.aiAverage')}</dt>
-                  <dd>{s.ai.averageScore ?? '—'}</dd>
-                </div>
-                <div>
-                  <dt>{t('admin.aiTests')}</dt>
-                  <dd>{s.ai.aiTests}</dd>
-                </div>
-              </dl>
-            </section>
-          )}
-        </div>
+      {s.community && (
+        <section className="panel" aria-labelledby="community-stats">
+          <h2 id="community-stats" className="panel__title">
+            {t('admin.communityTitle')}
+          </h2>
+          <dl className="counts">
+            <div>
+              <dt>{t('admin.posts')}</dt>
+              <dd>{s.community.posts}</dd>
+            </div>
+            <div>
+              <dt>{t('admin.projects')}</dt>
+              <dd>{s.community.projects}</dd>
+            </div>
+            <div>
+              <dt>{t('admin.questions')}</dt>
+              <dd>{s.community.questions}</dd>
+            </div>
+            <div>
+              <dt>{t('admin.comments')}</dt>
+              <dd>{s.community.comments}</dd>
+            </div>
+          </dl>
+        </section>
       )}
+      {s.ai && <AiPanel ai={s.ai} />}
 
       {s.funnel && (
         <Funnel
@@ -817,6 +796,9 @@ export default function Admin() {
   // Set when the supervisor follows "show the requests" for new passwords.
   const [resetOnly, setResetOnly] = useState(false);
   const tracks = useTracks();
+  // Reports waiting for a decision, for the numbers on the tab.
+  const open = useAsync(() => api('/admin/open-reports'), []);
+  const waiting = (open.data?.questions || 0) + (open.data?.content || 0);
 
   if (tracks.loading) return <Loading />;
   if (tracks.error) return <ErrorState error={tracks.error} onRetry={tracks.reload} />;
@@ -844,6 +826,7 @@ export default function Admin() {
             }}
           >
             {t(`admin.tabs.${key}`)}
+            {key === 'reports' && waiting > 0 && <span className="segmented__count">{waiting}</span>}
           </button>
         ))}
       </div>
@@ -863,6 +846,14 @@ export default function Admin() {
         )}
         {tab === 'students' && <Students tracks={tracks.data} initialQuiet={quietOnly} initialReset={resetOnly} />}
         {tab === 'submissions' && <Submissions tracks={tracks.data} />}
+        {tab === 'reports' && (
+          <Moderation
+            tracks={tracks.data}
+            counts={open.data}
+            canEditBank={TABS.includes('content')}
+            onChange={open.reload}
+          />
+        )}
         {tab === 'content' && <ContentEditor tracks={tracks.data} />}
       </div>
     </div>

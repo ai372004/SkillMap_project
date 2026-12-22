@@ -1,6 +1,7 @@
 // The community: posts (projects, questions and general posts), their
 // technologies, likes, comments and the images and files added to them.
 import { query, transaction } from './pool.js';
+import { notify } from './notifications.js';
 import { HttpError } from '../utils/httpError.js';
 
 // Who wrote a post or a comment, as the community shows them: the name, the
@@ -246,17 +247,30 @@ export async function updatePost(id, userId, post) {
   return getPost(id, userId);
 }
 
-export async function deletePost(id) {
-  await query('DELETE FROM posts WHERE id = $1', [id]);
+/** Deletes a post with everything on it. When a supervisor does it, its writer is told. */
+export async function deletePost(id, actorId) {
+  await transaction(async (db) => {
+    const { rows } = await db.query('DELETE FROM posts WHERE id = $1 RETURNING user_id, title', [id]);
+    if (rows[0]) await notify(db, { userId: rows[0].user_id, actorId, kind: 'post_removed', text: rows[0].title });
+  });
 }
 
 /** Likes or unlikes a post; returns the new number of likes. */
 export async function setLike(postId, userId, liked) {
-  if (liked) {
-    await query('INSERT INTO post_likes (post_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [postId, userId]);
-  } else {
-    await query('DELETE FROM post_likes WHERE post_id = $1 AND user_id = $2', [postId, userId]);
-  }
+  await transaction(async (db) => {
+    if (!liked) {
+      await db.query('DELETE FROM post_likes WHERE post_id = $1 AND user_id = $2', [postId, userId]);
+      return;
+    }
+    const { rowCount } = await db.query('INSERT INTO post_likes (post_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [postId, userId]);
+    // The writer hears about each person's like once, even if it is undone and given again.
+    const { rows } = await db.query(
+      `SELECT p.user_id, EXISTS (SELECT 1 FROM notifications n WHERE n.kind = 'like' AND n.post_id = p.id AND n.actor_id = $2) AS told
+       FROM posts p WHERE p.id = $1`,
+      [postId, userId]
+    );
+    if (rowCount && !rows[0].told) await notify(db, { userId: rows[0].user_id, actorId: userId, kind: 'like', postId });
+  });
   const { rows } = await query('SELECT count(*)::int AS n FROM post_likes WHERE post_id = $1', [postId]);
   return rows[0].n;
 }
@@ -268,17 +282,25 @@ export async function setLike(postId, userId, liked) {
 export async function createComment(postId, userId, { body, parentId, attachments }) {
   const id = await transaction(async (db) => {
     let parent = null;
+    let repliedTo = null; // whose comment this answers
     if (parentId) {
-      const { rows } = await db.query('SELECT id, post_id, parent_id FROM comments WHERE id = $1', [parentId]);
+      const { rows } = await db.query('SELECT id, post_id, parent_id, user_id FROM comments WHERE id = $1', [parentId]);
       if (!rows.length || rows[0].post_id !== postId) throw new HttpError(404, 'UNKNOWN_COMMENT', 'Comment not found');
       parent = rows[0].parent_id ?? rows[0].id;
+      repliedTo = rows[0].user_id;
     }
     const { rows } = await db.query(
       'INSERT INTO comments (post_id, user_id, parent_id, body) VALUES ($1, $2, $3, $4) RETURNING id',
       [postId, userId, parent, body]
     );
-    await attachUploads(db, { userId, commentId: rows[0].id, ids: attachments });
-    return rows[0].id;
+    const commentId = rows[0].id;
+    await attachUploads(db, { userId, commentId, ids: attachments });
+    // Tell the person replied to, and the post's writer (once, if they are the same).
+    const post = await db.query('SELECT user_id FROM posts WHERE id = $1', [postId]);
+    const owner = post.rows[0].user_id;
+    await notify(db, { userId: repliedTo, actorId: userId, kind: 'reply', postId, commentId });
+    if (owner !== repliedTo) await notify(db, { userId: owner, actorId: userId, kind: 'comment', postId, commentId });
+    return commentId;
   });
   return getComment(id);
 }
@@ -288,36 +310,86 @@ export async function updateComment(id, body) {
   return getComment(id);
 }
 
-export async function deleteComment(id) {
-  await query('DELETE FROM comments WHERE id = $1', [id]);
+/** Deletes a comment and its replies. When someone else does it, its writer is told. */
+export async function deleteComment(id, actorId) {
+  await transaction(async (db) => {
+    const { rows } = await db.query('DELETE FROM comments WHERE id = $1 RETURNING user_id, post_id, body', [id]);
+    if (rows[0]) {
+      await notify(db, { userId: rows[0].user_id, actorId, kind: 'comment_removed', postId: rows[0].post_id, text: rows[0].body.slice(0, 120) });
+    }
+  });
 }
 
 /** Marks one comment as the answer to a question (null clears it). */
-export async function setAnswer(postId, commentId) {
+export async function setAnswer(postId, commentId, actorId) {
   await transaction(async (db) => {
     await db.query('UPDATE comments SET is_accepted = FALSE WHERE post_id = $1 AND is_accepted', [postId]);
     if (commentId) {
-      const { rowCount } = await db.query('UPDATE comments SET is_accepted = TRUE WHERE id = $1 AND post_id = $2', [commentId, postId]);
-      if (!rowCount) throw new HttpError(404, 'UNKNOWN_COMMENT', 'Comment not found');
+      const { rows } = await db.query('UPDATE comments SET is_accepted = TRUE WHERE id = $1 AND post_id = $2 RETURNING user_id', [commentId, postId]);
+      if (!rows.length) throw new HttpError(404, 'UNKNOWN_COMMENT', 'Comment not found');
+      await notify(db, { userId: rows[0].user_id, actorId, kind: 'answer', postId, commentId });
     }
   });
 }
 
 // ---------- Uploaded files ----------
 
-/** Saves an uploaded image or file (not attached yet) and clears old unused uploads. */
-export async function saveUpload(userId, file) {
-  await query(
+const MB = 1024 * 1024;
+// Files live in the database, and a free database is small (Neon: 512 MB), so
+// there is a limit per person and one for the whole site.
+export const UPLOAD_LIMITS = {
+  perPerson: 40 * MB, // more than the files of one full post
+  site: (Number(process.env.UPLOADS_MAX_MB) || 300) * MB,
+};
+const UPLOAD_LOCK = 727003; // one upload is measured and saved at a time
+
+/** Deletes uploads that were never published. */
+export async function clearOldUploads(db = { query }) {
+  await db.query(
     `DELETE FROM attachments
      WHERE post_id IS NULL AND comment_id IS NULL AND created_at < now() - interval '1 day'`
   );
-  const { rows } = await query(
-    `INSERT INTO attachments (user_id, kind, file_name, mime_type, size_bytes, width, height, data)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING id, kind, file_name, mime_type, size_bytes, width, height`,
-    [userId, file.kind, file.name, file.mimeType, file.data.length, file.width, file.height, file.data]
+}
+
+async function spaceUsed(db, userId) {
+  const { rows } = await db.query(
+    `SELECT COALESCE(sum(size_bytes), 0)::float8 AS site,
+            COALESCE(sum(size_bytes) FILTER (WHERE user_id = $1), 0)::float8 AS mine
+     FROM attachments`,
+    [userId]
   );
-  return toAttachment(rows[0]);
+  return rows[0];
+}
+
+/** Saves an uploaded image or file (not attached yet), if there is room for it. */
+export async function saveUpload(userId, file) {
+  return transaction(async (db) => {
+    await db.query('SELECT pg_advisory_xact_lock($1)', [UPLOAD_LOCK]);
+    await clearOldUploads(db);
+    const size = file.data.length;
+    let used = await spaceUsed(db, userId);
+    if (used.mine + size > UPLOAD_LIMITS.perPerson) {
+      // Files of a post the person started and left don't count against the
+      // one they are writing now.
+      await db.query(
+        `DELETE FROM attachments
+         WHERE user_id = $1 AND post_id IS NULL AND comment_id IS NULL AND created_at < now() - interval '1 hour'`,
+        [userId]
+      );
+      used = await spaceUsed(db, userId);
+    }
+    if (used.mine + size > UPLOAD_LIMITS.perPerson) {
+      throw new HttpError(413, 'UPLOADS_FULL', 'You reached the space for your files; delete some first', { max: UPLOAD_LIMITS.perPerson });
+    }
+    if (used.site + size > UPLOAD_LIMITS.site) throw new HttpError(507, 'STORAGE_FULL', 'The site has no more space for files');
+    const { rows } = await db.query(
+      `INSERT INTO attachments (user_id, kind, file_name, mime_type, size_bytes, width, height, data)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, kind, file_name, mime_type, size_bytes, width, height`,
+      [userId, file.kind, file.name, file.mimeType, size, file.width, file.height, file.data]
+    );
+    return toAttachment(rows[0]);
+  });
 }
 
 /** Removes an upload its owner no longer wants, before it is published. */

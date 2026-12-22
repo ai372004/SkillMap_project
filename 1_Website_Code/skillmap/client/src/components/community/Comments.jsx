@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../../api.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
+import { textDir } from '../../i18n/textDir.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { FormError } from '../States.jsx';
 import Markdown from '../Markdown.jsx';
 import FilePicker from './FilePicker.jsx';
+import ReportButton from './ReportButton.jsx';
 import { readyIds, stillUploading } from './uploads.js';
 import { Attachments, AuthorLine } from './parts.jsx';
 
@@ -56,7 +58,7 @@ function Composer({ postId, parentId = null, onAdded, onCancel, focusOnOpen = fa
         placeholder={label}
         value={body}
         onChange={(e) => setBody(e.target.value)}
-        dir="auto"
+        dir={textDir(body)}
       />
       <div className="composer__bar">
         <FilePicker items={files} setItems={setFiles} max={2} />
@@ -126,7 +128,7 @@ function Comment({ comment, post, replies, onChanged, onRemoved, onReply, onAnsw
             maxLength={2000}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            dir="auto"
+            dir={textDir(text)}
           />
           <div className="composer__buttons">
             <button type="button" className="btn btn--small btn--ghost" onClick={() => setEditing(false)}>
@@ -162,6 +164,7 @@ function Comment({ comment, post, replies, onChanged, onRemoved, onReply, onAnsw
             {t('community.delete')}
           </button>
         )}
+        {user && !canRemove && <ReportButton path={`/community/comments/${comment.id}`} />}
       </div>
       <FormError error={error} />
       {(replies.length > 0 || replyingTo === comment.id) && (

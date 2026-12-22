@@ -6,8 +6,28 @@ import { QUESTION_WRITER, QUESTIONS_SCHEMA, checkQuestions, questionPrompt } fro
 export const DIFFICULTIES = ['easy', 'medium', 'hard'];
 export const AI_QUESTIONS_PER_DIFFICULTY = 5;
 
-// A batch whose answer fails the checks is asked for once more.
-async function writeBatch(ai, options) {
+/**
+ * Spreads the right answers over the four places. A model tends to put them in
+ * one or two favourite places, which a student could guess by.
+ */
+export function spreadAnswers(questions, random = Math.random) {
+  const places = ['a', 'b', 'c', 'd', 'a', 'b', 'c', 'd'];
+  for (let i = places.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [places[i], places[j]] = [places[j], places[i]];
+  }
+  return questions.map((question, i) => {
+    // The right option and the one in its new place change places.
+    const from = question.answer;
+    const to = places[i % places.length];
+    const textOf = Object.fromEntries(question.options.map((o) => [o.id, o.text]));
+    const source = { [from]: to, [to]: from };
+    return { ...question, answer: to, options: question.options.map((o) => ({ id: o.id, text: textOf[source[o.id] ?? o.id] })) };
+  });
+}
+
+/** One checked set of questions of a single difficulty. A batch that fails the checks is asked for once more. */
+export async function writeBatch(ai, options) {
   for (let attempt = 1; ; attempt += 1) {
     try {
       const json = await ai.json({
@@ -16,8 +36,10 @@ async function writeBatch(ai, options) {
         schema: QUESTIONS_SCHEMA,
         effort: 'medium',
         signal: options.signal,
+        kind: options.kind ?? 'questions',
+        onUsage: options.onUsage,
       });
-      return checkQuestions(json, options);
+      return spreadAnswers(checkQuestions(json, options));
     } catch (err) {
       if (attempt >= 2 || err.code !== 'AI_BAD_OUTPUT') throw err;
     }

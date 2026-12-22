@@ -4,6 +4,8 @@
 // by the server's own scoring code.
 import { TRACK_IDS, TRACK_QUIZ, getTrackContent, isTrack } from './content.js';
 import { pickLevelTest, scoreLevelTest, scoreTrackQuiz } from '../../server/src/services/scoring.js';
+import { SAMPLE_POSTS, SAMPLE_REPORT } from '../../server/src/content/samplePosts.js';
+import { notify, reviewOf } from './oversight.js';
 
 export const DEMO_ADMIN = { email: 'admin@skillmap.test', password: 'admin1234' };
 export const DEMO_STUDENT = { email: 'omar@example.com', password: 'student123' };
@@ -101,126 +103,104 @@ const OVERFLOW = svg(
   460
 );
 
-/** Adds the community: a few posts, comments and likes by the demo's people. */
+/** What later versions of the demo added: the bell, the reports and the AI's numbers. */
+export const emptyExtras = () => ({ notifications: [], questionReports: [], contentReports: [], aiCalls: [] });
+
+const PICTURES = { portfolio: PORTFOLIO, dashboard: DASHBOARD, overflow: OVERFLOW };
+
+/** Adds the community: the sample posts, with their comments and likes. */
 export function seedCommunity(db) {
   Object.assign(db, { posts: [], comments: [], likes: [], files: [], submissionCode: {}, aiUsage: {}, aiDrafts: {} });
-  const by = (email) =>
-    db.users.find((u) => u.email === email) || db.users.find((u) => u.role === 'student') || db.users[0];
   const admin = db.users.find((u) => u.role === 'admin');
-  const now = Date.now();
-  const ago = (hours) => iso(now - hours * 60 * 60 * 1000);
+  // In the no-login demo there is one student, who then wrote everything.
+  const by = (who) =>
+    who === 'admin' ? admin : db.users.find((u) => u.email === who) || db.users.find((u) => u.role === 'student');
+  const ago = (hours) => iso(Date.now() - hours * 60 * 60 * 1000);
   const next = () => `c${(db.seq += 1).toString(36)}`;
-  const image = (user, name, url, width, height) => {
-    const file = {
+
+  for (const sample of SAMPLE_POSTS) {
+    const post = {
       id: next(),
-      user: user.id,
-      kind: 'image',
-      name,
-      mimeType: 'image/svg+xml',
-      size: url.length,
-      width,
-      height,
-      url,
-      createdAt: ago(80),
-    };
-    db.files.push(file);
-    return file.id;
-  };
-  const post = (user, hours, fields) => {
-    const p = {
-      id: next(),
-      user: user.id,
-      tags: [],
-      attachments: [],
-      projectUrl: null,
+      user: by(sample.by).id,
+      kind: sample.kind,
+      track: sample.track ?? null,
+      title: sample.title,
+      body: sample.body,
+      tags: sample.tags ?? [],
+      projectUrl: sample.projectUrl ?? null,
       repoUrl: null,
-      track: null,
-      body: '',
-      ...fields,
-      createdAt: ago(hours),
-      updatedAt: ago(hours),
-    };
-    db.posts.push(p);
-    return p;
-  };
-  const comment = (p, user, hours, body, extra = {}) => {
-    const c = {
-      id: next(),
-      post: p.id,
-      user: user.id,
-      parentId: null,
-      body,
-      accepted: false,
       attachments: [],
-      createdAt: ago(hours),
-      editedAt: null,
-      ...extra,
+      createdAt: ago(sample.hours),
+      updatedAt: ago(sample.hours),
     };
-    db.comments.push(c);
-    return c;
-  };
-  const like = (p, ...people) => people.forEach((u) => db.likes.push({ post: p.id, user: u.id }));
+    db.posts.push(post);
+    if (sample.image) {
+      const { name, width, height } = sample.image;
+      const url = PICTURES[name];
+      const file = {
+        id: next(),
+        user: post.user,
+        post: post.id,
+        kind: 'image',
+        name: `${name}.svg`,
+        mimeType: 'image/svg+xml',
+        size: url.length,
+        width,
+        height,
+        url,
+        createdAt: post.createdAt,
+      };
+      db.files.push(file);
+      post.attachments.push(file.id);
+    }
+    for (const user of new Set((sample.likes ?? []).map((who) => by(who).id))) db.likes.push({ post: post.id, user });
+    const comment = (c, parentId = null) => {
+      const saved = {
+        id: next(),
+        post: post.id,
+        user: by(c.by).id,
+        parentId,
+        body: c.body,
+        accepted: !!c.accepted,
+        attachments: [],
+        createdAt: ago(c.hours),
+        editedAt: null,
+      };
+      db.comments.push(saved);
+      for (const reply of c.replies ?? []) comment(reply, saved.id);
+    };
+    for (const c of sample.comments ?? []) comment(c);
+  }
 
-  const omar = by('omar@example.com');
-  const mariam = by('mariam@example.com');
-  const youssef = by('youssef@example.com');
-  const nour = by('nour@example.com');
-  const hana = by('hana@example.com');
+  // What these comments and replies put in people's bells.
+  for (const c of [...db.comments].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))) {
+    const parent = db.comments.find((x) => x.id === c.parentId);
+    const post = db.posts.find((p) => p.id === c.post);
+    const about = { post: post.id, comment: c.id, createdAt: c.createdAt };
+    notify(db, { userId: (parent ?? post).user, actorId: c.user, kind: parent ? 'reply' : 'comment', ...about });
+  }
+}
 
-  post(admin, 72, {
-    kind: 'post',
-    title: 'أهلًا بكم في مجتمع skillmap',
-    body: 'هنا تعرضون مشاريعكم وتسألون عمّا يقف أمامكم. شاركوا الصور والروابط والكود، وساعدوا زملاءكم بالرد على أسئلتهم.\n\nبالتوفيق للجميع!',
+// One question report, so the supervisor's "Reports" tab has something to decide on.
+function seedReport(db) {
+  const student = db.users.find((u) => u.email === SAMPLE_REPORT.by);
+  const result = db.levelResults.find((r) => r.user === student?.id);
+  const wrong = result && reviewOf(result).find((q) => !q.isCorrect);
+  if (!wrong) return;
+  db.questionReports.push({
+    id: `r${(db.seq += 1).toString(36)}`,
+    user: student.id,
+    result: result.id,
+    question: wrong.id,
+    note: SAMPLE_REPORT.note,
+    status: 'open',
+    reply: '',
+    createdAt: result.createdAt,
   });
-
-  const portfolio = post(omar, 26, {
-    kind: 'project',
-    track: 'frontend',
-    title: 'موقعي الشخصي (Portfolio) بـ HTML و CSS',
-    body: 'أول موقع كامل أعمله بعد خطة المستوى المتوسط: صفحة رئيسية، قسم للمشاريع، ونموذج تواصل.\n\nأكثر حاجة تعلمتها: **Flexbox** و **Grid** وإزاي أخلي الصفحة تشتغل على الموبايل بـ `media queries`.',
-    tags: ['HTML', 'CSS', 'JavaScript'],
-    projectUrl: 'https://example.com/omar-portfolio',
-    repoUrl: 'https://example.com/omar-portfolio/code',
-  });
-  portfolio.attachments.push(image(omar, 'portfolio.svg', PORTFOLIO, 800, 500));
-  like(portfolio, mariam, youssef, nour, admin);
-  const c1 = comment(portfolio, mariam, 20, 'التصميم نظيف جدًا! الألوان مريحة والخط واضح.');
-  comment(portfolio, omar, 19, 'شكرًا يا مريم، استخدمت ألوان شعار skillmap نفسها.', { parentId: c1.id });
-  comment(portfolio, admin, 12, 'عمل ممتاز يا عمر. جرّب تضيف `alt` لكل الصور عشان قارئات الشاشة.');
-
-  const question = post(hana, 9, {
-    kind: 'question',
-    track: 'frontend',
-    title: 'الكروت بتطلع برا الشاشة على الموبايل، أعمل إيه؟',
-    body: 'عاملة 3 كروت جنب بعض بـ Flexbox، على الكمبيوتر تمام لكن على الموبايل بيطلعوا برا الشاشة:\n\n```css\n.cards {\n  display: flex;\n}\n.card {\n  width: 300px;\n}\n```',
-    tags: ['CSS', 'Flexbox'],
-  });
-  question.attachments.push(image(hana, 'overflow.svg', OVERFLOW, 600, 460));
-  like(question, omar);
-  const answer = comment(
-    question,
-    omar,
-    7,
-    'ضيفي `flex-wrap: wrap` للـ container، وخلي عرض الكارت مرن:\n\n```css\n.cards {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 16px;\n}\n.card {\n  flex: 1 1 260px;\n}\n```',
-    { accepted: true }
-  );
-  comment(question, hana, 6, 'اشتغلت! شكرًا جدًا 🙏', { parentId: answer.id });
-
-  const dashboard = post(nour, 50, {
-    kind: 'project',
-    track: 'data',
-    title: 'Dashboard لتحليل مبيعات متجر إلكتروني',
-    body: 'حللت بيانات مبيعات سنة كاملة: أكثر المنتجات مبيعًا، والمبيعات حسب الشهر، ونسبة العملاء اللي بيرجعوا يشتروا تاني.\n\nالأدوات: Python (pandas) للتنظيف و Power BI للعرض.',
-    tags: ['Python', 'pandas', 'Power BI'],
-    repoUrl: 'https://example.com/nour-sales-analysis',
-  });
-  dashboard.attachments.push(image(nour, 'dashboard.svg', DASHBOARD, 800, 500));
-  like(dashboard, omar, youssef);
-  comment(dashboard, youssef, 30, 'فكرة نسبة العملاء اللي بيرجعوا حلوة جدًا. عملتيها بـ SQL ولا pandas؟');
 }
 
 export function seedDemo() {
-  const db = { version: 2, seq: 0, users: [], trackResults: [], levelResults: [], submissions: [] };
+  const db = { version: 3, seq: 0, users: [], trackResults: [], levelResults: [], submissions: [], ...emptyExtras() };
   const id = () => `s${(db.seq += 1).toString(36)}`;
   const start = Date.now() - 20 * DAY;
 
@@ -296,7 +276,7 @@ export function seedDemo() {
       taskId: task.id,
       track: chosen,
       level: task.level,
-      link: `https://github.com/${email.split('@')[0]}/${task.id}`,
+      link: `https://example.com/${email.split('@')[0]}/${task.id}`,
       notes: '',
       status: 'pending',
       feedback: '',
@@ -323,5 +303,6 @@ export function seedDemo() {
   });
 
   seedCommunity(db);
+  seedReport(db);
   return db;
 }

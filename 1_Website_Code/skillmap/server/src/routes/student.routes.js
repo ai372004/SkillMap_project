@@ -5,14 +5,15 @@ import * as users from '../db/users.js';
 import * as results from '../db/results.js';
 import * as submissions from '../db/submissions.js';
 import * as planProgress from '../db/planProgress.js';
-import * as aiData from '../db/ai.js';
+import * as reports from '../db/reports.js';
 import { findTask, getTrack, getTrackContent, isTrack, publicLevelTest } from '../content/index.js';
 import { explainTrack, scoreLevelTest, scoreTrackQuiz } from '../services/scoring.js';
 import { nextLevelTest, prepareNextTest, submittedLevelTest } from '../services/levelTest.js';
-import { AI_LIMITS, getAi } from '../services/ai.js';
-import { CODE_REVIEWER, REVIEW_SCHEMA, checkReview, reviewPrompt } from '../ai/prompts.js';
+import { getAi } from '../services/ai.js';
+import { readCodeFiles } from '../services/codeFiles.js';
+import { reviewSubmission } from '../services/codeReview.js';
 import { env } from '../config/env.js';
-import { HttpError, badRequest, conflict, notFound } from '../utils/httpError.js';
+import { badRequest, notFound } from '../utils/httpError.js';
 import { parseId } from '../utils/ids.js';
 import { computeBadges } from '../services/badges.js';
 import { certificateStatus, planSummary } from '../services/plan.js';
@@ -106,6 +107,29 @@ router.post('/tracks/:track/level-test/submit', async (req, res) => {
   res.status(201).json({ result, review: scored.review });
 });
 
+// The questions, answers and explanations of the latest attempt (or of the one
+// in ?attempt=), to go through again at any time, with what became of the
+// student's reports.
+router.get('/me/level-results/:track/review', async (req, res) => {
+  const { track } = req.params;
+  assertTrack(track);
+  const latest = await results.latestLevelResult(req.user.id, track);
+  if (!latest) return res.json({ result: null, latest: true, review: [], reports: {} });
+  const id = Number(req.query.attempt);
+  const chosen = Number.isInteger(id) && id !== latest.id ? await results.levelAttempt(req.user.id, track, id) : null;
+  const result = chosen ?? latest;
+  const [review, mine] = await Promise.all([results.attemptReview(result.id), reports.questionReportsOf(result.id)]);
+  res.json({ result, latest: !chosen, review, reports: mine });
+});
+
+// "This question is wrong": the supervisor looks at it (see moderation.routes.js).
+router.post('/me/question-reports', async (req, res) => {
+  const resultId = parseId(req.body?.resultId);
+  const questionId = String(req.body?.questionId ?? '').slice(0, 20);
+  const note = String(req.body?.note ?? '').trim().slice(0, 500);
+  res.status(201).json({ report: await reports.addQuestionReport(req.user.id, { resultId, questionId, note }) });
+});
+
 // ---- Tasks ----
 
 router.get('/tracks/:track/tasks', async (req, res) => {
@@ -117,37 +141,6 @@ router.get('/tracks/:track/tasks', async (req, res) => {
   res.json({ track: getTrack(track), tasks });
 });
 
-// Code files a student can send with a task: text files only, kept small.
-const CODE_EXTENSIONS = new Set(
-  'html htm css scss js jsx mjs ts tsx vue json py ipynb java kt c cpp h cs php rb go swift dart sql md txt xml svg yml yaml sh'.split(' ')
-);
-const MAX_CODE_FILES = 8;
-const MAX_FILE_CHARS = 100_000;
-const MAX_CODE_CHARS = 150_000;
-
-function readCodeFiles(value) {
-  if (value === undefined || value === null) return [];
-  if (!Array.isArray(value) || value.length > MAX_CODE_FILES) throw badRequest('VALIDATION', 'Invalid files', { fields: ['files'] });
-  let total = 0;
-  const files = value.map((file) => {
-    const name = String(file?.name ?? '')
-      .split(/[/\\]/)
-      .pop()
-      .replace(/[\u0000-\u001f"<>|*?:]/g, '')
-      .trim()
-      .slice(0, 120);
-    const content = typeof file?.content === 'string' ? file.content : '';
-    const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
-    total += content.length;
-    if (!CODE_EXTENSIONS.has(ext) || !content.trim() || content.length > MAX_FILE_CHARS || content.includes('\u0000')) {
-      throw badRequest('CODE_FILE', 'Only text code files can be sent', { fields: ['files'], name });
-    }
-    return { name, content };
-  });
-  if (total > MAX_CODE_CHARS) throw badRequest('CODE_TOO_LARGE', 'The files are too large', { fields: ['files'] });
-  return files;
-}
-
 // A submission is a link (to GitHub, Figma, a live site...), code files, or both.
 router.post('/tasks/:taskId/submissions', async (req, res) => {
   const task = findTask(req.params.taskId);
@@ -155,8 +148,10 @@ router.post('/tasks/:taskId/submissions', async (req, res) => {
 
   const link = String(req.body?.link || '').trim();
   const notes = String(req.body?.notes || '').trim().slice(0, 1000);
-  const files = readCodeFiles(req.body?.files);
-  if ((link || !files.length) && (!isHttpUrl(link) || link.length > 500)) {
+  // Without `files` the code sent before stays; [] removes it.
+  const files = req.body?.files == null ? undefined : readCodeFiles(req.body.files);
+  const sent = files ? files.length : (await submissions.findForTask(req.user.id, task.id))?.codeSource === 'upload';
+  if ((link || !sent) && (!isHttpUrl(link) || link.length > 500)) {
     throw badRequest('INVALID_LINK', 'Please add a valid link that starts with http or https');
   }
 
@@ -164,38 +159,13 @@ router.post('/tasks/:taskId/submissions', async (req, res) => {
   res.status(201).json({ submission });
 });
 
-// The AI reads the submitted code and gives a score and notes in seconds.
-// One review per version of a submission: sending the task again starts over.
+// The AI reads the submitted code (the files, or a linked GitHub repository)
+// and gives a score and notes in seconds. See services/codeReview.js.
 router.post('/submissions/:id/ai-review', async (req, res) => {
   const submission = await submissions.findForUser(parseId(req.params.id), req.user.id);
   if (!submission) throw notFound('UNKNOWN_SUBMISSION', 'Submission not found');
-  if (submission.review) return res.json({ review: submission.review });
-  if (!submission.files.length) throw badRequest('NO_CODE', 'Add your code files to get an AI review');
-  const ai = getAi();
-  if (!ai) throw new HttpError(503, 'AI_DISABLED', 'The AI review is not set up on this server');
-  const quota = await aiData.useQuota(req.user.id, 'review', AI_LIMITS.review);
-  if (!quota.allowed) throw new HttpError(429, 'AI_LIMIT', 'You reached today’s limit of AI reviews', { limit: AI_LIMITS.review });
-
-  const lang = req.body?.lang === 'en' ? 'en' : 'ar';
-  const task = findTask(submission.taskId);
-  let review;
-  try {
-    const files = await submissions.filesOf(submission.id);
-    const json = await ai.json({
-      system: CODE_REVIEWER,
-      prompt: reviewPrompt({ task, files, notes: submission.notes, lang }),
-      schema: REVIEW_SCHEMA,
-      effort: 'medium',
-    });
-    review = checkReview(json);
-  } catch (err) {
-    await aiData.refundQuota(req.user.id, 'review');
-    console.error(`AI review failed: ${err.message}`);
-    throw new HttpError(502, 'AI_ERROR', 'The AI review failed; try again in a moment');
-  }
-  const saved = await aiData.saveReview(submission.id, submission.updatedAt, { ...review, lang, model: ai.model });
-  if (!saved) throw conflict('SUBMISSION_CHANGED', 'The task was sent again while it was being reviewed');
-  res.json({ review: saved });
+  const reviewed = await reviewSubmission(submission, req.body?.lang === 'en' ? 'en' : 'ar');
+  res.json({ review: reviewed.review, submission: reviewed });
 });
 
 // ---- Supervisor replies the student hasn't opened yet ----

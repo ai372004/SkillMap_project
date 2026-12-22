@@ -1,7 +1,7 @@
 // The community pages: the public feed, likes, and a question with its answers.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LanguageProvider } from '../i18n/LanguageContext.jsx';
 import { AuthProvider } from '../auth/AuthContext.jsx';
 import Community from '../pages/Community.jsx';
@@ -36,11 +36,12 @@ const post = (id, fields) => ({
   ...fields,
 });
 
-function renderAt(path) {
+function renderAt(path, news = null) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <LanguageProvider>
         <AuthProvider>
+          {news && <Link to={news}>news</Link>}
           <Routes>
             <Route path="/community" element={<Community />} />
             <Route path="/community/:id" element={<CommunityPost />} />
@@ -188,5 +189,65 @@ describe('Community', () => {
     expect(await screen.findByText(/Accepted answer/)).toBeInTheDocument();
     expect(screen.getByText('Solved')).toBeInTheDocument();
     expect(calls.find((c) => c.url.endsWith('/answer')).body).toEqual({ commentId: 11 });
+  });
+
+  const comment = (id, writer) => ({
+    id,
+    postId: 5,
+    parentId: null,
+    body: `Comment ${id}`,
+    accepted: false,
+    author: writer,
+    attachments: [],
+    createdAt: new Date().toISOString(),
+    editedAt: null,
+  });
+
+  it('a notification about the open post shows the new comment and keeps the draft', async () => {
+    const comments = [comment(11, author(3, 'Mariam'))];
+    serve([[(u) => u.endsWith('/community/posts/5'), () => json(200, { post: post(5), comments: [...comments] })]], {
+      id: 9,
+      name: 'Sara',
+      role: 'student',
+    });
+    renderAt('/community/5', '/community/5#comment-12');
+    await screen.findByText('Comment 11');
+    const box = screen.getByLabelText('Write a comment…');
+    fireEvent.change(box, { target: { value: 'Half a comment' } });
+
+    const seen = vi.fn();
+    Element.prototype.scrollIntoView = seen;
+    comments.push(comment(12, author(7, 'Omar')));
+    fireEvent.click(screen.getByRole('link', { name: 'news' }));
+    expect(screen.getByText('Comment 11')).toBeInTheDocument(); // no loading screen in between
+    expect(await screen.findByText('Comment 12')).toBeInTheDocument();
+    expect(screen.getByLabelText('Write a comment…')).toBe(box);
+    expect(box).toHaveValue('Half a comment');
+    await waitFor(() => expect(seen).toHaveBeenCalled());
+    delete Element.prototype.scrollIntoView;
+  });
+
+  it('a member reports a post and a comment, but not their own', async () => {
+    serve(
+      [
+        [
+          (u) => u.endsWith('/community/posts/5'),
+          () =>
+            json(200, { post: post(5), comments: [comment(11, author(3, 'Mariam')), comment(12, author(9, 'Sara'))] }),
+        ],
+        [(u, m) => u.endsWith('/report') && m === 'POST', () => json(201, { ok: true })],
+      ],
+      { id: 9, name: 'Sara', role: 'student' }
+    );
+    renderAt('/community/5');
+    await screen.findByText('Comment 11');
+    expect(screen.getAllByRole('button', { name: 'Report' })).toHaveLength(2); // the post and Mariam's comment
+    const theirs = screen.getByText('Comment 11').closest('li');
+    fireEvent.click(within(theirs).getByRole('button', { name: 'Report' }));
+    fireEvent.change(within(theirs).getByLabelText('What is wrong?'), { target: { value: 'rude' } });
+    fireEvent.click(within(theirs).getByRole('button', { name: 'Send the report' }));
+    expect(await within(theirs).findByText('Your report reached the supervisor. Thank you.')).toBeInTheDocument();
+    const report = calls.find((c) => c.url.endsWith('/community/comments/11/report'));
+    expect(report.body).toEqual({ reason: 'rude', note: '' });
   });
 });

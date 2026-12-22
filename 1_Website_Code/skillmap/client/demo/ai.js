@@ -7,6 +7,12 @@ import { DEFAULT_MODEL, anthropicAi } from '../../server/src/ai/anthropic.js';
 
 const KEY = 'skillmap.demo.anthropicKey';
 let cached = { key: null, ai: null };
+let heard = () => {};
+
+/** Hears about every finished request (its kind, time and size). */
+export function onAiCall(fn) {
+  heard = fn;
+}
 
 export function demoKey() {
   try {
@@ -30,7 +36,12 @@ export function demoAi() {
   const key = demoKey();
   if (!key) return null;
   if (cached.key !== key) {
-    cached = { key, ai: anthropicAi(new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }), DEFAULT_MODEL) };
+    cached = {
+      key,
+      ai: anthropicAi(new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }), DEFAULT_MODEL, {
+        onCall: (call) => heard(call),
+      }),
+    };
   }
   return cached.ai;
 }

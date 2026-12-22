@@ -11,11 +11,13 @@ import * as admin from '../db/admin.js';
 import * as community from '../db/community.js';
 import * as aiData from '../db/ai.js';
 import { getAi } from '../services/ai.js';
+import { costOf } from '../ai/anthropic.js';
 import { TRACK_IDS, TRACKS, isTrack } from '../content/index.js';
 import { computeBadges } from '../services/badges.js';
 import { planSummary } from '../services/plan.js';
 import { toCsv } from '../utils/csv.js';
 import { parseId } from '../utils/ids.js';
+import { pageInfo, paging } from '../utils/paging.js';
 import { badRequest, notFound } from '../utils/httpError.js';
 
 const SUBMISSION_STATUSES = ['pending', 'approved', 'needs_revision'];
@@ -26,7 +28,12 @@ router.use(requireAuth, requireAdmin);
 const zeroByTrack = () => Object.fromEntries(TRACK_IDS.map((t) => [t, 0]));
 
 router.get('/stats', async (_req, res) => {
-  const [s, communityStats, aiStats] = await Promise.all([admin.overview(), community.stats(), aiData.stats()]);
+  const [s, communityStats, aiStats, calls] = await Promise.all([
+    admin.overview(),
+    community.stats(),
+    aiData.stats(),
+    aiData.callStats(),
+  ]);
 
   const levelsByTrack = Object.fromEntries(TRACK_IDS.map((t) => [t, { beginner: 0, intermediate: 0, advanced: 0 }]));
   for (const row of s.levels) if (levelsByTrack[row.track]) levelsByTrack[row.track][row.level] = row.n;
@@ -52,17 +59,10 @@ router.get('/stats', async (_req, res) => {
     quiet: s.students.quiet,
     resetRequests: s.students.reset_requests,
     community: communityStats,
-    ai: { enabled: !!getAi(), ...aiStats },
+    // `calls`: the last 30 days of requests, with the approximate cost in dollars.
+    ai: { enabled: !!getAi(), ...aiStats, calls: calls.map((c) => ({ ...c, cost: costOf(c.model, c.inputTokens, c.outputTokens) })) },
   });
 });
-
-// ?page=1&pageSize=20 on list routes; pageSize is capped so one request stays small.
-function paging(query) {
-  const pageSize = Math.min(100, Math.max(1, Number.parseInt(query.pageSize, 10) || 20));
-  const page = Math.min(100_000, Math.max(1, Number.parseInt(query.page, 10) || 1));
-  return { page, pageSize, limit: pageSize, offset: (page - 1) * pageSize };
-}
-const pageInfo = ({ page, pageSize }, total) => ({ page, pageSize, total, pages: Math.max(1, Math.ceil(total / pageSize)) });
 
 router.get('/students', async (req, res) => {
   const pg = paging(req.query);

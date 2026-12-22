@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
 import { useLang } from '../i18n/LanguageContext.jsx';
+import { textDir } from '../i18n/textDir.js';
 
 // Light Markdown for text people and the AI write: paragraphs, headings,
 // lists, **bold**, `code`, ``` code blocks ```, and links. It is turned into
@@ -114,13 +115,16 @@ function CodeBlock({ lang, text }) {
 }
 
 export default function Markdown({ text, className = '' }) {
+  // A heading or a list of English terms inside an Arabic text stays on its side.
+  const textSide = textDir(text);
+  const dirOf = (part) => (textDir(part) === 'rtl' ? 'rtl' : textSide);
   return (
     <div className={`md ${className}`.trim()}>
       {parse(text).map((block, i) => {
         if (block.type === 'code') return <CodeBlock key={i} lang={block.lang} text={block.text} />;
         if (block.type === 'heading') {
           return (
-            <p key={i} className="md__heading" dir="auto">
+            <p key={i} className="md__heading" dir={dirOf(block.text)}>
               {inline(block.text)}
             </p>
           );
@@ -128,7 +132,7 @@ export default function Markdown({ text, className = '' }) {
         if (block.type === 'ul' || block.type === 'ol') {
           const List = block.type;
           return (
-            <List key={i} dir="auto">
+            <List key={i} dir={dirOf(block.items.join('\n'))}>
               {block.items.map((item, j) => (
                 <li key={j}>{inline(item)}</li>
               ))}
@@ -136,7 +140,7 @@ export default function Markdown({ text, className = '' }) {
           );
         }
         return (
-          <p key={i} dir="auto">
+          <p key={i} dir={textDir(block.lines.join('\n')) ?? textSide}>
             {block.lines.map((line, j) => (
               <Fragment key={j}>
                 {j > 0 && <br />}

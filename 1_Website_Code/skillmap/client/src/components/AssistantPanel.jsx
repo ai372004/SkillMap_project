@@ -3,8 +3,10 @@ import { useLocation } from 'react-router-dom';
 import { ApiError, api, apiStream } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLang } from '../i18n/LanguageContext.jsx';
+import { textDir } from '../i18n/textDir.js';
 import { FormError } from './States.jsx';
 import Markdown from './Markdown.jsx';
+import { forRequest } from '../chatHistory.js';
 
 // The AI assistant's chat window (opened from the button in Assistant.jsx).
 // It knows the student's track, level, plan and tasks (the server adds them),
@@ -74,6 +76,7 @@ export default function AssistantPanel({ onClose }) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
+  const [cut, setCut] = useState(false); // the last answer reached the size limit
   const abortRef = useRef(null);
   const endRef = useRef(null);
   const inputRef = useRef(null);
@@ -114,13 +117,14 @@ export default function AssistantPanel({ onClose }) {
     setDraft('');
     setBusy(true);
     setError(null);
+    setCut(false);
     const controller = new AbortController();
     abortRef.current = controller;
     let answer = '';
     try {
       await apiStream(
         '/ai/chat',
-        { messages: history.map(({ role, content }) => ({ role, content })), lang, page: location.pathname },
+        { messages: forRequest(history), lang, page: location.pathname },
         (event) => {
           if (event.type === 'start')
             setStatus((s) => ({ ...s, enabled: true, chat: { used: event.used, limit: event.limit } }));
@@ -128,6 +132,7 @@ export default function AssistantPanel({ onClose }) {
             answer += event.text;
             setMessages([...history, { role: 'assistant', content: answer, pending: true }]);
           }
+          if (event.type === 'done') setCut(!!event.cut);
           if (event.type === 'error') throw new ApiError(502, event.code);
         },
         { signal: controller.signal }
@@ -159,6 +164,7 @@ export default function AssistantPanel({ onClose }) {
     abortRef.current?.abort();
     setMessages([]);
     setError(null);
+    setCut(false);
   };
 
   const suggestions = t(user.role === 'admin' ? 'assistant.adminSuggestions' : 'assistant.suggestions');
@@ -215,10 +221,15 @@ export default function AssistantPanel({ onClose }) {
                 </span>
               )
             ) : (
-              <p dir="auto">{m.content}</p>
+              <p dir={textDir(m.content)}>{m.content}</p>
             )}
           </div>
         ))}
+        {cut && !busy && (
+          <button type="button" className="btn btn--small btn--ghost" onClick={() => ask(t('assistant.goOn'))}>
+            {t('assistant.goOn')}
+          </button>
+        )}
         <FormError error={error} />
         <div ref={endRef} />
       </div>
@@ -238,7 +249,7 @@ export default function AssistantPanel({ onClose }) {
           id="assistant-input"
           rows={1}
           maxLength={4000}
-          dir="auto"
+          dir={textDir(draft)}
           placeholder={t('assistant.placeholder')}
           value={draft}
           disabled={off}

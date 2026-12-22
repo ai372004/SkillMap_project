@@ -24,7 +24,8 @@ Your job is to help the student learn and keep moving in their track:
 - Answer in the language the student writes in. In Arabic, write simple, clear Arabic and keep code and technical terms in English.
 - Keep answers short and practical: a few short paragraphs or a short list. Use Markdown, with code in fenced blocks that name the language.
 - If you are not sure, or the answer depends on details you don't have, say so. Never invent links, courses or facts about skillmap.
-- Stay on learning tech, careers in tech and using skillmap; politely bring other requests back to these.`;
+- Stay on learning tech, careers in tech and using skillmap; politely bring other requests back to these.
+- While a student is taking the level test (their page starts with /level-test), don't answer questions that could be from the test; tell them you will gladly explain everything once they finish.`;
 
 /**
  * What the assistant knows about the student, built from their account
@@ -64,23 +65,34 @@ export function assistantContext(s, page) {
   return lines.join('\n');
 }
 
+// A long message keeps a little of its start and all it can of its end: that
+// is where an answer that stopped goes on from. (The replace removes half an
+// emoji left at the cut.)
+function cut(text, max) {
+  if (text.length <= max) return text;
+  const start = Math.floor(max / 4);
+  return `${text.slice(0, start)}\n[…]\n${text.slice(start - max)}`.replace(/\p{Cs}/gu, '');
+}
+
 /**
  * The conversation sent by the browser, checked: user and assistant turns
- * only, starting and ending with the student, and not too long (the oldest
- * turns are dropped first).
+ * only, starting and ending with the student. A long conversation is made
+ * shorter, never refused: the oldest turns are dropped and long turns (such
+ * as an answer full of code) are cut in the middle, the last answer least.
  */
-export function readChatMessages(value, { maxTurns = 20, maxChars = 6000, maxTotal = 40_000 } = {}) {
-  if (!Array.isArray(value) || !value.length || value.length > 60) throw new AiError('VALIDATION', 'Invalid messages');
-  let messages = value.map((m) => {
-    const role = m?.role;
-    const content = typeof m?.content === 'string' ? m.content.trim() : '';
-    if ((role !== 'user' && role !== 'assistant') || !content || content.length > maxChars) {
-      throw new AiError('VALIDATION', 'Invalid messages');
-    }
-    return { role, content };
-  });
-  if (messages.at(-1).role !== 'user') throw new AiError('VALIDATION', 'The last message must be the student’s');
-  messages = messages.slice(-maxTurns);
+export function readChatMessages(value, { maxTurns = 20, maxChars = 6000, maxLastAnswer = 16_000, maxTotal = 40_000 } = {}) {
+  if (!Array.isArray(value) || !value.length) throw new AiError('VALIDATION', 'Invalid messages');
+  const turns = value.slice(-maxTurns);
+  const lastAnswer = turns.map((m) => m?.role).lastIndexOf('assistant');
+  let messages = turns
+    .map((m, i) => {
+      if ((m?.role !== 'user' && m?.role !== 'assistant') || typeof m.content !== 'string') {
+        throw new AiError('VALIDATION', 'Invalid messages');
+      }
+      return { role: m.role, content: cut(m.content.trim(), i === lastAnswer ? maxLastAnswer : maxChars) };
+    })
+    .filter((m) => m.content);
+  if (messages.at(-1)?.role !== 'user') throw new AiError('VALIDATION', 'The last message must be the student’s');
   let total = messages.reduce((sum, m) => sum + m.content.length, 0);
   while (messages.length > 1 && total > maxTotal) total -= messages.shift().content.length;
   while (messages[0].role !== 'user') messages.shift();
@@ -252,8 +264,11 @@ function numbered(file) {
   return `<file name="${file.name.replace(/"/g, "'")}">\n${body}\n</file>`;
 }
 
-/** The request for one review. `task` has { title, description, deliverable, level } in both languages. */
-export function reviewPrompt({ task, files, notes, lang }) {
+/**
+ * The request for one review. `task` has { title, description, deliverable,
+ * level } in both languages; `source` says whether the code was read from GitHub.
+ */
+export function reviewPrompt({ task, files, notes, lang, source }) {
   const language =
     lang === 'ar'
       ? 'Arabic (keep code, file names and technical terms in English)'
@@ -264,6 +279,9 @@ export function reviewPrompt({ task, files, notes, lang }) {
     `Deliverable: ${task.deliverable.en}`,
     `Task level: ${LEVEL_NAMES[task.level] || task.level}`,
     notes ? `The student's note: ${notes}` : '',
+    source === 'github'
+      ? "The files are the main code files of the student's GitHub repository. It may hold more, so don't call a file missing unless the task clearly needs it."
+      : '',
     `The submitted files (line numbers added for reference):\n\n${files.map(numbered).join('\n\n')}`,
     `Review the submission against the task:
 - score: 0-100. Mostly how completely and correctly the code does what the task asks, then its quality for this level (structure, naming, readability, good practice). 90 or more: excellent. 70-89: good, small fixes. 50-69: partly done or has important problems. Under 50: misses the task.

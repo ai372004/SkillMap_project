@@ -65,7 +65,7 @@ router.post('/chat', chatLimiter, async (req, res) => {
   send({ type: 'start', used: quota.used, limit: AI_LIMITS.chat });
   let wrote = false;
   try {
-    await ai.chat({
+    const { stopReason } = await ai.chat({
       system: [
         { type: 'text', text: ASSISTANT_SYSTEM },
         { type: 'text', text: assistantContext(context, page) },
@@ -77,7 +77,7 @@ router.post('/chat', chatLimiter, async (req, res) => {
         send({ type: 'text', text });
       },
     });
-    send({ type: 'done' });
+    send({ type: 'done', cut: stopReason === 'max_tokens' });
   } catch (err) {
     if (!abort.signal.aborted) {
       if (!wrote) await aiData.refundQuota(req.user.id, 'chat');

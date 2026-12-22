@@ -5,13 +5,15 @@
 // in ai/anthropic.js).
 import Anthropic from '@anthropic-ai/sdk';
 import { DEFAULT_MODEL, anthropicAi } from '../ai/anthropic.js';
+import { logCall } from '../db/ai.js';
 
 let current;
 
 export function getAi() {
   if (current === undefined) {
     const configured = process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN;
-    current = configured ? anthropicAi(new Anthropic(), process.env.AI_MODEL || DEFAULT_MODEL) : null;
+    const onCall = (call) => logCall(call).catch((err) => console.error(`Could not save AI usage: ${err.message}`));
+    current = configured ? anthropicAi(new Anthropic(), process.env.AI_MODEL || DEFAULT_MODEL, { onCall }) : null;
   }
   return current;
 }

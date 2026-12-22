@@ -2,7 +2,7 @@
 // review appears under the task.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '../i18n/LanguageContext.jsx';
 import { AuthProvider, useAuth } from '../auth/AuthContext.jsx';
 import Tasks from '../pages/Tasks.jsx';
@@ -25,8 +25,21 @@ function WhenSignedIn({ children }) {
 
 describe('Tasks with code files', () => {
   let sent;
+  let task;
+  let saved; // what the server answers when the task is sent
   beforeEach(() => {
     sent = [];
+    task = TASK;
+    saved = {
+      id: 31,
+      taskId: 'fe-t1',
+      link: '',
+      notes: '',
+      status: 'pending',
+      codeSource: 'upload',
+      files: [{ name: 'index.html', size: 40 }],
+      review: null,
+    };
     localStorage.clear();
     localStorage.setItem('masar.lang', 'en');
     localStorage.setItem('masar.token', 'token');
@@ -36,20 +49,10 @@ describe('Tasks with code files', () => {
       if (u.endsWith('/auth/me'))
         return json(200, { user: { id: 7, name: 'Omar', role: 'student', chosenTrack: 'frontend' } });
       if (u.endsWith('/tracks/frontend/tasks'))
-        return json(200, { track: { id: 'frontend', color: '#1d5fd6', short: text('Front-end') }, tasks: [TASK] });
+        return json(200, { track: { id: 'frontend', color: '#1d5fd6', short: text('Front-end') }, tasks: [task] });
       if (u.endsWith('/me/progress')) return json(200, { levelResults: {} });
       if (u.endsWith('/tasks/fe-t1/submissions')) {
-        return json(201, {
-          submission: {
-            id: 31,
-            taskId: 'fe-t1',
-            link: '',
-            notes: '',
-            status: 'pending',
-            files: [{ name: 'index.html', size: 40 }],
-            review: null,
-          },
-        });
+        return json(201, { submission: saved });
       }
       if (u.endsWith('/submissions/31/ai-review')) {
         return json(200, {
@@ -69,18 +72,23 @@ describe('Tasks with code files', () => {
     vi.restoreAllMocks();
   });
 
-  it('sends the files without a link, then shows the AI review', async () => {
+  const show = () =>
     render(
       <MemoryRouter>
         <LanguageProvider>
           <AuthProvider>
             <WhenSignedIn>
+              <Link to="#fe-t1">news</Link>
               <Tasks />
             </WhenSignedIn>
           </AuthProvider>
         </LanguageProvider>
       </MemoryRouter>
     );
+  const submissions = () => sent.filter((s) => s.url.endsWith('/submissions')).map((s) => s.body);
+
+  it('sends the files without a link, then shows the AI review', async () => {
+    show();
     fireEvent.click(await screen.findByRole('button', { name: 'Submit task' }));
     const code = '<!doctype html>\n<html>\n<img src="logo.png">\n</html>';
     const file = new File([code], 'index.html', { type: 'text/html' });
@@ -97,5 +105,77 @@ describe('Tasks with code files', () => {
     );
     expect(sent[0].body).toEqual({ link: '', notes: '', files: [{ name: 'index.html', content: code }] });
     expect(sent[1].body).toEqual({ lang: 'en' });
+  });
+
+  it('keeps the code sent before when only the link changes, until it is removed', async () => {
+    const review = { score: 82, verdict: 'pass', summary: 'Clean structure.', notes: [] };
+    saved = { ...saved, link: 'https://example.com/new', review };
+    task = { ...TASK, submission: { ...saved, link: 'https://example.com/old' } };
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit again' }));
+    expect(screen.getByText(/The code you sent before stays with the task:/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Link to your work'), { target: { value: 'https://example.com/new' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit again' }));
+    await waitFor(() => expect(submissions()).toEqual([{ link: 'https://example.com/new', notes: '' }]));
+    expect(await screen.findByText('Submitted. The review will appear here.')).toBeInTheDocument();
+    expect(sent).toHaveLength(1); // the review is still there, so none is asked for
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit again' }));
+    await waitFor(() => expect(submissions()[1]).toEqual({ link: 'https://example.com/new', notes: '', files: [] }));
+  });
+
+  it('shows the supervisor’s reply when a notification leads here, without losing what is being written', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    task = { ...TASK, submission: { ...saved, link: 'https://example.com/a' } };
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit again' }));
+    fireEvent.change(screen.getByLabelText(/^Notes/), { target: { value: 'My new notes' } });
+    task = { ...task, submission: { ...task.submission, status: 'needs_revision', feedback: 'Add a README' } };
+    fireEvent.click(screen.getByRole('link', { name: 'news' }));
+    expect(await screen.findByText('Add a README')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Notes/)).toHaveValue('My new notes');
+    delete Element.prototype.scrollIntoView;
+  });
+
+  it('leaves out what comes back about code that was replaced meanwhile', async () => {
+    let answerOld;
+    const answers = [
+      new Promise((resolve) => (answerOld = () => resolve({ status: 409, code: 'SUBMISSION_CHANGED' }))),
+      Promise.resolve({ status: 200 }),
+    ];
+    const base = globalThis.fetch.getMockImplementation();
+    globalThis.fetch.mockImplementation(async (url, init) => {
+      const normal = await base(url, init);
+      if (!String(url).endsWith('/ai-review')) return normal;
+      const { status, code } = await answers.shift();
+      return status === 200 ? normal : json(status, { error: { code } });
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit task' }));
+    const send = async (name, code) => {
+      fireEvent.change(screen.getByLabelText('Choose code files'), { target: { files: [new File([code], 'a.js')] } });
+      await screen.findByText('a.js', { selector: '.code-files code' });
+      fireEvent.click(screen.getByRole('button', { name }));
+    };
+    await send('Submit task', 'old();');
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit again' }));
+    await send('Submit again', 'fixed();');
+    expect(await screen.findByRole('img', { name: 'Score 82 out of 100' })).toBeInTheDocument();
+    answerOld();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Score 82 out of 100' })).toBeInTheDocument();
+  });
+
+  it('asks for a review of a GitHub repository too', async () => {
+    saved = { ...saved, link: 'https://github.com/omar/landing', codeSource: null, files: [] };
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit task' }));
+    fireEvent.change(screen.getByLabelText('Link to your work'), { target: { value: saved.link } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit task' }));
+    expect(await screen.findByRole('img', { name: 'Score 82 out of 100' })).toBeInTheDocument();
+    expect(submissions()).toEqual([{ link: saved.link, notes: '' }]);
   });
 });

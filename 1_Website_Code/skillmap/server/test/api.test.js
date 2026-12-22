@@ -451,8 +451,17 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
       Object.fromEntries(Object.keys(before).map((k) => [k, after[k] - before[k]])),
       { registered: 10, trackQuiz: 8, levelTest: 6, submitted: 3, approved: 1 }
     );
-    // They sign in like real students.
-    await request(app).post('/api/auth/login').send({ email: 'omar@example.com', password: 'student123' }).expect(200);
+    // They sign in like real students, and find replies to their posts in the bell.
+    const omar = await request(app).post('/api/auth/login').send({ email: 'omar@example.com', password: 'student123' }).expect(200);
+    const bell = await request(app).get('/api/notifications').set({ Authorization: `Bearer ${omar.body.token}` }).expect(200);
+    assert.deepEqual(bell.body.items.map((n) => n.kind), ['reply', 'comment']);
+    // They posted in the community (with pictures), and one of them reported a question.
+    const { posts } = (await request(app).get('/api/community/posts').expect(200)).body;
+    const theirs = posts.filter((p) => p.attachments.length === 1);
+    assert.equal(theirs.length, 3);
+    await request(app).get(`/api/community/files/${theirs[0].attachments[0].id}`).expect(200).expect('Content-Type', /image\/png/);
+    const open = await request(app).get('/api/admin/open-reports').set(auth).expect(200);
+    assert.equal(open.body.questions, 1);
 
     assert.equal(await removeSampleStudents(quiet), 10);
     const left = await query('SELECT count(*)::int AS n FROM users WHERE email = ANY($1)', [SAMPLE_EMAILS]);

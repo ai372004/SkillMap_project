@@ -1,29 +1,112 @@
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
+import { textDir } from '../i18n/textDir.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { useAsync, useTracks } from '../hooks.js';
-import { ErrorState, Loading } from '../components/States.jsx';
+import { useArrival, useAsync, useTracks } from '../hooks.js';
+import { ErrorState, FormError, Loading } from '../components/States.jsx';
 import { LevelBadge, Meter, Rich, latinProps, trackById } from '../components/Bits.jsx';
 import CountUp from '../components/CountUp.jsx';
+
+// "This question is wrong": sent to the supervisor, who can take the question
+// out of the score. Afterwards it shows what became of the report.
+function QuestionReport({ resultId, questionId, report, onReported }) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  if (report) {
+    return (
+      <p className={`question-report question-report--${report.status}`} role="status">
+        {t(`levelResult.report.${report.status}`)}
+        {report.reply && (
+          <>
+            {' '}
+            <span dir={textDir(report.reply)}>«{report.reply}»</span>
+          </>
+        )}
+      </p>
+    );
+  }
+  if (!open) {
+    return (
+      <button type="button" className="link-button question-report__open" onClick={() => setOpen(true)}>
+        {t('levelResult.report.ask')}
+      </button>
+    );
+  }
+  const send = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const d = await api('/me/question-reports', { method: 'POST', body: { resultId, questionId, note } });
+      onReported(d.report);
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="report" onSubmit={send}>
+      <label htmlFor={`report-${questionId}`}>{t('levelResult.report.why')}</label>
+      <textarea
+        id={`report-${questionId}`}
+        rows={2}
+        maxLength={500}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        dir={textDir(note)}
+      />
+      <FormError error={error} />
+      <div className="composer__buttons">
+        <button type="button" className="btn btn--small btn--ghost" onClick={() => setOpen(false)}>
+          {t('common.cancel')}
+        </button>
+        <button type="submit" className="btn btn--small btn--primary" disabled={busy}>
+          {t('report.send')}
+        </button>
+      </div>
+    </form>
+  );
+}
 
 export default function LevelResult() {
   const { track: trackId } = useParams();
   const { t, pick, formatDate } = useLang();
   const { user } = useAuth();
   const location = useLocation();
-  const fresh = location.state?.result?.track === trackId ? location.state : null;
-  const progress = useAsync(() => (fresh ? Promise.resolve(null) : api('/me/progress')), [fresh, trackId]);
+  // A reply about an earlier attempt links to that attempt; otherwise it is the latest one.
+  const [params] = useSearchParams();
+  const attempt = params.get('attempt');
+  // Right after the test the result is already here; the saved review (which
+  // also works on any later visit) follows and takes its place.
+  const fresh = !attempt && location.state?.result?.track === trackId ? location.state : null;
+  const saved = useAsync(
+    () => api(`/me/level-results/${trackId}/review${attempt ? `?attempt=${encodeURIComponent(attempt)}` : ''}`),
+    [trackId, attempt]
+  );
+  useArrival(saved.refresh);
   const tracks = useTracks();
 
-  if (progress.loading || tracks.loading) return <Loading />;
-  if (progress.error || tracks.error)
-    return <ErrorState error={progress.error || tracks.error} onRetry={progress.reload} />;
+  if ((saved.loading && !fresh) || tracks.loading) return <Loading />;
+  if ((saved.error && !fresh) || tracks.error)
+    return <ErrorState error={tracks.error || saved.error} onRetry={saved.reload} />;
 
   const track = trackById(tracks.data, trackId);
   if (!track) return <ErrorState error={{ code: 'UNKNOWN_TRACK' }} />;
 
-  const result = fresh ? fresh.result : progress.data.levelResults[trackId];
+  const result = saved.data?.result ?? fresh?.result;
+  const questions = saved.data?.result
+    ? saved.data.review
+    : (fresh?.review ?? []).map((r) => ({ ...fresh.questions.find((q) => q.id === r.id), ...r }));
+  const reports = saved.data?.reports ?? {};
+  const voided = questions.filter((q) => q.voided).length;
+  const onReported = (report) =>
+    saved.setData((d) => ({ ...d, reports: { ...d.reports, [report.questionId]: report } }));
   if (!result) {
     return (
       <div className="page page--narrow">
@@ -36,14 +119,22 @@ export default function LevelResult() {
     );
   }
 
+  const isEarlier = saved.data?.latest === false;
   const isChosen = user.chosenTrack === trackId;
   const retakeLocked = result.retakeAt && new Date(result.retakeAt) > new Date();
-  const questionsById = fresh ? Object.fromEntries(fresh.questions.map((q) => [q.id, q])) : {};
 
   return (
     <div className="page page--narrow" style={{ '--track-base': track.color }}>
       <header className="page-head">
         <h1 className="page-title">{t('levelResult.title', { track: pick(track.name) })}</h1>
+        {isEarlier && (
+          <p className="page-lead">
+            {t('levelResult.earlier', { date: formatDate(result.createdAt) })}{' '}
+            <Link to={`/level-result/${trackId}`} className="text-link">
+              {t('levelResult.openLatest')}
+            </Link>
+          </p>
+        )}
       </header>
 
       <section className="result-hero result-hero--reveal">
@@ -57,6 +148,7 @@ export default function LevelResult() {
           <br />
           {t('levelResult.weighted', { s: result.weightedScore, m: result.maxScore })}
         </p>
+        {voided > 0 && <p className="ai-badge">{t('levelResult.voidedNote', { n: voided })}</p>}
       </section>
 
       {result.byDifficulty && (
@@ -77,72 +169,82 @@ export default function LevelResult() {
         </section>
       )}
 
-      <div className="page-actions">
-        {isChosen && (
-          <Link to="/plan" className="btn btn--primary">
-            {t('levelResult.openPlan')}
-          </Link>
-        )}
-        {retakeLocked ? (
-          <p className="muted">{t('levelResult.retakeOn', { date: formatDate(result.retakeAt) })}</p>
-        ) : (
-          <Link to={`/level-test/${trackId}`} className="btn btn--ghost">
-            {t('levelResult.retake')}
-          </Link>
-        )}
-      </div>
+      {!isEarlier && (
+        <div className="page-actions">
+          {isChosen && (
+            <Link to="/plan" className="btn btn--primary">
+              {t('levelResult.openPlan')}
+            </Link>
+          )}
+          {retakeLocked ? (
+            <p className="muted">{t('levelResult.retakeOn', { date: formatDate(result.retakeAt) })}</p>
+          ) : (
+            <Link to={`/level-test/${trackId}`} className="btn btn--ghost">
+              {t('levelResult.retake')}
+            </Link>
+          )}
+        </div>
+      )}
 
       <section aria-labelledby="review-title" className="review">
         <h2 id="review-title" className="section__title section__title--sm">
           {t('levelResult.review')}
         </h2>
-        {fresh ? (
-          <ol className="review__list">
-            {fresh.review.map((r) => {
-              const q = questionsById[r.id];
-              const optionText = (id) => pick(q.options.find((o) => o.id === id)?.text);
-              return (
-                <li key={r.id} className={`review__item ${r.isCorrect ? 'is-right' : 'is-wrong'}`}>
-                  <details>
-                    <summary>
-                      <span className="review__mark" aria-hidden="true">
-                        {r.isCorrect ? '✓' : '✗'}
-                      </span>
-                      <span>
-                        <Rich text={pick(q.q)} />
-                      </span>
-                    </summary>
-                    <dl>
+        <ol className="review__list">
+          {questions.map((q) => {
+            const optionText = (id) => pick(q.options.find((o) => o.id === id)?.text);
+            return (
+              <li
+                key={q.id}
+                className={`review__item ${q.voided ? 'is-voided' : q.isCorrect ? 'is-right' : 'is-wrong'}`}
+              >
+                <details>
+                  <summary>
+                    <span className="review__mark" aria-hidden="true">
+                      {q.voided ? '–' : q.isCorrect ? '✓' : '✗'}
+                    </span>
+                    <span>
+                      <Rich text={pick(q.q)} />
+                      {q.voided && <span className="review__voided">{t('levelResult.voided')}</span>}
+                    </span>
+                  </summary>
+                  <dl>
+                    <div>
+                      <dt>{t('levelResult.yourAnswer')}</dt>
+                      <dd>
+                        <span {...latinProps(optionText(q.chosen))}>
+                          <Rich text={optionText(q.chosen)} />
+                        </span>
+                      </dd>
+                    </div>
+                    {(!q.isCorrect || q.changed) && (
                       <div>
-                        <dt>{t('levelResult.yourAnswer')}</dt>
+                        <dt>{t('levelResult.rightAnswer')}</dt>
                         <dd>
-                          <span {...latinProps(optionText(r.chosen))}>
-                            <Rich text={optionText(r.chosen)} />
+                          <span {...latinProps(optionText(q.correct))}>
+                            <Rich text={optionText(q.correct)} />
                           </span>
                         </dd>
                       </div>
-                      {!r.isCorrect && (
-                        <div>
-                          <dt>{t('levelResult.rightAnswer')}</dt>
-                          <dd>
-                            <span {...latinProps(optionText(r.correct))}>
-                              <Rich text={optionText(r.correct)} />
-                            </span>
-                          </dd>
-                        </div>
-                      )}
-                    </dl>
-                    <p className="review__explain">
-                      <Rich text={pick(r.explain)} />
-                    </p>
-                  </details>
-                </li>
-              );
-            })}
-          </ol>
-        ) : (
-          <p className="muted">{t('levelResult.reviewUnavailable')}</p>
-        )}
+                    )}
+                  </dl>
+                  <p className="review__explain">
+                    <Rich text={pick(q.explain)} />
+                  </p>
+                  {q.changed && <p className="muted">{t('levelResult.changed')}</p>}
+                  {saved.data?.result && (
+                    <QuestionReport
+                      resultId={result.id}
+                      questionId={q.id}
+                      report={reports[q.id]}
+                      onReported={onReported}
+                    />
+                  )}
+                </details>
+              </li>
+            );
+          })}
+        </ol>
       </section>
     </div>
   );

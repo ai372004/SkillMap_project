@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '../i18n/LanguageContext.jsx';
 import { AuthProvider, useAuth } from '../auth/AuthContext.jsx';
 import Assistant from '../components/Assistant.jsx';
+import { forRequest } from '../chatHistory.js';
 
 const json = (status, body) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
 
@@ -44,8 +45,10 @@ function renderAssistant() {
 
 describe('AI assistant', () => {
   let chatBody;
+  let cut;
   beforeEach(() => {
     chatBody = null;
+    cut = false;
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem('masar.lang', 'en');
@@ -68,7 +71,7 @@ describe('AI assistant', () => {
             { type: 'start', used: 1, limit: 40 },
             { type: 'text', text: 'Start with **Flexbox**:\n\n' },
             { type: 'text', text: '```css\n.row { display: flex; }\n```' },
-            { type: 'done' },
+            { type: 'done', cut },
           ])
         );
       }
@@ -96,6 +99,41 @@ describe('AI assistant', () => {
     expect(screen.getByText(/1 of 40 messages today/)).toBeInTheDocument();
     // The conversation is kept for this tab.
     expect(JSON.parse(sessionStorage.getItem('skillmap.assistant.7'))).toHaveLength(2);
+  });
+
+  it('offers to go on when an answer reached the size limit', async () => {
+    cut = true;
+    serve(true);
+    renderAssistant();
+    fireEvent.click(await screen.findByRole('button', { name: 'AI assistant' }));
+    const box = await screen.findByLabelText('Type your question…');
+    await waitFor(() => expect(box).toBeEnabled());
+    fireEvent.change(box, { target: { value: 'A full page, please' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    cut = false;
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue the answer' }));
+    await waitFor(() => expect(chatBody.messages.at(-1).content).toBe('Continue the answer'));
+    expect(chatBody.messages).toHaveLength(3);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Continue the answer' })).not.toBeInTheDocument());
+  });
+
+  it('sends the newest part of a long conversation, so the chat never gets stuck', () => {
+    const history = Array.from({ length: 41 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `m${i}` }));
+    history[37].content = 'x'.repeat(9000);
+    // The answer to continue keeps its end, where it stopped.
+    history[39].content = `${'x'.repeat(20_000)} the last line`;
+    const request = forRequest(history);
+    expect(request).toHaveLength(19);
+    expect(request[0].role).toBe('user');
+    expect(request.at(-1).content).toBe('m40');
+    expect(request.at(-2).content).toHaveLength(16_005);
+    expect(request.at(-2).content).toMatch(/the last line$/);
+    expect(request.at(-4).content).toHaveLength(6005);
+    const huge = Array.from({ length: 19 }, (_, i) => ({
+      role: i % 2 ? 'assistant' : 'user',
+      content: 'y'.repeat(6000),
+    }));
+    expect(forRequest(huge).length).toBe(5);
   });
 
   it('says when the AI is not switched on', async () => {

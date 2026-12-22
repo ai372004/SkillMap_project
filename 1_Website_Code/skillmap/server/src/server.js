@@ -2,6 +2,7 @@ import { checkEnv, env } from './config/env.js';
 import { createApp } from './app.js';
 import { prepareDatabase } from './db/setup.js';
 import { ensureAdmin } from './services/ensureAdmin.js';
+import { clearOldUploads } from './db/community.js';
 
 checkEnv();
 
@@ -19,6 +20,7 @@ try {
 }
 
 await ensureAdmin();
+await clearOldUploads(); // files uploaded for posts that were never published
 
 // SAMPLE_DATA_ON_START=true adds the ten sample students (once), so a fresh
 // deploy has numbers on the supervisor's dashboard. Remove them later with

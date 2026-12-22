@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { useAsync } from '../hooks.js';
+import { useArrival, useAsync } from '../hooks.js';
 import EmptyState from '../components/EmptyState.jsx';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
 import { LevelBadge, Rich, StatusPill } from '../components/Bits.jsx';
@@ -21,6 +21,8 @@ const MAX_CODE_FILES = 8;
 const MAX_FILE_CHARS = 100_000;
 const MAX_CODE_CHARS = 150_000;
 const PASTE_NAME = { frontend: 'index.html', backend: 'server.js', data: 'analysis.sql', uiux: 'notes.md' };
+
+const isGithub = (link) => /^https?:\/\/(www\.)?github\.com\/[^/]+\/[^/]+/.test(link || '');
 
 // Reads the chosen files as text and keeps the ones the server accepts.
 function CodeFiles({ id, files, setFiles }) {
@@ -100,6 +102,9 @@ function TaskItem({ task, trackId, recommended, onSaved, startOpen }) {
   const [link, setLink] = useState(sub?.link || '');
   const [notes, setNotes] = useState(sub?.notes || '');
   const [files, setFiles] = useState([]);
+  // Uploaded code stays with the task until it is replaced or removed here.
+  const [dropCode, setDropCode] = useState(false);
+  const keptCode = !dropCode && sub?.codeSource === 'upload' ? sub.files : [];
   const [pasting, setPasting] = useState(false);
   const [pasteName, setPasteName] = useState(PASTE_NAME[trackId] || 'code.txt');
   const [pasteCode, setPasteCode] = useState('');
@@ -108,18 +113,25 @@ function TaskItem({ task, trackId, recommended, onSaved, startOpen }) {
   const [done, setDone] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [reviewError, setReviewError] = useState(null);
+  const askedRef = useRef(0);
+
+  // Code to read, in files or in a GitHub repository, that has no review yet.
+  const canReview = (s) => !!s && !s.review && (s.files?.length > 0 || isGithub(s.link));
 
   // Asks the AI to read the code that was sent (it takes a few seconds).
   const review = async (submission) => {
+    // Sending new code asks again; what comes back about the old code is left out.
+    const turn = (askedRef.current += 1);
+    const isLatest = () => turn === askedRef.current;
     setReviewing(true);
     setReviewError(null);
     try {
       const d = await api(`/submissions/${submission.id}/ai-review`, { method: 'POST', body: { lang } });
-      onSaved(task.id, { ...submission, review: d.review });
+      if (isLatest()) onSaved(task.id, d.submission ?? { ...submission, review: d.review });
     } catch (err) {
-      setReviewError(err);
+      if (isLatest()) setReviewError(err);
     } finally {
-      setReviewing(false);
+      if (isLatest()) setReviewing(false);
     }
   };
 
@@ -131,13 +143,17 @@ function TaskItem({ task, trackId, recommended, onSaved, startOpen }) {
     const code =
       pasting && pasteCode.trim() ? [...files, { name: pasteName.trim() || 'code.txt', content: pasteCode }] : files;
     try {
-      const d = await api(`/tasks/${task.id}/submissions`, { method: 'POST', body: { link, notes, files: code } });
+      const d = await api(`/tasks/${task.id}/submissions`, {
+        method: 'POST',
+        body: { link, notes, files: code.length || dropCode ? code : undefined },
+      });
       onSaved(task.id, d.submission);
       setDone(true);
       setFiles([]);
+      setDropCode(false);
       setPasteCode('');
       setOpen(false);
-      if (d.submission.files?.length) review(d.submission);
+      if (canReview(d.submission)) review(d.submission);
     } catch (err) {
       setError(err);
     } finally {
@@ -174,7 +190,7 @@ function TaskItem({ task, trackId, recommended, onSaved, startOpen }) {
 
       {sub?.files?.length > 0 && (
         <p className="task__code">
-          {t('tasks.codeSent')}{' '}
+          {t(sub.codeSource === 'github' ? 'tasks.codeFromGithub' : 'tasks.codeSent')}{' '}
           {sub.files.map((f) => (
             <code key={f.name} dir="ltr">
               {f.name}
@@ -198,7 +214,7 @@ function TaskItem({ task, trackId, recommended, onSaved, startOpen }) {
           {t('tasks.reviewing')}
         </p>
       )}
-      {sub?.files?.length > 0 && !sub.review && !reviewing && (
+      {canReview(sub) && !reviewing && (
         <div className="task__ai">
           {reviewError?.code === 'AI_DISABLED' ? (
             <p className="muted">{t('tasks.reviewOff')}</p>
@@ -237,6 +253,19 @@ function TaskItem({ task, trackId, recommended, onSaved, startOpen }) {
           <fieldset className="field code-box">
             <legend>{t('tasks.codeLabel')}</legend>
             <p className="field__hint">{t('tasks.codeHint')}</p>
+            {keptCode.length > 0 && (
+              <p className="code-box__kept">
+                {t(files.length || pasteCode.trim() ? 'tasks.codeReplaced' : 'tasks.codeKept')}{' '}
+                {keptCode.map((f) => (
+                  <code key={f.name} dir="ltr">
+                    {f.name}
+                  </code>
+                ))}{' '}
+                <button type="button" className="link-button link-button--danger" onClick={() => setDropCode(true)}>
+                  {t('tasks.removeCode')}
+                </button>
+              </p>
+            )}
             <CodeFiles id={`${task.id}-files`} files={files} setFiles={setFiles} />
             <button type="button" className="link-button" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>
               {pasting ? t('tasks.hidePaste') : t('tasks.pasteCode')}
@@ -288,7 +317,7 @@ function TaskItem({ task, trackId, recommended, onSaved, startOpen }) {
 export default function Tasks() {
   const { t, pick } = useLang();
   const { user } = useAuth();
-  const { hash } = useLocation();
+  const { hash, key } = useLocation();
   const trackId = user.chosenTrack;
   const data = useAsync(async () => {
     if (!trackId) return null;
@@ -296,9 +325,13 @@ export default function Tasks() {
     return { ...tasks, level: progress.levelResults[trackId]?.level || null };
   }, [trackId]);
 
+  // A notification about a reviewed task can come while the tasks are open.
+  useArrival(data.refresh);
+
+  const loaded = !!data.data;
   useEffect(() => {
-    if (hash && data.data) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
-  }, [hash, data.data]);
+    if (hash && loaded) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [hash, key, loaded]);
 
   // Opening the tasks counts as reading the replies. The "new reply" labels stay
   // visible for this visit because they come from the data loaded above.
