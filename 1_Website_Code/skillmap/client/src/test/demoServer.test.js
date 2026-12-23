@@ -21,7 +21,14 @@ describe('Offline demo API', () => {
     const admin = await call('POST', '/auth/login', { body: DEMO_ADMIN });
     expect(admin.status).toBe(200);
     const stats = await call('GET', '/admin/stats', { token: admin.data.token });
-    expect(stats.data.funnel).toEqual({ registered: 10, trackQuiz: 8, levelTest: 6, submitted: 3, approved: 1 });
+    expect(stats.data.funnel).toEqual({
+      registered: 10,
+      trackQuiz: 8,
+      levelTest: 6,
+      submitted: 3,
+      approved: 1,
+      certified: 0,
+    });
     expect(stats.data.quiet).toBe(3);
 
     const omar = await call('POST', '/auth/login', { body: DEMO_STUDENT });
@@ -111,6 +118,63 @@ describe('Offline demo API', () => {
     const csv = await call('GET', '/admin/export.csv?lang=en', { token: admin });
     expect(csv.data.split('\r\n')[0]).toMatch(/^\uFEFF?Name,Email/);
     expect(csv.data).toContain('mona@example.com');
+  });
+
+  it('gives a certificate for a finished level, and withdraws it with an approval', async () => {
+    const omar = (await call('POST', '/auth/login', { body: DEMO_STUDENT })).data.token;
+    const admin = (await call('POST', '/auth/login', { body: DEMO_ADMIN })).data.token;
+    const plan = async () => (await call('GET', '/me/plan', { token: omar })).data;
+    const current = async () =>
+      (await call('GET', '/me/certificates', { token: omar })).data.certificates.filter((c) => c.level === level);
+    const { track, level, plan: mine, done, tasks } = await plan();
+    const { steps } = getTrackContent(track.id).plans[level];
+
+    for (const task of tasks.filter((t) => t.level === level && !t.submission)) {
+      const sent = await call('POST', `/tasks/${task.id}/submissions`, {
+        token: omar,
+        body: { link: 'https://github.com/omar/x' },
+      });
+      const { id } = sent.data.submission;
+      await call('PATCH', `/admin/submissions/${id}`, { token: admin, body: { status: 'approved' } });
+    }
+    expect(await current()).toEqual([]);
+    expect((await call('GET', '/me/certificates', { token: omar })).data.next).toMatchObject({
+      level,
+      stepsDone: done.length,
+      stepsTotal: steps.length,
+      tasksApproved: 2,
+      tasksTotal: 2,
+    });
+
+    // The last step gives it, and the bell leads to it.
+    let last;
+    for (const { id } of mine.steps.filter((s) => !done.includes(s.id))) {
+      const answer = steps.find((s) => s.id === id).check.answer;
+      last = await call('PUT', `/me/plan/steps/${id}`, { token: omar, body: { done: true, answer } });
+    }
+    const [certificate] = await current();
+    expect(last.data.certificate.code).toBe(certificate.code);
+    expect((await call('GET', '/notifications', { token: omar })).data.items[0]).toMatchObject({
+      kind: 'certificate',
+      certificate: certificate.code,
+      about: track.short,
+    });
+
+    // Anyone can check it; the projects show only when the student wants that.
+    const check = async (code) => (await call('GET', `/certificates/${encodeURIComponent(code)}`)).data;
+    expect((await check(certificate.code.toLowerCase())).certificate).toMatchObject({ valid: true, projects: null });
+    await call('PATCH', `/me/certificates/${certificate.code}`, { token: omar, body: { showWork: true } });
+    expect((await check(certificate.code)).certificate.projects).toHaveLength(2);
+    expect((await check('SKM-2222-2222')).error.code).toBe('UNKNOWN_CERTIFICATE');
+
+    const [task] = (await plan()).tasks.filter((t) => t.level === level);
+    const review = (status) =>
+      call('PATCH', `/admin/submissions/${task.submission.id}`, { token: admin, body: { status } });
+    await review('needs_revision');
+    expect((await check(certificate.code)).certificate).toEqual({ code: certificate.code, valid: false });
+    expect((await plan()).certificate).toBeNull();
+    await review('approved');
+    expect((await plan()).certificate).toMatchObject({ code: certificate.code, withdrawn: false });
   });
 
   it('signs out other sessions when the password changes', async () => {

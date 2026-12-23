@@ -67,7 +67,7 @@ export default function Plan() {
   // then shows what the server says is done.
   const save = async (step, done, answer) => {
     const d = await api(`/me/plan/steps/${step.id}`, { method: 'PUT', body: { done, answer, level: step.level } });
-    plan.setData((p) => ({ ...p, done: d.done, reviewDone: d.reviewDone }));
+    plan.setData((p) => ({ ...p, done: d.done, reviewDone: d.reviewDone, certificate: d.certificate }));
     return d;
   };
 
@@ -88,7 +88,7 @@ export default function Plan() {
   }
   if (plan.error) return <ErrorState error={plan.error} onRetry={plan.reload} />;
 
-  const { track, level, plan: p, review, tasks, resources } = plan.data;
+  const { track, level, plan: p, review, certificate, tasks, resources } = plan.data;
   const levelTasks = tasks.filter((task) => task.recommended);
   const done = new Set(plan.data.done);
   const left = p.steps.filter((step) => !done.has(step.id));
@@ -96,8 +96,6 @@ export default function Plan() {
   const hoursLeft = left.reduce((sum, step) => sum + step.hours, 0);
   const finished = left.length === 0;
   const approvedCount = levelTasks.filter((task) => task.submission?.status === 'approved').length;
-  // The server checks the same rule before showing the certificate.
-  const earned = finished && approvedCount === levelTasks.length;
 
   return (
     <div className="page" style={{ '--track-base': track.color }}>
@@ -176,10 +174,10 @@ export default function Plan() {
             <h2 id="cert-title" className="panel__title">
               {t('certificate.panelTitle')}
             </h2>
-            {earned ? (
+            {certificate ? (
               <>
                 <p>{t('certificate.panelReady')}</p>
-                <Link to="/certificate" className="btn btn--primary btn--small">
+                <Link to={`/certificate?code=${certificate.code}`} className="btn btn--primary btn--small">
                   {t('certificate.open')}
                 </Link>
               </>

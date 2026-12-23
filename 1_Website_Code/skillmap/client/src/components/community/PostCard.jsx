@@ -3,6 +3,7 @@ import { Link, useHref, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../api.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
 import { textDir } from '../../i18n/textDir.js';
+import { useCopyLink } from '../../hooks.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import Markdown from '../Markdown.jsx';
 import { Attachments, AuthorLine, CommentIcon, HeartIcon, KindBadge, TagList } from './parts.jsx';
@@ -53,21 +54,11 @@ function LikeButton({ post, onChange }) {
 function ShareButton({ id }) {
   const { t } = useLang();
   const href = useHref(`/community/${id}`);
-  const [copied, setCopied] = useState(false);
-  const share = async () => {
-    const url = new URL(href, window.location.href).href;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      window.prompt(t('community.copyLink'), url);
-    }
-  };
+  const [copied, copy] = useCopyLink();
   return (
-    <button type="button" className="action" onClick={share}>
+    <button type="button" className="action" onClick={() => copy(new URL(href, window.location.href).href)}>
       <ShareIcon />
-      <span role="status">{copied ? t('community.linkCopied') : t('community.share')}</span>
+      <span role="status">{copied ? t('common.linkCopied') : t('community.share')}</span>
     </button>
   );
 }

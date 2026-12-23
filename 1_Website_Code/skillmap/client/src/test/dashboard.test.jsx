@@ -101,6 +101,34 @@ describe('Dashboard next step', () => {
     expect(within(card).getByText('0 of 2 tasks approved')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'Open the task' })).toHaveAttribute('href', '/tasks#fe-t1');
   });
+
+  it('counts the plan and tasks of the level, and ends the journey with the certificate', async () => {
+    const plan = { stepsDone: 4, stepsTotal: 4, tasksTotal: 2, tasksApproved: 1, nextTask: null };
+    const level = { ...base, levelResults: { frontend: { level: 'beginner' } } };
+    const station = (name) =>
+      within(screen.getByRole('region', { name: 'Your journey' }))
+        .getByText(name)
+        .closest('li');
+    renderDashboard({ ...level, plan });
+    await nextCard();
+    expect(station('Plan')).toHaveClass('is-done');
+    expect(station('Tasks')).toHaveTextContent('1/2');
+    expect(station('Tasks')).toHaveAttribute('aria-current', 'step');
+    expect(station('Certificate')).toHaveClass('is-todo');
+    cleanup();
+
+    renderDashboard({
+      ...level,
+      plan: { ...plan, tasksApproved: 2 },
+      certificates: [{ code: 'SKM-7K4Q-M2XD', track: 'frontend', level: 'beginner', withdrawn: false }],
+    });
+    const card = await nextCard();
+    expect(station('Certificate')).toHaveClass('is-done');
+    expect(within(card).getByRole('link', { name: 'Show your certificate' })).toHaveAttribute(
+      'href',
+      '/certificate?code=SKM-7K4Q-M2XD'
+    );
+  });
 });
 
 describe('Loading skeleton', () => {

@@ -103,13 +103,17 @@ const OVERFLOW = svg(
   460
 );
 
-/** What later versions of the demo added: the bell, the reports, the AI's numbers and "explain your code". */
+/** The version of the saved data; server.js brings older ones up to it. */
+export const VERSION = 4;
+
+/** What later versions added: the bell, the reports, the AI's numbers, "explain your code" and the certificates. */
 export const emptyExtras = () => ({
   notifications: [],
   questionReports: [],
   contentReports: [],
   aiCalls: [],
   explainKeys: {},
+  certificates: [],
 });
 
 const PICTURES = { portfolio: PORTFOLIO, dashboard: DASHBOARD, overflow: OVERFLOW };
@@ -206,7 +210,15 @@ function seedReport(db) {
 }
 
 export function seedDemo() {
-  const db = { version: 3, seq: 0, users: [], trackResults: [], levelResults: [], submissions: [], ...emptyExtras() };
+  const db = {
+    version: VERSION,
+    seq: 0,
+    users: [],
+    trackResults: [],
+    levelResults: [],
+    submissions: [],
+    ...emptyExtras(),
+  };
   const id = () => `s${(db.seq += 1).toString(36)}`;
   const start = Date.now() - 20 * DAY;
 

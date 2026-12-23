@@ -356,6 +356,23 @@ CREATE TABLE IF NOT EXISTS submission_files (
 UPDATE submissions s SET code_source = 'upload'
 WHERE code_source IS NULL AND EXISTS (SELECT 1 FROM submission_files f WHERE f.submission_id = s.id);
 
+-- A certificate for finishing a level: every step of its plan and every task
+-- of the level. It stays when the student moves on to the next level. The code
+-- is random, so it can't be guessed; whoever has it (or scans the QR code on
+-- the certificate) can check it on a public page. If the supervisor takes back
+-- the approval of a task it was given for, it is withdrawn (revoked_at) until
+-- the task is approved again.
+CREATE TABLE IF NOT EXISTS certificates (
+  code         VARCHAR(20) PRIMARY KEY,
+  user_id      INTEGER     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  track_id     VARCHAR(20) NOT NULL REFERENCES tracks (id),
+  level        VARCHAR(20) NOT NULL REFERENCES levels (id),
+  completed_at TIMESTAMPTZ NOT NULL,                   -- the last step or approval it needed
+  show_work    BOOLEAN     NOT NULL DEFAULT FALSE,     -- the student lets the public page list the approved tasks
+  revoked_at   TIMESTAMPTZ,
+  UNIQUE (user_id, track_id, level)
+);
+
 -- =====================================================================
 -- 3. Community
 -- =====================================================================
@@ -605,9 +622,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   id            SERIAL       PRIMARY KEY,
   user_id       INTEGER      NOT NULL REFERENCES users (id) ON DELETE CASCADE,   -- who gets it
   actor_id      INTEGER      REFERENCES users (id) ON DELETE CASCADE,            -- who did it
-  kind          VARCHAR(20)  NOT NULL CHECK (kind IN
-                  ('comment', 'reply', 'answer', 'like', 'task_review',
-                   'report_accepted', 'report_rejected', 'post_removed', 'comment_removed')),
+  kind          VARCHAR(20)  NOT NULL,
   post_id       INTEGER      REFERENCES posts (id) ON DELETE CASCADE,
   comment_id    INTEGER      REFERENCES comments (id) ON DELETE CASCADE,
   submission_id INTEGER      REFERENCES submissions (id) ON DELETE CASCADE,
@@ -617,6 +632,12 @@ CREATE TABLE IF NOT EXISTS notifications (
   created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, created_at DESC);
+ALTER TABLE notifications
+  ADD COLUMN IF NOT EXISTS certificate_code VARCHAR(20) REFERENCES certificates (code) ON DELETE CASCADE,
+  DROP CONSTRAINT IF EXISTS notifications_kind_check,
+  ADD CONSTRAINT notifications_kind_check CHECK (kind IN
+    ('comment', 'reply', 'answer', 'like', 'task_review', 'certificate',
+     'report_accepted', 'report_rejected', 'post_removed', 'comment_removed'));
 
 -- =====================================================================
 -- Views and triggers

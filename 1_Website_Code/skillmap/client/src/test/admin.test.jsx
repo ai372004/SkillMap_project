@@ -17,7 +17,7 @@ const STATS = {
     ['uiux', 'frontend', 'backend', 'data'].map((t) => [t, { beginner: 1, intermediate: 1, advanced: 0 }])
   ),
   submissions: { total: 4, pending: 1, approved: 2, needs_revision: 1 },
-  funnel: { registered: 10, trackQuiz: 9, levelTest: 7, submitted: 3, approved: 2 },
+  funnel: { registered: 10, trackQuiz: 9, levelTest: 7, submitted: 3, approved: 2, certified: 1 },
   quiet: 2,
 };
 const TRACKS = ['uiux', 'frontend', 'backend', 'data'].map((id) => ({
@@ -77,7 +77,7 @@ describe('Admin overview', () => {
       </MemoryRouter>
     );
     const funnel = (await screen.findByRole('heading', { name: 'Where do students stop?' })).closest('section');
-    expect(within(funnel).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(funnel).getAllByRole('listitem')).toHaveLength(6);
     expect(within(funnel).getByText('70% of sign-ups')).toBeInTheDocument();
     expect(funnel).toHaveTextContent(
       'The biggest drop is between “Finished the level test” and “Submitted a task”: 4 fewer.'

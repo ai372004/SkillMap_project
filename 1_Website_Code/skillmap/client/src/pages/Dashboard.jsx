@@ -84,6 +84,7 @@ export default function Dashboard() {
     return <ErrorState error={progress.error || tracks.error} onRetry={progress.reload} />;
 
   const { user, trackResult, levelResults, levelHistory = [], submissions, summary, badges, plan } = progress.data;
+  const { certificates = [] } = progress.data;
   const firstName = user.name.split(' ')[0];
   if (!trackResult && !user.chosenTrack) {
     return <Welcome name={firstName} resume={hasProgress(progressKey(me?.id, 'track-quiz'))} />;
@@ -92,22 +93,42 @@ export default function Dashboard() {
   const level = track ? levelResults[track.id] : null;
   const history = track ? levelHistory.filter((r) => r.track === track.id) : [];
   const trackSubs = submissions.filter((s) => s.track === user.chosenTrack);
+  const certificate =
+    level && certificates.find((c) => c.track === track.id && c.level === level.level && !c.withdrawn);
+  // The plan and the tasks of the level are done when all of them are.
+  const planDone = !!plan && plan.stepsDone === plan.stepsTotal;
+  const tasksDone = !!plan && plan.tasksApproved === plan.tasksTotal;
 
   const stations = [
     { key: 'quiz', done: !!trackResult, to: trackResult ? '/track-result' : '/track-quiz' },
-    { key: 'track', done: !!track, value: track ? pick(track.short) : null, to: '/track-result' },
+    {
+      key: 'track',
+      done: !!track,
+      value: track ? pick(track.short) : null,
+      to: trackResult ? '/track-result' : null,
+    },
     {
       key: 'level',
       done: !!level,
       value: level ? t(`levels.${level.level}`) : null,
-      to: track ? `/level-result/${track.id}` : null,
+      to: track ? `/${level ? 'level-result' : 'level-test'}/${track.id}` : null,
     },
-    { key: 'plan', done: !!level, to: '/plan' },
+    {
+      key: 'plan',
+      done: planDone,
+      value: plan ? `${plan.stepsDone}/${plan.stepsTotal}` : null,
+      to: level ? '/plan' : null,
+    },
     {
       key: 'tasks',
-      done: trackSubs.some((s) => s.status === 'approved'),
-      value: trackSubs.length ? `${trackSubs.length}/6` : null,
-      to: '/tasks',
+      done: tasksDone,
+      value: plan ? `${plan.tasksApproved}/${plan.tasksTotal}` : null,
+      to: level ? '/tasks' : null,
+    },
+    {
+      key: 'certificate',
+      done: !!certificate || (planDone && tasksDone),
+      to: level ? '/certificate' : null,
     },
   ];
 
@@ -144,6 +165,14 @@ export default function Dashboard() {
       icon: 'steps',
       text: t('dashboard.tasksMeta', { n: plan?.tasksApproved ?? 0, total: plan?.tasksTotal ?? 0 }),
     };
+    if (certificate || (planDone && tasksDone)) {
+      return {
+        text: t('dashboard.finishedText', { track: pick(track.short), level: levelName }),
+        label: t('certificate.open'),
+        to: certificate ? `/certificate?code=${certificate.code}` : '/certificate',
+        meta: null,
+      };
+    }
     const task = plan?.nextTask;
     if (task?.status === 'needs_revision') {
       return {

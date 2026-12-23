@@ -108,6 +108,8 @@ export function addOversightRoutes({ route, paging, pageInfo, latestResult, leve
           const report = db.questionReports.find((r) => r.id === n.report);
           const result = report && db.levelResults.find((r) => r.id === report.result);
           const question = result && questionsOf(result).find((q) => q.id === report.question);
+          const certificate = db.certificates.find((c) => c.code === n.certificate);
+          const certified = certificate && getTrack(certificate.track).short;
           const post = db.posts.find((p) => p.id === n.post);
           const actor = db.users.find((u) => u.id === n.actor);
           return {
@@ -116,11 +118,12 @@ export function addOversightRoutes({ route, paging, pageInfo, latestResult, leve
             actor: actor ? { id: actor.id, name: actor.name, role: actor.role } : null,
             postId: post?.id ?? null,
             commentId: n.comment ?? null,
-            about: (sub && findTask(sub.taskId)?.title) ?? question?.q ?? post?.title ?? n.text,
+            about: (sub && findTask(sub.taskId)?.title) ?? question?.q ?? certified ?? post?.title ?? n.text,
             taskId: sub?.taskId ?? null,
             status: sub?.status ?? null,
             track: result?.track ?? null,
             attempt: result?.id ?? null,
+            certificate: certificate?.code ?? null,
             read: !!n.readAt,
             createdAt: n.createdAt,
           };

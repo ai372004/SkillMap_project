@@ -162,6 +162,9 @@ export default function Layout() {
 
       <footer className="footer">
         <p>{t('common.footer')}</p>
+        <Link to="/verify" className="text-link">
+          {t('verify.link')}
+        </Link>
         {installPrompt && (
           <button type="button" className="btn btn--ghost btn--small footer__install" onClick={install}>
             {t('common.install')}

@@ -26,7 +26,6 @@ import {
 } from '../../server/src/services/scoring.js';
 import { computeBadges } from '../../server/src/services/badges.js';
 import {
-  certificateStatus,
   hardestTopics,
   personalPlan,
   planSnapshot,
@@ -51,9 +50,10 @@ import { askChecked, costOf } from '../../server/src/ai/anthropic.js';
 import { readCodeFiles } from '../../server/src/services/codeFiles.js';
 import { parseGithubUrl, readGithubCode } from '../../server/src/services/github.js';
 import { HttpError, badRequest, conflict, notFound, unauthorized } from '../../server/src/utils/httpError.js';
-import { emptyExtras, seedCommunity, seedDemo } from './seed.js';
+import { VERSION, emptyExtras, seedCommunity, seedDemo } from './seed.js';
 import { demoAi, demoKey, onAiCall, setDemoKey } from './ai.js';
 import { addOversightRoutes, notify, reviewOf } from './oversight.js';
+import { addCertificateRoutes, awardCertificate, certificateAfterReview, certificatesOf } from './certificates.js';
 
 const VARIANT = [import.meta.env.VITE_DEMO_TRACKS, import.meta.env.VITE_DEMO_GUEST && 'guest']
   .filter(Boolean)
@@ -72,8 +72,8 @@ function load() {
   if (memory) return memory;
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved?.version === 1 || saved?.version === 2) upgrade(saved);
-    if (saved?.version === 3) {
+    if (saved?.version >= 1 && saved.version < VERSION) upgrade(saved);
+    if (saved?.version === VERSION) {
       memory = saved;
       dropWaitingUploads(memory); // a page load ends whatever was being written
       save();
@@ -89,7 +89,7 @@ function load() {
 
 // Saved by an earlier version of the demo: keeps the progress and adds the rest.
 function upgrade(db) {
-  Object.assign(db, emptyExtras());
+  for (const [key, empty] of Object.entries(emptyExtras())) db[key] ??= empty;
   if (db.version === 1) seedCommunity(db);
   const own = (kind, list) => {
     for (const item of list) {
@@ -99,7 +99,7 @@ function upgrade(db) {
   own('post', db.posts);
   own('comment', db.comments);
   for (const s of db.submissions) if (db.submissionCode[s.id]?.length) s.codeSource ??= 'upload';
-  db.version = 3;
+  db.version = VERSION;
 }
 
 // Files uploaded for a post that was never published only take up room.
@@ -866,6 +866,7 @@ route(
         .sort((x, y) => new Date(x.createdAt) - new Date(y.createdAt)),
       submissions,
       plan: planSummary(user, levels, submissions),
+      certificates: certificatesOf(db, user.id),
       summary: {
         submitted: submissions.length,
         approved: count('approved'),
@@ -898,6 +899,7 @@ route(
       plan: { ...plan, steps: steps.map(publicStep) },
       review: review.map(publicStep),
       ...ticksOf(user, track, levelResult.level),
+      certificate: awardCertificate(db, user, track, levelResult.level),
       tasks: content.tasks.map((t) => ({
         ...t,
         recommended: t.level === levelResult.level,
@@ -905,30 +907,6 @@ route(
       })),
       resources: content.resources,
     };
-  },
-  'user'
-);
-
-// Same rule as the real server: every plan step ticked and every level task approved.
-route(
-  'GET',
-  '/me/certificate',
-  ({ db, user, query }) => {
-    const current = currentPlan(db, user, query);
-    if (current.needs) return { earned: false, needs: current.needs };
-    const { track, levelResult, content, plan, done } = current;
-    const subs = mine(db.submissions, user.id).filter((s) => s.track === track);
-    const { lastApproval, ...status } = certificateStatus({
-      plan,
-      done,
-      tasks: content.tasks,
-      level: levelResult.level,
-      submissions: subs,
-    });
-    const base = { ...status, track: getTrack(track), level: levelResult.level };
-    if (!status.earned) return base;
-    const code = `SKM-${track.slice(0, 2).toUpperCase()}-DEMO-${String(user.id).toUpperCase()}`;
-    return { ...base, name: user.name, completedAt: lastApproval || now(), code };
   },
   'user'
 );
@@ -955,7 +933,9 @@ route(
     }
     user.planDone = (user.planDone || []).filter((k) => k !== key);
     if (body.done) user.planDone.push(key);
-    return { correct: true, explain: body.done ? (step.check?.explain ?? null) : null, ...ticks() };
+    if (body.done && level !== levelResult.level) awardCertificate(db, user, track, level);
+    const certificate = awardCertificate(db, user, track, levelResult.level);
+    return { correct: true, explain: body.done ? (step.check?.explain ?? null) : null, certificate, ...ticks() };
   },
   'user'
 );
@@ -1458,6 +1438,7 @@ route(
         levelTest: reached(db.levelResults),
         submitted: reached(db.submissions),
         approved: reached(db.submissions.filter((s) => s.status === 'approved')),
+        certified: reached(db.certificates.filter((c) => !c.withdrawn)),
       },
       quiet: students.filter((s) => isQuiet(db, s, approved)).length,
       resetRequests: students.filter((s) => s.resetRequestedAt).length,
@@ -1555,6 +1536,7 @@ route(
       trackResults: mine(db.trackResults, student.id).sort(byNewest('createdAt')).map(withoutAnswers),
       levelResults: levels,
       submissions,
+      certificates: certificatesOf(db, student.id),
       plan: planSummary(student, latestLevels(db, student.id), submissions),
       weakTopics: weakTopics(student.chosenTrack, latestTopics(db, student.id, student.chosenTrack)),
     };
@@ -1605,6 +1587,7 @@ route(
       updatedAt: at,
     });
     notify(db, { userId: submission.user, actorId: user.id, kind: 'task_review', submission: submission.id });
+    certificateAfterReview(db, submission);
     return { submission: withAuthor(db, submission) };
   },
   'admin'
@@ -1731,6 +1714,10 @@ route(
   },
   'admin'
 );
+
+// ---------- Certificates ----------
+
+addCertificateRoutes({ route, latestLevels });
 
 // ---------- The bell, reports and the AI check ----------
 

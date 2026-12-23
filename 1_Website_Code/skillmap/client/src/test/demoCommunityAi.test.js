@@ -414,8 +414,9 @@ describe('Offline demo: the bell, reports and limits', () => {
       codeSource: 'upload',
     });
     expect(saved()).toMatchObject({
-      version: 3,
+      version: 4,
       notifications: [],
+      certificates: [],
       questionReports: [],
       contentReports: [],
       aiCalls: [],

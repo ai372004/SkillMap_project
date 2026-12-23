@@ -1,12 +1,15 @@
 // Builds the offline demo: the whole app, an in-browser copy of the API and
 // sample data in ONE html file that opens with a double click (no server, no
 // database). Output: dist-demo/skillmap_Demo.html.   npm run build:demo
+// VITE_DEMO_URL is where the demo is published: QR codes lead there when the
+// demo is opened from a file, so they work on a phone.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const DEMO_URL = process.env.VITE_DEMO_URL || 'https://ai372004.github.io/SkillMap_project/';
 
 // The server's scoring, badge and plan modules read content from disk; in the
 // browser they get the same JSON through demo/content.js instead.
@@ -61,6 +64,7 @@ export default defineConfig({
   base: './',
   mode: 'demo',
   publicDir: false,
+  define: { 'import.meta.env.VITE_DEMO_URL': JSON.stringify(DEMO_URL) },
   plugins: [browserContent(), react(), singleFile()],
   resolve: {
     alias: [{ find: /^@fontsource-variable\/(inter|readex-pro)$/, replacement: here('./demo/empty.css') }],

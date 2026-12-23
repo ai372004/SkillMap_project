@@ -8,6 +8,7 @@ import path from 'node:path';
 import { query } from './db/pool.js';
 import { env } from './config/env.js';
 import authRoutes from './routes/auth.routes.js';
+import certificateRoutes from './routes/certificates.routes.js';
 import contentRoutes from './routes/content.routes.js';
 import studentRoutes from './routes/student.routes.js';
 import adminRoutes from './routes/admin.routes.js';
@@ -68,6 +69,7 @@ export function createApp() {
 
   app.use('/api/auth', authRoutes);
   app.use('/api', contentRoutes);
+  app.use('/api', certificateRoutes);
   app.use('/api/community', communityRoutes);
   app.use('/api/ai', aiRoutes);
   app.use('/api/notifications', notificationRoutes);

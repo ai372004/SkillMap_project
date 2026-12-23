@@ -5,6 +5,7 @@ import * as users from '../db/users.js';
 import * as results from '../db/results.js';
 import * as submissions from '../db/submissions.js';
 import * as planProgress from '../db/planProgress.js';
+import * as certificates from '../db/certificates.js';
 import * as reports from '../db/reports.js';
 import { findTask, getTrack, getTrackContent, isTrack, publicLevelTest, publicStep } from '../content/index.js';
 import { explainTrack, scoreLevelTest, scoreTrackQuiz } from '../services/scoring.js';
@@ -13,12 +14,11 @@ import { getAi } from '../services/ai.js';
 import { readCodeFiles } from '../services/codeFiles.js';
 import { answerAboutCode, askAboutCode } from '../services/codeExplain.js';
 import { reviewSubmission } from '../services/codeReview.js';
-import { env } from '../config/env.js';
 import { badRequest, notFound } from '../utils/httpError.js';
 import { parseId } from '../utils/ids.js';
 import { computeBadges } from '../services/badges.js';
-import { certificateStatus, personalPlan, planSummary, topicScores, weakTopics, withinLevel } from '../services/plan.js';
-import { createHmac } from 'node:crypto';
+import { awardCertificate } from '../services/certificates.js';
+import { personalPlan, planSummary, topicScores, weakTopics, withinLevel } from '../services/plan.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -207,12 +207,13 @@ router.post('/me/notifications/seen', async (req, res) => {
 // ---- Progress and plan ----
 
 router.get('/me/progress', async (req, res) => {
-  const [trackResult, levels, mine, planDone, attempts] = await Promise.all([
+  const [trackResult, levels, mine, planDone, attempts, held] = await Promise.all([
     results.latestTrackResult(req.user.id),
     results.latestLevelResults(req.user.id),
     submissions.forUser(req.user.id),
     planProgress.doneKeys(req.user.id),
     results.levelResultsFor(req.user.id),
+    certificates.forUser(req.user.id),
   ]);
 
   const count = (status) => mine.filter((s) => s.status === status).length;
@@ -227,6 +228,7 @@ router.get('/me/progress', async (req, res) => {
       .reverse(),
     submissions: mine,
     plan: planSummary({ chosenTrack: req.user.chosenTrack, planDone }, levels, mine),
+    certificates: held,
     summary: {
       submitted: mine.length,
       approved: count('approved'),
@@ -271,10 +273,11 @@ router.get('/me/plan', async (req, res) => {
   if (current.needs) return res.json({ needs: current.needs, track: current.track ? getTrack(current.track) : null });
   const { track, levelResult, content, plan } = current;
   const { level } = levelResult;
-  const [mine, topics, ticks] = await Promise.all([
+  const [mine, topics, ticks, certificate] = await Promise.all([
     submissions.forUser(req.user.id, { track }),
     results.topicScores(levelResult.id),
     ticksOf(req.user.id, track, level),
+    awardCertificate(req.user.id, track, level),
   ]);
   const byTask = Object.fromEntries(mine.map((s) => [s.taskId, s]));
   const { steps, review } = personalPlan(track, level, topics);
@@ -286,28 +289,10 @@ router.get('/me/plan', async (req, res) => {
     plan: { ...plan, steps: steps.map(publicStep) },
     review: review.map(publicStep),
     ...ticks,
+    certificate, // of this level, or null until it is earned
     tasks: content.tasks.map((t) => ({ ...t, recommended: t.level === level, submission: byTask[t.id] || null })),
     resources: content.resources,
   });
-});
-
-// The certificate for the current level: earned once every step of the plan
-// is ticked and every task of the level is approved. Until then it says what
-// is left. The code is signed with the server secret, so it can't be made up.
-router.get('/me/certificate', async (req, res) => {
-  const current = await currentPlan(req);
-  if (current.needs) return res.json({ earned: false, needs: current.needs });
-  const { track, levelResult, content, plan, done } = current;
-  const mine = await submissions.forUser(req.user.id, { track });
-  const { lastApproval, ...status } = certificateStatus({ plan, done, tasks: content.tasks, level: levelResult.level, submissions: mine });
-  const base = { ...status, track: getTrack(track), level: levelResult.level };
-  if (!status.earned) return res.json(base);
-
-  const lastStep = await planProgress.lastDoneAt(req.user.id, track, levelResult.level);
-  const completedAt = new Date(Math.max(new Date(lastStep || 0).getTime(), lastApproval?.getTime() || 0));
-  const sign = createHmac('sha256', env.jwtSecret).update(`${req.user.id}:${track}:${levelResult.level}`).digest('hex');
-  const code = `SKM-${track.slice(0, 2).toUpperCase()}-${String(req.user.id).padStart(4, '0')}-${sign.slice(0, 6).toUpperCase()}`;
-  res.json({ ...base, name: req.user.name, completedAt, code });
 });
 
 // Ticks a plan step on or off. A step is ticked by answering its check
@@ -336,7 +321,10 @@ router.put('/me/plan/steps/:stepId', async (req, res) => {
     }
   }
   await planProgress.setStep(req.user.id, track, level, step.id, done);
-  res.json({ correct: true, explain: done ? (step.check?.explain ?? null) : null, ...(await ticks()) });
+  // It may be the last thing a certificate needed, also one of a lower level.
+  if (done && level !== levelResult.level) await awardCertificate(req.user.id, track, level);
+  const certificate = await awardCertificate(req.user.id, track, levelResult.level);
+  res.json({ correct: true, explain: done ? (step.check?.explain ?? null) : null, certificate, ...(await ticks()) });
 });
 
 export default router;

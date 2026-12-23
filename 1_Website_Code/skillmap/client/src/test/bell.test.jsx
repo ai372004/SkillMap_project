@@ -60,6 +60,7 @@ describe('Notifications', () => {
         item(2, 'task_review', { taskId: 'fe-t1', status: 'approved', about: about('Landing page') }),
         item(3, 'report_accepted', { track: 'data', attempt: 44, about: about('What is a mean?') }),
         item(4, 'post_removed', { about: 'Old post', read: true }),
+        item(5, 'certificate', { actor: null, certificate: 'SKM-7K4Q-M2XD', about: about('Front-end'), read: true }),
       ],
     };
     show();
@@ -74,6 +75,7 @@ describe('Notifications', () => {
       '/level-result/data?attempt=44'
     );
     expect(link('Your post “Old post” was removed by a supervisor')).toBeNull();
+    expect(link('Your Front-end certificate is ready')).toHaveAttribute('href', '/certificate?code=SKM-7K4Q-M2XD');
     expect(list.querySelectorAll('li.is-new')).toHaveLength(3);
 
     // Opening it marks what it shows as read, up to the newest one.

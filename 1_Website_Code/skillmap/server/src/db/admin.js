@@ -26,6 +26,8 @@ export async function overview() {
              count(*) FILTER (WHERE EXISTS (SELECT 1 FROM submissions s WHERE s.user_id = u.id))::int AS submitted,
              count(*) FILTER (WHERE EXISTS (SELECT 1 FROM submissions s
                                            WHERE s.user_id = u.id AND s.status = 'approved'))::int AS approved,
+             count(*) FILTER (WHERE EXISTS (SELECT 1 FROM certificates c
+                                           WHERE c.user_id = u.id AND c.revoked_at IS NULL))::int AS certified,
              count(*) FILTER (WHERE ${QUIET})::int AS quiet,
              count(*) FILTER (WHERE u.reset_requested_at IS NOT NULL)::int AS reset_requests
       FROM users u WHERE u.role = 'student'`),

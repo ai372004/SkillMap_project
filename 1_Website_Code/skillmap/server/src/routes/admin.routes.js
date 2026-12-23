@@ -7,6 +7,7 @@ import * as users from '../db/users.js';
 import * as results from '../db/results.js';
 import * as submissions from '../db/submissions.js';
 import * as planProgress from '../db/planProgress.js';
+import * as certificates from '../db/certificates.js';
 import * as admin from '../db/admin.js';
 import * as community from '../db/community.js';
 import * as aiData from '../db/ai.js';
@@ -14,6 +15,7 @@ import { getAi } from '../services/ai.js';
 import { costOf } from '../ai/anthropic.js';
 import { TRACK_IDS, TRACKS, isTrack } from '../content/index.js';
 import { computeBadges } from '../services/badges.js';
+import { awardCertificate } from '../services/certificates.js';
 import { hardestTopics, planSummary, weakTopics } from '../services/plan.js';
 import { toCsv } from '../utils/csv.js';
 import { parseId } from '../utils/ids.js';
@@ -56,6 +58,7 @@ router.get('/stats', async (_req, res) => {
       levelTest: s.students.level_test,
       submitted: s.students.submitted,
       approved: s.students.approved,
+      certified: s.students.certified,
     },
     quiet: s.students.quiet,
     resetRequests: s.students.reset_requests,
@@ -83,11 +86,12 @@ router.get('/students/:id', async (req, res) => {
   const student = await users.findById(id);
   if (!student) throw notFound('UNKNOWN_STUDENT', 'Student not found');
 
-  const [trackResults, levelResults, subs, planDone] = await Promise.all([
+  const [trackResults, levelResults, subs, planDone, held] = await Promise.all([
     results.trackResultsFor(id),
     results.levelResultsFor(id),
     submissions.forUser(id),
     planProgress.doneKeys(id),
+    certificates.forUser(id),
   ]);
   const latestByTrack = {};
   for (const r of levelResults) latestByTrack[r.track] ??= r;
@@ -98,6 +102,7 @@ router.get('/students/:id', async (req, res) => {
     trackResults,
     levelResults,
     submissions: subs,
+    certificates: held,
     plan: planSummary({ chosenTrack: student.chosenTrack, planDone }, latestByTrack, subs),
     // What they got wrong in their latest level test, to talk about with them.
     weakTopics: current ? weakTopics(current.track, await results.topicScores(current.id)) : [],
@@ -128,6 +133,8 @@ router.patch('/submissions/:id', async (req, res) => {
 
   const submission = await submissions.review(id, { status, feedback, reviewerId: req.user.id });
   if (!submission) throw notFound('UNKNOWN_SUBMISSION', 'Submission not found');
+  // It may be the last approval a certificate needed.
+  if (status === 'approved') await awardCertificate(submission.user.id, submission.track, submission.level);
   res.json({ submission });
 });
 

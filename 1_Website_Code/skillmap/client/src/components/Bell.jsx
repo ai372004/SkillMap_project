@@ -6,18 +6,29 @@ import { useTimeAgo } from '../hooks.js';
 import { Avatar } from './community/parts.jsx';
 
 // The bell in the top bar: comments, replies, likes, accepted answers,
-// reviewed tasks and the outcome of reports. Checked on every page change and
+// reviewed tasks, certificates and the outcome of reports. Checked on every page change and
 // when the tab gets the focus again. Opening it marks what it shows as read.
 
 // Where a notification leads (nothing for a removed post).
 function linkOf(n) {
   if (n.kind === 'task_review') return `/tasks#${n.taskId}`;
+  if (n.kind === 'certificate') return `/certificate?code=${n.certificate}`;
   if (n.kind === 'report_accepted' || n.kind === 'report_rejected') {
     return `/level-result/${n.track}?attempt=${n.attempt}`;
   }
   if (!n.postId) return null;
   return `/community/${n.postId}${n.commentId ? `#comment-${n.commentId}` : ''}`;
 }
+
+// A certificate comes from the platform, not from a person.
+const CertificateMark = () => (
+  <span className="avatar avatar--sm bell__certificate" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="18" height="18" focusable="false">
+      <circle cx="12" cy="9" r="6" />
+      <path d="M8.5 14L7 21.5l5-2.6 5 2.6L15.5 14M9.6 9.2l1.7 1.7 3.2-3.5" />
+    </svg>
+  </span>
+);
 
 // An Arabic name in an English sentence (or the other way round) keeps its own
 // direction and leaves the words around it in order.
@@ -127,7 +138,11 @@ export default function Bell() {
                 const to = linkOf(n);
                 const body = (
                   <>
-                    <Avatar name={n.actor?.name} id={n.actor?.id ?? 0} size="sm" />
+                    {n.kind === 'certificate' ? (
+                      <CertificateMark />
+                    ) : (
+                      <Avatar name={n.actor?.name} id={n.actor?.id ?? 0} size="sm" />
+                    )}
                     <span className="bell__text">
                       <span>{textOf(n)}</span>
                       <time dateTime={new Date(n.createdAt).toISOString()}>{timeAgo(n.createdAt)}</time>

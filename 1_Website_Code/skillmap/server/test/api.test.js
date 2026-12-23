@@ -368,7 +368,7 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
       assert.ok(topic.track === 'data' && topic.title.ar && topic.wrong > 0 && topic.total >= 3, JSON.stringify(topic));
     }
     // Where students are on the journey: Sara has submitted but nothing is approved yet.
-    assert.deepEqual(stats.body.funnel, { registered: 1, trackQuiz: 1, levelTest: 1, submitted: 1, approved: 0 });
+    assert.deepEqual(stats.body.funnel, { registered: 1, trackQuiz: 1, levelTest: 1, submitted: 1, approved: 0, certified: 0 });
     assert.equal(stats.body.quiet, 0);
 
     const list = await request(app).get('/api/admin/students?search=sara').set('Authorization', `Bearer ${adminToken}`).expect(200);
@@ -528,7 +528,7 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     const after = (await request(app).get('/api/admin/stats').set(auth).expect(200)).body.funnel;
     assert.deepEqual(
       Object.fromEntries(Object.keys(before).map((k) => [k, after[k] - before[k]])),
-      { registered: 10, trackQuiz: 8, levelTest: 6, submitted: 3, approved: 1 }
+      { registered: 10, trackQuiz: 8, levelTest: 6, submitted: 3, approved: 1, certified: 0 }
     );
     // They sign in like real students, and find replies to their posts in the bell.
     const omar = await request(app).post('/api/auth/login').send({ email: 'omar@example.com', password: 'student123' }).expect(200);
@@ -547,13 +547,17 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     assert.equal(left.rows[0].n, 0);
   });
 
-  test('the certificate is earned with every plan step ticked and every level task approved', async () => {
+  test('a certificate is given when the work is done, checked in public, and withdrawn with an approval', async () => {
     const reg = await request(app).post('/api/auth/register').send({ name: 'Nada Cert', email: 'nada.cert@example.com', password: 'secret123' }).expect(201);
     const me = { Authorization: `Bearer ${reg.body.token}` };
     const admin = { Authorization: `Bearer ${adminToken}` };
-    assert.equal((await request(app).get('/api/me/certificate').set(me).expect(200)).body.needs, 'track');
+    const mine = async () => (await request(app).get('/api/me/certificates').set(me).expect(200)).body;
+    const bell = async () => (await request(app).get('/api/notifications').set(me).expect(200)).body.items.filter((n) => n.kind === 'certificate');
+    const review = (id, status) => request(app).patch(`/api/admin/submissions/${id}`).set(admin).send({ status, feedback: 'Seen' }).expect(200);
+    assert.deepEqual(await mine(), { name: 'Nada Cert', certificates: [], next: { needs: 'track' } });
 
     await request(app).put('/api/me/track').set(me).send({ track: 'frontend' }).expect(200);
+    assert.deepEqual((await mine()).next, { needs: 'level' });
     const served = (await request(app).get('/api/tracks/frontend/level-test').set(me).expect(200)).body.questions;
     const bank = content.getTrackContent('frontend').levelTest;
     const answers = Object.fromEntries(served.map((q) => [q.id, bank.find((b) => b.id === q.id).options.find((o) => o.id !== bank.find((b) => b.id === q.id).answer).id]));
@@ -561,29 +565,78 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     assert.equal(level, 'beginner');
 
     const plan = content.getTrackContent('frontend').plans.beginner;
-    for (const step of plan.steps) await request(app).put(`/api/me/plan/steps/${step.id}`).set(me).send({ done: true, answer: step.check.answer }).expect(200);
+    for (const step of plan.steps) {
+      const saved = await request(app).put(`/api/me/plan/steps/${step.id}`).set(me).send({ done: true, answer: step.check.answer }).expect(200);
+      assert.equal(saved.body.certificate, null, 'the tasks are still missing');
+    }
     const tasks = content.getTrackContent('frontend').tasks.filter((t) => t.level === 'beginner');
     const ids = [];
     for (const task of tasks) {
       const sent = await request(app).post(`/api/tasks/${task.id}/submissions`).set(me).send({ link: `https://github.com/nada/${task.id}` }).expect(201);
       ids.push(sent.body.submission.id);
     }
-    const waiting = (await request(app).get('/api/me/certificate').set(me).expect(200)).body;
+    await review(ids[0], 'approved');
+    const waiting = await mine();
+    assert.deepEqual(waiting.certificates, []);
     assert.deepEqual(
-      { earned: waiting.earned, stepsDone: waiting.stepsDone, tasksApproved: waiting.tasksApproved, tasksTotal: waiting.tasksTotal },
-      { earned: false, stepsDone: plan.steps.length, tasksApproved: 0, tasksTotal: 2 }
+      { ...waiting.next, track: waiting.next.track.id },
+      { track: 'frontend', level: 'beginner', stepsDone: plan.steps.length, stepsTotal: plan.steps.length, tasksApproved: 1, tasksTotal: 2 }
     );
-    assert.equal(waiting.code, undefined);
+    assert.deepEqual(await bell(), []);
 
-    for (const id of ids) await request(app).patch(`/api/admin/submissions/${id}`).set(admin).send({ status: 'approved', feedback: 'Good' }).expect(200);
-    const cert = (await request(app).get('/api/me/certificate').set(me).expect(200)).body;
-    assert.equal(cert.earned, true);
-    assert.equal(cert.name, 'Nada Cert');
-    assert.equal(cert.track.id, 'frontend');
-    assert.equal(cert.level, 'beginner');
-    assert.match(cert.code, /^SKM-FR-\d{4}-[0-9A-F]{6}$/);
-    assert.ok(new Date(cert.completedAt) <= new Date());
+    // The last approval gives the certificate at once, and the bell says so.
+    await review(ids[1], 'approved');
+    const [told] = await bell();
+    assert.equal(told.about.en, 'Front-end');
+    const earned = await mine();
+    assert.equal(earned.next, null);
+    const [certificate] = earned.certificates;
+    assert.match(certificate.code, /^SKM-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
+    assert.equal(told.certificate, certificate.code);
+    assert.ok(new Date(certificate.completedAt) <= new Date());
+    const shown = (await request(app).get('/api/me/plan').set(me).expect(200)).body;
+    assert.equal(shown.certificate.code, certificate.code);
+
+    // Anyone can check it, without an account and however the number is typed.
+    const typed = certificate.code.toLowerCase().replaceAll('-', ' ');
+    const page = async (code = certificate.code) => (await request(app).get(`/api/certificates/${encodeURIComponent(code)}`).expect(200)).body.certificate;
+    const checked = await page(typed);
+    assert.deepEqual(
+      { ...checked, track: checked.track.id },
+      { code: certificate.code, valid: true, name: 'Nada Cert', track: 'frontend', level: 'beginner', completedAt: certificate.completedAt, projects: null }
+    );
+    for (const wrong of ['SKM-2222-2222', 'hello', "' OR 1=1 --"]) {
+      const none = await request(app).get(`/api/certificates/${encodeURIComponent(wrong)}`).expect(404);
+      assert.equal(none.body.error.code, 'UNKNOWN_CERTIFICATE');
+    }
+
+    // The approved tasks are listed only while the student wants that.
+    const mineUrl = `/api/me/certificates/${certificate.code}`;
+    await request(app).patch(mineUrl).set(me).send({ showWork: 'yes' }).expect(400);
+    await request(app).patch(mineUrl).set(admin).send({ showWork: true }).expect(404);
+    await request(app).patch(mineUrl).send({ showWork: true }).expect(401);
+    await request(app).patch(mineUrl).set(me).send({ showWork: true }).expect(200);
+    assert.deepEqual((await page()).projects, tasks.map((t) => ({ title: t.title, link: `https://github.com/nada/${t.id}` })));
+    await request(app).patch(mineUrl).set(me).send({ showWork: false }).expect(200);
+    assert.equal((await page()).projects, null);
+
+    // It stays if a tick is taken back, but not without the approvals; the
+    // same number works again after the next one.
+    await request(app).put(`/api/me/plan/steps/${plan.steps[0].id}`).set(me).send({ done: false }).expect(200);
+    assert.equal((await page()).valid, true);
+    await request(app).put(`/api/me/plan/steps/${plan.steps[0].id}`).set(me).send({ done: true, answer: plan.steps[0].check.answer }).expect(200);
+    await review(ids[0], 'needs_revision');
+    assert.deepEqual(await page(), { code: certificate.code, valid: false });
+    const without = await mine();
+    assert.equal(without.certificates[0].withdrawn, true);
+    assert.equal(without.next.tasksApproved, 1);
+    await review(ids[0], 'approved');
+    assert.equal((await page()).valid, true);
+    assert.equal((await mine()).certificates.length, 1);
+    assert.equal((await bell()).length, 2);
+
     await query('DELETE FROM users WHERE id = $1', [reg.body.user.id]);
+    await request(app).get(`/api/certificates/${certificate.code}`).expect(404);
   });
 
   test('the supervisor edits the content from the dashboard, and the pages use it at once', async () => {

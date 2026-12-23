@@ -3,6 +3,7 @@
 // student's explanation of them (see db/explanations.js).
 import { query, transaction } from './pool.js';
 import { toReview } from './ai.js';
+import { withdraw } from './certificates.js';
 import { explanationsOf } from './explanations.js';
 import { notify } from './notifications.js';
 
@@ -65,6 +66,15 @@ export async function forUser(userId, { track } = {}) {
     [userId, track ?? null]
   );
   return withCode(rows.map(toSubmission));
+}
+
+/** The approved tasks of one level, for its certificate. */
+export async function approvedTasks(userId, track, level) {
+  const { rows } = await query(
+    `SELECT s.task_id, s.reviewed_at ${FROM} WHERE s.user_id = $1 AND t.track_id = $2 AND t.level = $3 AND s.status = 'approved'`,
+    [userId, track, level]
+  );
+  return rows.map((r) => ({ taskId: r.task_id, status: 'approved', reviewedAt: r.reviewed_at }));
 }
 
 /** One submission of a student, or null if it is not theirs. */
@@ -181,7 +191,10 @@ export async function review(id, { status, feedback, reviewerId }) {
        FROM s JOIN tasks t ON t.id = s.task_id JOIN users u ON u.id = s.user_id`,
       [id, status, feedback, reviewerId]
     );
-    if (rows[0]) await notify(db, { userId: rows[0].user_id, actorId: reviewerId, kind: 'task_review', submissionId: id });
+    if (!rows[0]) return null;
+    const { user_id: userId, track_id: track, level } = rows[0];
+    await notify(db, { userId, actorId: reviewerId, kind: 'task_review', submissionId: id });
+    if (status !== 'approved') await withdraw(db, { userId, track, level });
     return rows[0];
   });
   return row ? (await withCode([toSubmission(row)]))[0] : null;

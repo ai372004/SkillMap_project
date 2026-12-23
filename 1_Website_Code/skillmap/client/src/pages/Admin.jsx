@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, apiDownload } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAsync, useTracks } from '../hooks.js';
@@ -24,7 +25,7 @@ const TABS = [
 ];
 const STATUSES = ['pending', 'needs_revision', 'approved'];
 
-const STATIONS = ['registered', 'trackQuiz', 'levelTest', 'submitted', 'approved'];
+const STATIONS = ['registered', 'trackQuiz', 'levelTest', 'submitted', 'approved', 'certified'];
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const isQuiet = (s) => s.approved === 0 && Date.now() - new Date(s.lastSeenAt || s.createdAt).getTime() > WEEK_MS;
 
@@ -370,6 +371,25 @@ function StudentDetails({ id, tracks, onClose }) {
             ))}
           </ul>
           {!details.data.submissions.length && <p className="muted">{t('admin.noStudentSubmissions')}</p>}
+
+          {details.data.certificates.length > 0 && (
+            <>
+              <h3>{t('admin.certificates')}</h3>
+              <ul className="history">
+                {details.data.certificates.map((c) => (
+                  <li key={c.code}>
+                    <span>{formatDate(c.completedAt)}</span>
+                    <TrackChip track={trackById(tracks, c.track)} />
+                    <LevelBadge level={c.level} />
+                    <Link to={`/verify/${c.code}`} dir="ltr">
+                      {c.code}
+                    </Link>
+                    {c.withdrawn && <span className="muted">{t('admin.certificateOnHold')}</span>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
 
           <ResetPassword id={id} />
         </div>

@@ -19,11 +19,12 @@ const Tasks = lazy(() => import('./pages/Tasks.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
 const Certificate = lazy(() => import('./pages/Certificate.jsx'));
+const Verify = lazy(() => import('./pages/Verify.jsx'));
 const Community = lazy(() => import('./pages/Community.jsx'));
 const CommunityPost = lazy(() => import('./pages/CommunityPost.jsx'));
 const CommunityEditor = lazy(() => import('./pages/CommunityEditor.jsx'));
 
-// Pages anyone can open, signed in or not (the community).
+// Pages anyone can open, signed in or not (the community, checking a certificate).
 const publicPage = (element) => <Suspense fallback={<Loading />}>{element}</Suspense>;
 
 const guard = (element, admin) => (
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="tasks" element={guard(<Tasks />)} />
         <Route path="account" element={guard(<Account />)} />
         <Route path="certificate" element={guard(<Certificate />)} />
+        <Route path="verify/:code?" element={publicPage(<Verify />)} />
         <Route path="admin" element={guard(<Admin />, true)} />
         <Route path="community" element={publicPage(<Community />)} />
         <Route path="community/new" element={guard(<CommunityEditor />)} />

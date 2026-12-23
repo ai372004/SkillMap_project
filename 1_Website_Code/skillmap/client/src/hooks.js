@@ -110,6 +110,22 @@ export function useDraft(key) {
   return [draft, change, clear];
 }
 
+/** Copies an address and says so for a moment; where that is blocked, shows it to copy by hand. */
+export function useCopyLink() {
+  const { t } = useLang();
+  const [copied, setCopied] = useState(false);
+  const copy = async (url) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      window.prompt(t('common.copyLink'), url);
+    }
+  };
+  return [copied, copy];
+}
+
 export function useTracks() {
   return useAsync(loadTracks, []);
 }

@@ -16,6 +16,8 @@ const TITLE_KEYS = [
   ['/tasks', 'nav.tasks'],
   ['/account', 'account.title'],
   ['/certificate', 'certificate.title'],
+  ['/verify', 'verify.title'],
+  ['/community', 'nav.community'],
   ['/login', 'auth.loginTitle'],
   ['/forgot-password', 'auth.forgotTitle'],
   ['/register', 'auth.registerTitle'],

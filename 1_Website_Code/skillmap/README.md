@@ -46,12 +46,12 @@ DATABASE_URL_TEST=postgres://postgres:postgres@localhost:5432/skillmap_test npm 
 
 ## قاعدة البيانات (PostgreSQL)
 
-كل الجداول مكتوبة بلغة SQL في ملف واحد: `server/src/db/schema.sql` (35 جدولًا بينها 63 مفتاحًا أجنبيًا، وعرض `latest_level_results`، ومُطلِق يحدّث `updated_at`).
+كل الجداول مكتوبة بلغة SQL في ملف واحد: `server/src/db/schema.sql` (41 جدولًا بينها 74 مفتاحًا أجنبيًا، وعرض `latest_level_results`، ومُطلِق يحدّث `updated_at`).
 
 | المجموعة | الجداول |
 |---|---|
-| المحتوى | `levels`، `tracks`، `track_tools`، `site_texts`، `quiz_questions`، `quiz_options`، `quiz_option_points`، `level_questions`، `level_options`، `tasks`، `plans`، `plan_steps`، `resources` |
-| بيانات المنصة | `users`، `track_results`، `track_result_answers`، `track_result_scores`، `level_results`، `level_result_answers`، `submissions`، `submission_files`، `plan_progress` |
+| المحتوى | `levels`، `tracks`، `track_tools`، `site_texts`، `quiz_questions`، `quiz_options`، `quiz_option_points`، `level_questions`، `level_options`، `tasks`، `plans`، `plan_steps`، `step_lessons`، `step_checks`، `step_check_options`، `resources` |
+| بيانات المنصة | `users`، `track_results`، `track_result_answers`، `track_result_scores`، `level_results`، `level_result_answers`، `submissions`، `submission_files`، `plan_progress`، `certificates` |
 | المجتمع | `posts`، `post_tags`، `post_likes`، `comments`، `attachments` |
 | الذكاء الاصطناعي | `ai_questions`، `ai_question_options`، `code_reviews`، `code_explanations`، `explanation_questions`، `ai_usage`، `ai_calls` |
 | البلاغات والإشعارات | `question_reports`، `content_reports`، `notifications` |
@@ -72,7 +72,7 @@ npm run create-admin # ينشئ حساب المشرف من ADMIN_* في .env
 
 ## نسخة العرض (ملف واحد بدون سيرفر)
 
-`npm run build:demo` من داخل `client` يبني `client/dist-demo/skillmap_Demo.html`: الموقع كله في ملف واحد يفتح بدبل كليك، مع نسخة من الـ API تعمل داخل المتصفح (`client/demo/`) وتستخدم نفس ملفات المحتوى ونفس كود الحساب الموجود في السيرفر. البيانات تُحفظ في المتصفح فقط، وتبدأ بمشرف (`admin@skillmap.test` / `admin1234`) وعشرة طلاب تجريبيين وبعض منشورات المجتمع. الذكاء الاصطناعي فيها يعمل بمفتاح Anthropic يضعه الزائر في نافذة المساعد. للعرض فقط، وليست بديلًا عن النشر.
+`npm run build:demo` من داخل `client` يبني `client/dist-demo/skillmap_Demo.html`: الموقع كله في ملف واحد يفتح بدبل كليك، مع نسخة من الـ API تعمل داخل المتصفح (`client/demo/`) وتستخدم نفس ملفات المحتوى ونفس كود الحساب الموجود في السيرفر. البيانات تُحفظ في المتصفح فقط، وتبدأ بمشرف (`admin@skillmap.test` / `admin1234`) وعشرة طلاب تجريبيين وبعض منشورات المجتمع. الذكاء الاصطناعي فيها يعمل بمفتاح Anthropic يضعه الزائر في نافذة المساعد. رمز QR على شهادة مطبوعة من الملف يفتح نسخة العرض المنشورة، وعنوانها في `VITE_DEMO_URL` (في `vite.demo.config.js`). للعرض فقط، وليست بديلًا عن النشر.
 
 ## مزايا تجربة الطالب
 
@@ -81,7 +81,7 @@ npm run create-admin # ينشئ حساب المشرف من ADMIN_* في .env
 - **إشعار برد المشرف:** رقم على «المهام» في القائمة وعلامة «رد جديد» على المهمة، تختفي عند فتح المهام (`GET /api/me/notifications` و`POST /api/me/notifications/seen`).
 - **ترحيب للطالب الجديد:** صفحة «رحلتي» تعرض ثلاث خطوات وزرًا واحدًا بدل عدادات فارغة.
 - **لوحة الإدارة:** قوائم الطلاب والتسليمات مقسمة لصفحات (`?page=&pageSize=`، 20 افتراضيًا)، والتسليمات تفتح على «قيد المراجعة».
-- **أين يتوقف الطلاب؟** في نظرة عامة: عدد من وصل إلى كل محطة (سجّل، أسئلة المسار، اختبار المستوى، سلّم مهمة، اعتُمدت له مهمة) مع تحديد أكبر توقف.
+- **أين يتوقف الطلاب؟** في نظرة عامة: عدد من وصل إلى كل محطة (سجّل، أسئلة المسار، اختبار المستوى، سلّم مهمة، اعتُمدت له مهمة، حصل على شهادة) مع تحديد أكبر توقف.
 - **طلاب بلا نشاط:** من لم يدخل المنصة منذ 7 أيام ولم تُعتمد له مهمة. يظهر عددهم في نظرة عامة مع زر يعرض أسماءهم (`/admin/students?quiet=1`)، وعمود «آخر نشاط» في قائمة الطلاب وفي ملف CSV. وقت آخر نشاط يُحدَّث مرة واحدة في الساعة على الأكثر لكل طالب.
 - **تفاصيل الطالب للمشرف:** آخر نشاط، وتاريخ التسجيل، وكم خطوة أنهى من خطته، ومهمته التالية.
 
@@ -153,7 +153,7 @@ skillmap/
 │   │   ├── services/scoring.js   ← طريقة حساب النقاط والمستويات (فريق Data)
 │   │   ├── ai/                   ← الذكاء الاصطناعي: الاتصال بـ Claude، والتعليمات، وفحص الإجابات
 │   │   ├── db/                   ← schema.sql (الجداول) والاستعلامات (users, results, submissions, community, ai, reports, notifications…)
-│   │   ├── routes/               ← auth, content, student, admin, community, ai, moderation, notifications
+│   │   ├── routes/               ← auth, content, student, certificates, admin, community, ai, moderation, notifications
 │   │   ├── middleware/           ← التحقق من الدخول ومعالجة الأخطاء
 │   │   └── scripts/              ← createAdmin.js و db.js (migrate / seed)
 │   └── test/
@@ -193,6 +193,8 @@ skillmap/
 | `/level-result/:track` | المستوى ومراجعة الإجابات في أي وقت، والبلاغ عن سؤال فيه خطأ (`?attempt=` لمحاولة سابقة) |
 | `/plan` | خطة التطوير والمصادر |
 | `/tasks` | المهام العملية وتسليمها |
+| `/certificate` | شهادات الطالب: للطباعة أو الحفظ PDF، ورابط الصفحة العامة (`?code=` لشهادة بعينها) |
+| `/verify` و `/verify/:code` | التحقق من شهادة، للجميع بدون حساب. رمز QR على الشهادة يفتح هذه الصفحة |
 | `/account` | حسابي: تغيير كلمة المرور |
 | `/admin` | لوحة الإدارة: إحصاءات، الطلاب، مراجعة التسليمات، البلاغات، المحتوى، إعادة ضبط كلمة مرور طالب، تصدير CSV |
 | `/community` | المجتمع: المنشورات للجميع، مع التصفية بالنوع والتقنية والبحث |
@@ -256,7 +258,10 @@ skillmap/
 | POST | `/tasks/:taskId/submissions` | تسليم مهمة أو إعادة تسليمها |
 | GET | `/me/progress` | تقدم الطالب |
 | GET | `/me/plan` | خطة التطوير حسب المسار والمستوى، مع الخطوات المنجزة (`done`). قبل اختيار المسار أو اختبار المستوى يرجع `{ "needs": "track" }` أو `{ "needs": "level" }` |
-| PUT | `/me/plan/steps/:stepId` | تعليم خطوة من الخطة كمنجزة أو إلغاؤها (`{ "done": true }`) |
+| PUT | `/me/plan/steps/:stepId` | تعليم خطوة من الخطة كمنجزة أو إلغاؤها (`{ "done": true, "answer": "b" }`، و`answer` إجابة سؤال الخطوة) |
+| GET | `/me/certificates` | شهادات الطالب، وما بقي له على الشهادة القادمة (`next`) |
+| PATCH | `/me/certificates/:code` | عرض المشاريع المعتمدة في صفحة الشهادة العامة أو إخفاؤها (`{ "showWork": true }`) |
+| GET | `/certificates/:code` | التحقق من شهادة برقمها (للجميع بدون حساب) |
 | GET | `/me/notifications` | ردود المشرف غير المقروءة والشارات المكتسبة |
 | POST | `/me/notifications/seen` | تعليم ردود المشرف كمقروءة |
 | GET | `/admin/stats` | إحصاءات، ومحطات الطلاب (`funnel`)، وعدد من بلا نشاط منذ أسبوع (`quiet`) (مشرف) |
@@ -305,6 +310,19 @@ skillmap/
 لو أردتم رفع الواجهة منفصلة (Vercel أو Netlify): ضعوا `VITE_API_URL` برابط الخادم في إعدادات الواجهة، وأضيفوا رابط الواجهة إلى `CLIENT_URL` في إعدادات الخادم.
 
 ---
+
+## الشهادة ورمز QR
+
+بعد إنهاء كل خطوات خطة المستوى (بالإجابة الصحيحة عن سؤال كل خطوة) واعتماد المشرف لكل مهام المستوى، تصدر للطالب شهادة:
+
+- **محفوظة في قاعدة البيانات** (جدول `certificates`) برقم عشوائي مثل `SKM-7K4Q-M2XD`، فلا يمكن تخمين رقم شهادة أخرى. الحروف المتشابهة (O و0 وI و1) غير مستخدمة ليسهل نقل الرقم من الورقة.
+- **رمز QR** على الشهادة يفتح `/verify/رقم-الشهادة`: صفحة يراها أي شخص بدون حساب، فيها الاسم والمسار والمستوى وتاريخ الإتمام، ليتأكد صاحب العمل أن الشهادة حقيقية ولم تُعدَّل بياناتها.
+- **المشاريع بإذن صاحبها:** أسماء المهام المعتمدة وروابطها لا تظهر في الصفحة العامة إلا إذا فعّل الطالب ذلك.
+- **شهادة لكل مستوى:** تبقى شهادة المستوى المبتدئ بعد الانتقال إلى المتوسط، ولكل منها رقم.
+- **لو سحب المشرف اعتماد مهمة** تتوقف الشهادة وتقول صفحة التحقق إنها غير سارية، وتعود بنفس الرقم والتاريخ عند اعتماد المهمة من جديد.
+- **الطباعة:** صفحة A4 واحدة بالعربية أو الإنجليزية، حسب لغة الموقع.
+
+الملفات: `services/certificates.js`، `services/certificateCode.js`، `db/certificates.js`، `routes/certificates.routes.js`، وفي الواجهة `pages/Certificate.jsx` و`pages/Verify.jsx` و`components/QrCode.jsx`.
 
 ## المجتمع
 
