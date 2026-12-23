@@ -50,7 +50,7 @@ import { askChecked, costOf } from '../../server/src/ai/anthropic.js';
 import { readCodeFiles } from '../../server/src/services/codeFiles.js';
 import { parseGithubUrl, readGithubCode } from '../../server/src/services/github.js';
 import { HttpError, badRequest, conflict, notFound, unauthorized } from '../../server/src/utils/httpError.js';
-import { VERSION, emptyExtras, seedCommunity, seedDemo } from './seed.js';
+import { VERSION, samplePicture, seedDemo } from './seed.js';
 import { demoAi, demoKey, onAiCall, setDemoKey } from './ai.js';
 import { addOversightRoutes, notify, reviewOf } from './oversight.js';
 import { addCertificateRoutes, awardCertificate, certificateAfterReview, certificatesOf } from './certificates.js';
@@ -72,9 +72,8 @@ function load() {
   if (memory) return memory;
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved?.version >= 1 && saved.version < VERSION) upgrade(saved);
-    if (saved?.version === VERSION) {
-      memory = saved;
+    if (saved?.version >= 1 && saved.version <= VERSION) {
+      memory = saved.version < VERSION ? upgrade(saved) : saved;
       dropWaitingUploads(memory); // a page load ends whatever was being written
       save();
       return memory;
@@ -87,19 +86,30 @@ function load() {
   return memory;
 }
 
-// Saved by an earlier version of the demo: keeps the progress and adds the rest.
-function upgrade(db) {
-  for (const [key, empty] of Object.entries(emptyExtras())) db[key] ??= empty;
-  if (db.version === 1) seedCommunity(db);
-  const own = (kind, list) => {
-    for (const item of list) {
-      for (const file of db.files) if (item.attachments.includes(file.id)) file[kind] = item.id;
-    }
+// Saved by an earlier version of the demo: the sample students start again with
+// the new sample data, and the accounts made in this browser keep what they did.
+function upgrade(old) {
+  const db = seedDemo();
+  const ids = new Set(old.users.map((u) => u.id).filter((id) => id.startsWith('d')));
+  const keep = (key, ok = () => true) => {
+    const theirs = (old[key] ?? []).filter((x) => ids.has(key === 'users' ? x.id : x.user) && ok(x));
+    db[key].push(...theirs);
+    return new Set(theirs.map((x) => x.id));
   };
-  own('post', db.posts);
-  own('comment', db.comments);
-  for (const s of db.submissions) if (db.submissionCode[s.id]?.length) s.codeSource ??= 'upload';
-  db.version = VERSION;
+  for (const key of ['users', 'trackResults', 'levelResults', 'certificates', 'questionReports', 'files']) keep(key);
+  const submissions = keep('submissions');
+  const posts = keep('posts');
+  keep('likes', (l) => posts.has(l.post));
+  const comments = keep('comments', (c) => posts.has(c.post) && !c.parentId);
+  // The sample people's old ids are gone, so only news without one of them stays.
+  keep('notifications', (n) => !n.actor && (!n.comment || comments.has(n.comment)));
+  for (const key of ['submissionCode', 'explainKeys'])
+    for (const id of submissions) if (old[key]?.[id]) db[key][id] = old[key][id];
+  for (const key of ['aiUsage', 'aiDrafts', 'aiSeen'])
+    for (const [k, value] of Object.entries(old[key] ?? {})) if (ids.has(k.split(':')[0])) db[key][k] = value;
+  db.aiCalls = old.aiCalls ?? [];
+  db.seq = Math.max(db.seq, old.seq);
+  return db;
 }
 
 // Files uploaded for a post that was never published only take up room.
@@ -424,7 +434,7 @@ function prepareDemoTest(db, user, track) {
   const ai = demoAi();
   if (!ai) return Promise.resolve(null);
   if (!writingTests.has(key)) {
-    const seen = db.aiSeen?.[`${user.id}:${track}`] || [];
+    const seen = db.aiSeen[`${user.id}:${track}`] || [];
     const job = writeLevelTest(ai, { track: getTrack(track), content: getTrackContent(track), seen })
       .then((questions) => {
         db.aiDrafts[key] ??= questions.map((q) => ({ ...q, id: `ai${newId(db)}` }));
@@ -492,7 +502,6 @@ route(
     if (source === 'ai') saved.questions = questions; // kept for the review
     db.levelResults.push(saved);
     if (source === 'ai') {
-      db.aiSeen ??= {};
       (db.aiSeen[`${user.id}:${track}`] ??= []).push(...questions.map((q) => q.q.en));
     }
     for (const k of Object.keys(db.aiDrafts)) if (k.startsWith(`${user.id}:${track}:`)) delete db.aiDrafts[k];
@@ -966,7 +975,7 @@ function authorOf(db, userId) {
   };
 }
 
-const fileOut = ({ id, kind, name, mimeType, size, width, height, url }) => ({
+const fileOut = ({ id, kind, name, mimeType, size, width, height, url, sample }) => ({
   id,
   kind,
   name,
@@ -974,7 +983,7 @@ const fileOut = ({ id, kind, name, mimeType, size, width, height, url }) => ({
   size,
   width,
   height,
-  url,
+  url: sample ? samplePicture(sample) : url,
 });
 const filesOf = (db, ids) =>
   ids
@@ -1366,7 +1375,7 @@ route(
     };
     // Refused before the storage is full, so nothing else the visitor did is lost.
     dropWaitingUploads(db, 60 * 60 * 1000);
-    const used = db.files.reduce((sum, f) => sum + f.url.length, 0);
+    const used = db.files.reduce((sum, f) => sum + (f.url?.length ?? 0), 0);
     const full = () => new HttpError(507, 'STORAGE_FULL', 'The demo has no more room for files');
     if (used + file.url.length > DEMO_UPLOAD_ROOM) throw full();
     db.files.push(file);

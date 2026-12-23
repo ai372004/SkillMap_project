@@ -1,213 +1,227 @@
-// The demo opens with a supervisor account and ten students spread along the
-// journey, so every screen (including the supervisor's) has something to show.
-// Answers are picked to steer each student to a track and a level, then scored
-// by the server's own scoring code.
-import { TRACK_IDS, TRACK_QUIZ, getTrackContent, isTrack } from './content.js';
-import { pickLevelTest, scoreLevelTest, scoreTrackQuiz } from '../../server/src/services/scoring.js';
+// The demo opens with a supervisor account and the ten sample students, so
+// every screen (including the supervisor's) has something to show. They are
+// the same students a fresh real site can start with: what each one did is
+// worked out by the server's sampleHistory.js and only stored here.
+import { isTrack } from './content.js';
 import { SAMPLE_POSTS, SAMPLE_REPORT } from '../../server/src/content/samplePosts.js';
+import { SAMPLE_PASSWORD, SAMPLE_STUDENTS, SAMPLE_UNIVERSITY } from '../../server/src/content/sampleStudents.js';
+import { sampleHistory } from '../../server/src/services/sampleHistory.js';
 import { notify, reviewOf } from './oversight.js';
 
 export const DEMO_ADMIN = { email: 'admin@skillmap.test', password: 'admin1234' };
-export const DEMO_STUDENT = { email: 'omar@example.com', password: 'student123' };
+export const DEMO_STUDENT = { email: 'omar@example.com', password: SAMPLE_PASSWORD };
 
 // No-login demo (VITE_DEMO_GUEST=1): one visitor, already signed in, with no
 // other students. They have done the track quiz and level test so every page has content.
 export const GUEST_MODE = Boolean(import.meta.env.VITE_DEMO_GUEST);
 export const DEMO_GUEST = { email: 'visitor@skillmap.demo', password: 'visitor-demo' };
+const GUEST = {
+  name: 'زائر',
+  email: DEMO_GUEST.email,
+  academicYear: '',
+  joined: 3,
+  lastSeen: 0,
+  track: 'frontend',
+  levels: [{ tested: 2.8, right: [4, 4, 2], steps: [2, 1], tasks: [] }],
+};
 
-const DAY = 24 * 60 * 60 * 1000;
-const STAGES = ['registered', 'quiz', 'level', 'plan', 'submitted', 'revision', 'approved'];
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+const iso = (time) => new Date(time).toISOString();
+const hoursAgo = (hours) => iso(Date.now() - hours * HOUR);
 
-// name, email, how far they got, aimed track, how well they do in the level test (0–1), days since last visit
-const ALL_STUDENTS = [
-  ['عمر خالد', 'omar@example.com', 'approved', 'frontend', 0.6, 0],
-  ['مريم حسن', 'mariam@example.com', 'submitted', 'uiux', 0.4, 0],
-  ['يوسف إبراهيم', 'youssef@example.com', 'plan', 'backend', 0.75, 2],
-  ['نور الهدى علي', 'nour@example.com', 'level', 'data', 0.5, 3],
-  ['كريم مصطفى', 'karim@example.com', 'quiz', 'data', 0, 11],
-  ['سلمى عادل', 'salma@example.com', 'quiz', 'uiux', 0, 4],
-  ['أحمد طارق', 'ahmed.t@example.com', 'registered', null, 0, 13],
-  ['هنا محمود', 'hana@example.com', 'level', 'frontend', 0.3, 9],
-  ['ليلى سامي', 'laila@example.com', 'revision', 'backend', 0.45, 2],
-  ['زياد وليد', 'ziad@example.com', 'registered', null, 0, 0],
-];
-const STUDENTS = GUEST_MODE ? [['زائر', DEMO_GUEST.email, 'plan', 'frontend', 0.6, 0]] : ALL_STUDENTS;
+// The sample files, put inside the demo's one html file by the build.
+const PICTURES = import.meta.glob('../../server/src/content/sample/*.webp', {
+  eager: true,
+  query: '?inline',
+  import: 'default',
+});
+const CODE = import.meta.glob('../../server/src/content/sample/code/*/*', {
+  eager: true,
+  query: '?raw',
+  import: 'default',
+});
 
-const iso = (ms) => new Date(ms).toISOString();
+/** The picture of a sample post. The saved data keeps its name only: a browser has little room. */
+export const samplePicture = (name) => PICTURES[`../../server/src/content/sample/${name}.webp`];
 
-// The option on each question that gives the most points to `track`.
-function quizAnswersFor(track) {
-  return Object.fromEntries(
-    TRACK_QUIZ.questions.map((q) => {
-      const best = [...q.options].sort((a, b) => (b.points?.[track] || 0) - (a.points?.[track] || 0))[0];
-      return [q.id, best.id];
-    })
-  );
+const codeOf = (project) =>
+  Object.entries(CODE)
+    .map(([path, content]) => [...path.split('/').slice(-2), content])
+    .filter(([folder]) => folder === project)
+    .map(([, name, content]) => ({ name, content }));
+
+/** The version of the saved data; server.js brings older ones up to it. */
+export const VERSION = 5;
+
+// ---------- Students ----------
+
+function addSubmission(db, next, admin, user, { level }, sample) {
+  const { taskId, link, status, feedback, sentAt, reviewedAt, files, review, explanation } = sample;
+  const submission = {
+    id: next('s'),
+    user: user.id,
+    taskId,
+    track: user.chosenTrack,
+    level,
+    link,
+    notes: '',
+    status,
+    feedback,
+    reviewedBy: reviewedAt && admin.id,
+    reviewedAt: reviewedAt && iso(reviewedAt),
+    seenByStudent: !reviewedAt || Date.now() - reviewedAt > DAY,
+    createdAt: iso(sentAt),
+    updatedAt: iso(reviewedAt ?? sentAt),
+    files: files.map((f) => ({ name: f.name, size: f.content.length })),
+    codeSource: files.length ? 'upload' : null,
+    codeVersion: files.length ? 1 : 0,
+    review: null,
+    explanation: null,
+  };
+  db.submissions.push(submission);
+  db.submissionCode[submission.id] = files;
+  if (review) submission.review = { submissionId: submission.id, ...review, createdAt: iso(review.createdAt) };
+  if (explanation) {
+    const { lang, askedAt, answeredAt, score, summary, questions, answers, marks } = explanation;
+    submission.explanation = {
+      id: next('s'),
+      attempt: 1,
+      lang,
+      askedAt: iso(askedAt),
+      answeredAt: iso(answeredAt),
+      score,
+      summary,
+      questions: questions.map(({ expected: _e, ...q }, i) => ({ ...q, answer: answers[i], ...marks[i] })),
+    };
+    db.explainKeys[submission.id] = questions.map((q) => q.expected);
+  }
+  return submission;
 }
 
-// Right answers on roughly `skill` of the questions, spread across the test.
-function levelAnswersFor(questions, skill) {
-  return Object.fromEntries(
-    questions.map((q, i) => {
-      const right = (i * 7) % 10 < skill * 10;
-      const wrong = q.options.find((o) => o.id !== q.answer);
-      return [q.id, right ? q.answer : wrong.id];
-    })
-  );
+function addStudent(db, next, admin, bell, student) {
+  const { name, email, academicYear, createdAt, lastSeenAt, track, quiz, levels } = student;
+  const user = {
+    id: next('s'),
+    name,
+    email,
+    password: GUEST_MODE ? DEMO_GUEST.password : SAMPLE_PASSWORD,
+    role: 'student',
+    university: GUEST_MODE ? '' : SAMPLE_UNIVERSITY,
+    academicYear,
+    recommendedTrack: quiz?.recommendedTrack ?? null,
+    chosenTrack: track,
+    tokenVersion: 0,
+    mustChangePassword: false,
+    lastSeenAt: iso(lastSeenAt),
+    planDone: [],
+    createdAt: iso(createdAt),
+    updatedAt: iso(createdAt),
+  };
+  db.users.push(user);
+  if (!quiz) return;
+  const { at: quizAt, ...trackResult } = quiz;
+  db.trackResults.push({
+    id: next('s'),
+    user: user.id,
+    ...trackResult,
+    createdAt: iso(quizAt),
+    updatedAt: iso(quizAt),
+  });
+
+  for (const { result, at, steps, submissions, certificate } of levels) {
+    const { review: _review, ...scored } = result;
+    const saved = { id: next('s'), user: user.id, track, ...scored, createdAt: iso(at), updatedAt: iso(at) };
+    db.levelResults.push(saved);
+    const wrong = email === SAMPLE_REPORT.by && reviewOf(saved).find((q) => !q.isCorrect);
+    if (wrong) {
+      const about = { user: user.id, result: saved.id, question: wrong.id, note: SAMPLE_REPORT.note };
+      const createdAt = hoursAgo(SAMPLE_REPORT.hours);
+      db.questionReports.push({ id: next('r'), ...about, status: 'open', reply: '', createdAt });
+    }
+    user.planDone.push(...steps.map((step) => `${track}:${result.level}:${step.id}`));
+    for (const sample of submissions) {
+      const submission = addSubmission(db, next, admin, user, result, sample);
+      if (!submission.reviewedAt) continue;
+      const about = { submission: submission.id, createdAt: submission.reviewedAt };
+      bell.push({ userId: user.id, actorId: admin.id, kind: 'task_review', ...about });
+    }
+    if (certificate) {
+      const { code, showWork, completedAt } = certificate;
+      const about = { track, level: result.level, completedAt: iso(completedAt), showWork, withdrawn: false };
+      db.certificates.push({ code, user: user.id, ...about });
+      bell.push({
+        userId: user.id,
+        actorId: null,
+        kind: 'certificate',
+        certificate: code,
+        createdAt: iso(completedAt),
+      });
+    }
+  }
 }
 
 // ---------- Community ----------
 
-// Small drawings standing in for screenshots, so the demo's posts have images.
-const svg = (body, w = 800, h = 500) =>
-  `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${body}</svg>`
-  )}`;
-
-const PORTFOLIO = svg(
-  `<rect width="800" height="500" fill="#edf3ee"/><rect x="40" y="30" width="720" height="440" rx="14" fill="#fff" stroke="#c8d1cb"/>` +
-    `<rect x="40" y="30" width="720" height="38" rx="14" fill="#1d5e50"/><circle cx="66" cy="49" r="6" fill="#c9a23c"/>` +
-    `<circle cx="86" cy="49" r="6" fill="#fff" opacity=".6"/><rect x="80" y="100" width="300" height="26" rx="6" fill="#16201c"/>` +
-    `<rect x="80" y="140" width="380" height="12" rx="6" fill="#57615c"/><rect x="80" y="162" width="320" height="12" rx="6" fill="#57615c"/>` +
-    `<rect x="80" y="196" width="140" height="40" rx="20" fill="#1d5e50"/><circle cx="600" cy="170" r="80" fill="#c9a23c" opacity=".85"/>` +
-    [0, 1, 2]
-      .map(
-        (i) => `<rect x="${80 + i * 220}" y="290" width="190" height="140" rx="12" fill="#f6f7f3" stroke="#e2e7e2"/>`
-      )
-      .join('')
-);
-
-const DASHBOARD = svg(
-  `<rect width="800" height="500" fill="#16191d"/><rect x="30" y="30" width="740" height="440" rx="14" fill="#24282c"/>` +
-    `<rect x="60" y="60" width="220" height="20" rx="6" fill="#f2f3ef"/>` +
-    [120, 210, 160, 260, 230, 300, 280]
-      .map(
-        (h, i) =>
-          `<rect x="${70 + i * 60}" y="${420 - h}" width="38" height="${h}" rx="6" fill="${i % 2 ? '#a6b46e' : '#c9a23c'}"/>`
-      )
-      .join('') +
-    `<polyline points="500,360 560,300 620,320 680,240 730,200" fill="none" stroke="#a6b46e" stroke-width="6" stroke-linecap="round"/>` +
-    `<circle cx="615" cy="150" r="55" fill="none" stroke="#c9a23c" stroke-width="22"/>`
-);
-
-const OVERFLOW = svg(
-  `<rect width="600" height="460" fill="#f6f7f3"/><rect x="200" y="20" width="200" height="420" rx="26" fill="#fff" stroke="#16201c" stroke-width="4"/>` +
-    [0, 1, 2]
-      .map(
-        (i) =>
-          `<rect x="${215 + i * 150}" y="110" width="135" height="170" rx="10" fill="${i < 1 ? '#1d5e50' : '#d92d4e'}" opacity=".85"/>`
-      )
-      .join('') +
-    `<text x="300" y="330" font-family="sans-serif" font-size="22" text-anchor="middle" fill="#b42318">overflow!</text>`,
-  600,
-  460
-);
-
-/** The version of the saved data; server.js brings older ones up to it. */
-export const VERSION = 4;
-
-/** What later versions added: the bell, the reports, the AI's numbers, "explain your code" and the certificates. */
-export const emptyExtras = () => ({
-  notifications: [],
-  questionReports: [],
-  contentReports: [],
-  aiCalls: [],
-  explainKeys: {},
-  certificates: [],
-});
-
-const PICTURES = { portfolio: PORTFOLIO, dashboard: DASHBOARD, overflow: OVERFLOW };
-
-/** Adds the community: the sample posts, with their comments and likes. */
-export function seedCommunity(db) {
-  Object.assign(db, { posts: [], comments: [], likes: [], files: [], submissionCode: {}, aiUsage: {}, aiDrafts: {} });
+function addPosts(db, next, bell) {
   const admin = db.users.find((u) => u.role === 'admin');
   // In the no-login demo there is one student, who then wrote everything.
   const by = (who) =>
-    who === 'admin' ? admin : db.users.find((u) => u.email === who) || db.users.find((u) => u.role === 'student');
-  const ago = (hours) => iso(Date.now() - hours * 60 * 60 * 1000);
-  const next = () => `c${(db.seq += 1).toString(36)}`;
+    (who === 'admin' ? admin : db.users.find((u) => u.email === who) || db.users.find((u) => u.role === 'student')).id;
 
   for (const sample of SAMPLE_POSTS) {
+    const at = hoursAgo(sample.hours);
     const post = {
-      id: next(),
-      user: by(sample.by).id,
+      id: next('c'),
+      user: by(sample.by),
       kind: sample.kind,
-      track: sample.track ?? null,
+      track: isTrack(sample.track) ? sample.track : null,
       title: sample.title,
       body: sample.body,
-      tags: sample.tags ?? [],
+      tags: sample.tags,
       projectUrl: sample.projectUrl ?? null,
       repoUrl: null,
       attachments: [],
-      createdAt: ago(sample.hours),
-      updatedAt: ago(sample.hours),
+      createdAt: at,
+      updatedAt: at,
     };
     db.posts.push(post);
     if (sample.image) {
       const { name, width, height } = sample.image;
-      const url = PICTURES[name];
-      const file = {
-        id: next(),
-        user: post.user,
-        post: post.id,
-        kind: 'image',
-        name: `${name}.svg`,
-        mimeType: 'image/svg+xml',
-        size: url.length,
-        width,
-        height,
-        url,
-        createdAt: post.createdAt,
-      };
-      db.files.push(file);
-      post.attachments.push(file.id);
+      const size = Math.round(samplePicture(name).length * 0.75);
+      const file = { kind: 'image', name: `${name}.webp`, mimeType: 'image/webp', size, width, height, sample: name };
+      db.files.push({ id: next('c'), user: post.user, post: post.id, ...file, createdAt: at });
+      post.attachments.push(db.files.at(-1).id);
     }
-    for (const user of new Set((sample.likes ?? []).map((who) => by(who).id))) db.likes.push({ post: post.id, user });
-    const comment = (c, parentId = null) => {
+    for (const user of new Set(sample.likes.map(by))) db.likes.push({ post: post.id, user });
+
+    const comment = (c, parent = null) => {
       const saved = {
-        id: next(),
+        id: next('c'),
         post: post.id,
-        user: by(c.by).id,
-        parentId,
+        user: by(c.by),
+        parentId: parent?.id ?? null,
         body: c.body,
         accepted: !!c.accepted,
         attachments: [],
-        createdAt: ago(c.hours),
+        createdAt: hoursAgo(c.hours),
         editedAt: null,
       };
       db.comments.push(saved);
-      for (const reply of c.replies ?? []) comment(reply, saved.id);
+      const about = { post: post.id, comment: saved.id };
+      const kind = parent ? 'reply' : 'comment';
+      bell.push({ userId: (parent ?? post).user, actorId: saved.user, kind, ...about, createdAt: saved.createdAt });
+      if (c.accepted) {
+        const createdAt = hoursAgo(c.hours - 0.5);
+        bell.push({ userId: saved.user, actorId: post.user, kind: 'answer', ...about, createdAt });
+      }
+      for (const reply of c.replies ?? []) comment(reply, saved);
     };
-    for (const c of sample.comments ?? []) comment(c);
-  }
-
-  // What these comments and replies put in people's bells.
-  for (const c of [...db.comments].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))) {
-    const parent = db.comments.find((x) => x.id === c.parentId);
-    const post = db.posts.find((p) => p.id === c.post);
-    const about = { post: post.id, comment: c.id, createdAt: c.createdAt };
-    notify(db, { userId: (parent ?? post).user, actorId: c.user, kind: parent ? 'reply' : 'comment', ...about });
+    for (const c of sample.comments) comment(c);
   }
 }
 
-// One question report, so the supervisor's "Reports" tab has something to decide on.
-function seedReport(db) {
-  const student = db.users.find((u) => u.email === SAMPLE_REPORT.by);
-  const result = db.levelResults.find((r) => r.user === student?.id);
-  const wrong = result && reviewOf(result).find((q) => !q.isCorrect);
-  if (!wrong) return;
-  db.questionReports.push({
-    id: `r${(db.seq += 1).toString(36)}`,
-    user: student.id,
-    result: result.id,
-    question: wrong.id,
-    note: SAMPLE_REPORT.note,
-    status: 'open',
-    reply: '',
-    createdAt: result.createdAt,
-  });
-}
+// ---------- All of it ----------
 
 export function seedDemo() {
   const db = {
@@ -217,16 +231,29 @@ export function seedDemo() {
     trackResults: [],
     levelResults: [],
     submissions: [],
-    ...emptyExtras(),
+    submissionCode: {},
+    explainKeys: {},
+    certificates: [],
+    posts: [],
+    comments: [],
+    likes: [],
+    files: [],
+    notifications: [],
+    questionReports: [],
+    contentReports: [],
+    aiUsage: {},
+    aiDrafts: {},
+    aiSeen: {},
+    aiCalls: [],
   };
-  const id = () => `s${(db.seq += 1).toString(36)}`;
-  const start = Date.now() - 20 * DAY;
+  const next = (kind) => `${kind}${(db.seq += 1).toString(36)}`;
+  const bell = []; // put in order of time at the end
 
+  const start = iso(Date.now() - 21 * DAY);
   const admin = {
-    id: id(),
+    id: next('s'),
     name: 'المشرف',
-    email: DEMO_ADMIN.email,
-    password: DEMO_ADMIN.password,
+    ...DEMO_ADMIN,
     role: 'admin',
     university: '',
     academicYear: '',
@@ -236,91 +263,16 @@ export function seedDemo() {
     mustChangePassword: false,
     lastSeenAt: null,
     planDone: [],
-    createdAt: iso(start),
-    updatedAt: iso(start),
+    createdAt: start,
+    updatedAt: start,
   };
   db.users.push(admin);
+  for (const student of sampleHistory({ codeOf, students: GUEST_MODE ? [GUEST] : SAMPLE_STUDENTS }))
+    addStudent(db, next, admin, bell, student);
+  addPosts(db, next, bell);
 
-  STUDENTS.forEach(([name, email, stage, track, skill, idleDays], n) => {
-    const reached = (s) => STAGES.indexOf(stage) >= STAGES.indexOf(s);
-    const lastSeen = Date.now() - idleDays * DAY - n * 60 * 60 * 1000;
-    let t = Math.min(lastSeen - 2 * DAY, start + n * DAY); // each step happens a little after the previous one
-    const step = () => iso((t += 3 * 60 * 60 * 1000));
-    const userId = id();
-    const user = {
-      id: userId,
-      name,
-      email,
-      password: GUEST_MODE ? DEMO_GUEST.password : 'student123',
-      role: 'student',
-      university: GUEST_MODE ? '' : 'جامعة الإسكندرية',
-      academicYear: ['الأولى', 'الثانية', 'الثالثة', 'الرابعة'][n % 4],
-      recommendedTrack: null,
-      chosenTrack: null,
-      tokenVersion: 0,
-      mustChangePassword: false,
-      lastSeenAt: iso(lastSeen),
-      planDone: [],
-      createdAt: iso(t),
-      updatedAt: iso(t),
-    };
-    db.users.push(user);
-    if (!reached('quiz')) return;
-
-    const quiz = scoreTrackQuiz(quizAnswersFor(isTrack(track) ? track : TRACK_IDS[0]));
-    const quizAt = step();
-    db.trackResults.push({ id: id(), user: userId, ...quiz, createdAt: quizAt, updatedAt: quizAt });
-    user.recommendedTrack = quiz.recommendedTrack;
-    user.chosenTrack = quiz.recommendedTrack;
-    if (!reached('level')) return;
-
-    const chosen = user.chosenTrack;
-    const drawn = pickLevelTest(chosen, `seed:${email}`);
-    const { review: _review, ...level } = scoreLevelTest(chosen, levelAnswersFor(drawn, skill), drawn);
-    const levelAt = step();
-    db.levelResults.push({ id: id(), user: userId, track: chosen, ...level, createdAt: levelAt, updatedAt: levelAt });
-    if (!reached('plan')) return;
-
-    const content = getTrackContent(chosen);
-    const steps = content.plans[level.level].steps;
-    user.planDone = steps.slice(0, stage === 'approved' ? 3 : 2).map((s) => `${chosen}:${level.level}:${s.id}`);
-    if (!reached('submitted')) return;
-
-    const task = content.tasks.find((x) => x.level === level.level);
-    const sentAt = step();
-    const submission = {
-      id: id(),
-      user: userId,
-      taskId: task.id,
-      track: chosen,
-      level: task.level,
-      link: `https://example.com/${email.split('@')[0]}/${task.id}`,
-      notes: '',
-      status: 'pending',
-      feedback: '',
-      reviewedBy: null,
-      reviewedAt: null,
-      seenByStudent: true,
-      createdAt: sentAt,
-      updatedAt: sentAt,
-    };
-    db.submissions.push(submission);
-    if (stage === 'revision' || stage === 'approved') {
-      const reviewedAt = step();
-      Object.assign(submission, {
-        status: stage === 'approved' ? 'approved' : 'needs_revision',
-        feedback:
-          stage === 'approved'
-            ? 'عمل ممتاز، الصفحة واضحة ومنظمة.'
-            : 'أضف ملف README يشرح طريقة التشغيل ثم أعد التسليم.',
-        reviewedBy: admin.id,
-        reviewedAt,
-        updatedAt: reviewedAt,
-      });
-    }
-  });
-
-  seedCommunity(db);
-  seedReport(db);
+  bell.sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+  for (const about of bell) notify(db, about);
+  for (const n of db.notifications) if (Date.now() - new Date(n.createdAt) > DAY) n.readAt = n.createdAt;
   return db;
 }

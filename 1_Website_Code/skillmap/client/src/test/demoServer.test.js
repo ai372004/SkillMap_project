@@ -25,16 +25,26 @@ describe('Offline demo API', () => {
       registered: 10,
       trackQuiz: 8,
       levelTest: 6,
-      submitted: 3,
-      approved: 1,
-      certified: 0,
+      submitted: 5,
+      approved: 2,
+      certified: 1,
     });
     expect(stats.data.quiet).toBe(3);
 
     const omar = await call('POST', '/auth/login', { body: DEMO_STUDENT });
     const progress = await call('GET', '/me/progress', { token: omar.data.token });
-    expect(progress.data.summary.approved).toBe(1);
+    expect(progress.data.summary.approved).toBe(3);
     expect(progress.data.trackResult.reasons).toHaveLength(3);
+    // The number in the box of the check page is a real certificate here.
+    const { certificate } = (await call('GET', '/certificates/skm7k4qm2xd')).data;
+    expect(certificate).toMatchObject({ valid: true, name: 'عمر خالد', level: 'beginner' });
+    expect(certificate.projects).toHaveLength(2);
+    // Work waiting for the supervisor comes with its review and explanation.
+    const pending = await call('GET', '/admin/submissions?status=pending', { token: admin.data.token });
+    const notes = pending.data.submissions.find((s) => s.taskId === 'be-t3');
+    expect(notes).toMatchObject({ review: { verdict: 'pass' }, explanation: { score: 83 } });
+    const code = await call('GET', `/admin/submissions/${notes.id}/files`, { token: admin.data.token });
+    expect(code.data.files.map((f) => f.name)).toEqual(['db.js', 'schema.sql', 'server.js']);
   });
 
   it('runs a new student journey with the real scoring and the real error codes', async () => {

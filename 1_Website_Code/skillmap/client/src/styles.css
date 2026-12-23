@@ -3479,8 +3479,6 @@ html[dir='ltr'] .password input {
 .progress-chart svg {
   display: block;
   inline-size: 100%;
-  block-size: auto;
-  overflow: visible;
 }
 .progress-chart__axis {
   stroke: var(--rule-strong);
@@ -3514,6 +3512,10 @@ html[dir='ltr'] .password input {
   fill: var(--ink);
   font-size: 13px;
   font-weight: 600;
+  /* a gap around the number where a line passes behind it */
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 5;
 }
 .progress-chart__point {
   cursor: default;
@@ -4204,6 +4206,12 @@ html[dir='ltr'] .password input {
   margin-block-start: 10px;
   padding-block-start: 6px;
   border-block-start: 1px solid var(--rule);
+}
+
+@media (max-width: 480px) {
+  .post__actions .action {
+    padding-inline: 8px;
+  }
 }
 
 .post__owner {

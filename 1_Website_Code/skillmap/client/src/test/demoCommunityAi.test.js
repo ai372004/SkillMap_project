@@ -85,10 +85,12 @@ describe('Offline demo: community', () => {
 
   it('opens with posts anyone can read, and members can like, post and comment', async () => {
     const feed = await call('GET', '/community/posts');
-    expect(feed.data.total).toBe(4);
-    const question = feed.data.posts.find((p) => p.kind === 'question');
+    expect(feed.data.total).toBe(13);
+    const question = feed.data.posts.find((p) => p.kind === 'question' && p.attachments.length);
     expect(question.solved).toBe(true);
-    expect(question.attachments[0].url).toMatch(/^data:image\/svg\+xml/);
+    expect(question.attachments[0].url).toMatch(/^data:image\/webp;base64,/);
+    // The sample pictures are part of the page, so they take no room in the browser's storage.
+    expect(localStorage.getItem('skillmap.demo.db')).not.toContain('data:image');
 
     const omar = await login(DEMO_STUDENT);
     const liked = await call('PUT', `/community/posts/${question.id}/like`, { token: omar, body: { liked: false } });
@@ -253,7 +255,7 @@ describe('Offline demo: AI with the visitor’s own key', () => {
 
     const admin = await login(DEMO_ADMIN);
     const stats = await call('GET', '/admin/stats', { token: admin });
-    expect(stats.data.ai).toMatchObject({ enabled: true, reviews: 1, averageScore: 64, aiTests: 1 });
+    expect(stats.data.ai).toMatchObject({ enabled: true, reviews: 5, averageScore: 79, aiTests: 1 });
     const files = await call('GET', `/admin/submissions/${sent.data.submission.id}/files`, { token: admin });
     expect(files.data.files[0].content).toContain('<!doctype html>');
   });
@@ -326,7 +328,7 @@ describe('Offline demo: the bell, reports and limits', () => {
     const omar = await login(DEMO_STUDENT);
     const posts = (await call('GET', '/community/posts')).data.posts;
     const theirs = posts.find((p) => p.kind === 'question');
-    const own = posts.find((p) => p.author.id === posts.find((x) => x.title.includes('Portfolio')).author.id);
+    const own = posts.find((p) => p.author.name === 'عمر خالد');
     const send = (id) => call('POST', `/community/posts/${id}/report`, { token: omar, body: { reason: 'spam' } });
     expect((await send(own.id)).data.error.code).toBe('OWN_CONTENT');
     expect((await send(theirs.id)).status).toBe(201);
@@ -393,33 +395,55 @@ describe('Offline demo: the bell, reports and limits', () => {
     expect(saved().posts.at(-1).title).toBe('Still works');
   });
 
-  it('keeps what a visitor did in an earlier version of the demo', async () => {
+  it('brings accounts made in an earlier version of the demo along, with what they did', async () => {
+    const mona = (
+      await call('POST', '/auth/register', {
+        body: { name: 'Mona', email: 'mona@example.com', password: 'secret123' },
+      })
+    ).data.token;
+    const { questions } = (await call('GET', '/track-quiz')).data;
+    const answers = Object.fromEntries(questions.map((q) => [q.id, q.options[0].id]));
+    await call('POST', '/track-quiz/submit', { token: mona, body: { answers } });
+    const post = (await call('POST', '/community/posts', { token: mona, body: { kind: 'post', title: 'Mine' } })).data
+      .post;
+    await call('POST', `/community/posts/${post.id}/comments`, { token: mona, body: { body: 'By me' } });
     const omar = await login(DEMO_STUDENT);
-    await call('POST', '/community/posts', { token: omar, body: { kind: 'post', title: 'Mine' } });
-    const task = (await call('GET', '/tracks/frontend/tasks', { token: omar })).data.tasks[0];
+    await call('POST', `/community/posts/${post.id}/comments`, { token: omar, body: { body: 'By a sample student' } });
+    await call('PUT', `/community/posts/${post.id}/like`, { token: omar, body: { liked: true } });
+    const task = (await call('GET', '/tracks/frontend/tasks', { token: mona })).data.tasks[0];
     const files = [{ name: 'index.html', content: '<h1>Hi</h1>' }];
-    await call('POST', `/tasks/${task.id}/submissions`, { token: omar, body: { files } });
-    const old = saved();
-    for (const key of ['notifications', 'questionReports', 'contentReports', 'aiCalls']) delete old[key];
-    for (const f of old.files) delete f.post;
-    for (const s of old.submissions) delete s.codeSource;
-    old.version = 2;
-    vi.resetModules();
-    localStorage.setItem(KEY, JSON.stringify(old));
-    const again = await import('../../demo/server.js');
-    const { posts } = await (await again.handle('GET', '/community/posts', new Headers())).json();
-    expect(posts[0].title).toBe('Mine');
-    expect(posts.filter((p) => p.attachments.length)).toHaveLength(3); // the sample posts keep their pictures
-    expect(saved().submissions.find((s) => s.taskId === task.id && s.files?.length)).toMatchObject({
-      codeSource: 'upload',
-    });
-    expect(saved()).toMatchObject({
-      version: 4,
-      notifications: [],
-      certificates: [],
-      questionReports: [],
-      contentReports: [],
-      aiCalls: [],
-    });
+    await call('POST', `/tasks/${task.id}/submissions`, { token: mona, body: { files } });
+    const now = saved();
+
+    // Opens the demo with what an earlier version had saved.
+    const open = async (version, missing) => {
+      const old = { ...structuredClone(now), version };
+      for (const key of missing) delete old[key];
+      localStorage.setItem(KEY, JSON.stringify(old));
+      vi.resetModules();
+      const again = await import('../../demo/server.js');
+      const get = async (path) => {
+        const res = await again.handle('GET', path, new Headers({ Authorization: `Bearer ${mona}` }));
+        return res.json();
+      };
+      expect((await get('/auth/me')).user.name).toBe('Mona');
+      expect(saved().version).toBe(5);
+      return get;
+    };
+    const later = ['notifications', 'questionReports', 'contentReports', 'aiCalls', 'explainKeys', 'certificates'];
+
+    const second = await open(2, later);
+    expect((await second('/me/progress')).trackResult).toBeTruthy();
+    expect((await second(`/community/posts/${post.id}`)).comments.map((c) => c.body)).toEqual(['By me']);
+    const submission = saved().submissions.find((s) => s.taskId === task.id && s.files[0]?.name === 'index.html');
+    expect(saved().submissionCode[submission.id]).toEqual(files);
+    // The sample students are the new ones.
+    expect((await second('/community/posts')).total).toBe(14);
+    expect((await second('/certificates/SKM-7K4Q-M2XD')).certificate.valid).toBe(true);
+
+    // The first version had no community.
+    const community = ['posts', 'comments', 'likes', 'files', 'submissionCode', 'aiUsage', 'aiDrafts'];
+    const first = await open(1, [...later, ...community]);
+    expect((await first('/community/posts')).total).toBe(13);
   });
 });

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>مقهى الركن</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="logo" href="#">مقهى الركن</a>
+      <button class="menu-btn" aria-expanded="false" aria-controls="menu">القائمة</button>
+      <nav id="menu" class="menu">
+        <a href="#drinks">المشروبات</a>
+        <a href="#place">المكان</a>
+        <a href="#contact">تواصل معنا</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <h1>قهوتك جاهزة قبل ما توصل</h1>
+          <p>اطلب من الموبايل واستلم من غير طابور.</p>
+          <a class="btn" href="#drinks">شوف المشروبات</a>
+        </div>
+        <img src="images/hero.jpg" alt="فنجان قهوة على طاولة خشب" />
+      </section>
+
+      <section id="drinks" class="cards">
+        <article class="card">
+          <img src="images/latte.jpg" />
+          <h2>لاتيه</h2>
+          <p>65 جنيهًا</p>
+        </article>
+        <article class="card">
+          <img src="images/cold-brew.jpg" />
+          <h2>كولد برو</h2>
+          <p>70 جنيهًا</p>
+        </article>
+        <article class="card">
+          <img src="images/turkish.jpg" />
+          <h2>قهوة تركي</h2>
+          <p>35 جنيهًا</p>
+        </article>
+      </section>
+    </main>
+
+    <footer id="contact">سموحة، الإسكندرية</footer>
+    <script src="menu.js"></script>
+  </body>
+</html>

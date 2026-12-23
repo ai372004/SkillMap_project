@@ -528,17 +528,31 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     const after = (await request(app).get('/api/admin/stats').set(auth).expect(200)).body.funnel;
     assert.deepEqual(
       Object.fromEntries(Object.keys(before).map((k) => [k, after[k] - before[k]])),
-      { registered: 10, trackQuiz: 8, levelTest: 6, submitted: 3, approved: 1, certified: 0 }
+      { registered: 10, trackQuiz: 8, levelTest: 6, submitted: 5, approved: 2, certified: 1 }
     );
-    // They sign in like real students, and find replies to their posts in the bell.
-    const omar = await request(app).post('/api/auth/login').send({ email: 'omar@example.com', password: 'student123' }).expect(200);
-    const bell = await request(app).get('/api/notifications').set({ Authorization: `Bearer ${omar.body.token}` }).expect(200);
-    assert.deepEqual(bell.body.items.map((n) => n.kind), ['reply', 'comment']);
+    // They sign in like real students, and find what happened in the bell.
+    const signIn = async (email) => {
+      const { body } = await request(app).post('/api/auth/login').send({ email, password: 'student123' }).expect(200);
+      return { Authorization: `Bearer ${body.token}` };
+    };
+    const omar = await signIn('omar@example.com');
+    const bell = (await request(app).get('/api/notifications').set(omar).expect(200)).body;
+    assert.equal(bell.unread, 3, 'only what is less than a day old');
+    assert.deepEqual([...new Set(bell.items.map((n) => n.kind))].sort(), ['answer', 'certificate', 'comment', 'reply', 'task_review']);
+    // One has a certificate that anyone can check, with the approved projects.
+    const { certificate } = (await request(app).get('/api/certificates/SKM-7K4Q-M2XD').expect(200)).body;
+    assert.deepEqual([certificate.valid, certificate.level, certificate.projects.length], [true, 'beginner', 2]);
+    // The supervisor reads the code, its review and how it was explained.
+    const pending = (await request(app).get('/api/admin/submissions?status=pending').set(auth).expect(200)).body.submissions;
+    const notes = pending.find((s) => s.taskId === 'be-t3');
+    assert.deepEqual([notes.review.verdict, notes.explanation.score, notes.explanation.questions[2].result], ['pass', 83, 'partly']);
+    const code = (await request(app).get(`/api/admin/submissions/${notes.id}/files`).set(auth).expect(200)).body.files;
+    assert.deepEqual(code.map((f) => f.name).sort(), ['db.js', 'schema.sql', 'server.js']);
     // They posted in the community (with pictures), and one of them reported a question.
-    const { posts } = (await request(app).get('/api/community/posts').expect(200)).body;
+    const { posts } = (await request(app).get('/api/community/posts?pageSize=50').expect(200)).body;
     const theirs = posts.filter((p) => p.attachments.length === 1);
-    assert.equal(theirs.length, 3);
-    await request(app).get(`/api/community/files/${theirs[0].attachments[0].id}`).expect(200).expect('Content-Type', /image\/png/);
+    assert.equal(theirs.length, 6);
+    await request(app).get(`/api/community/files/${theirs[0].attachments[0].id}`).expect(200).expect('Content-Type', /image\/webp/);
     const open = await request(app).get('/api/admin/open-reports').set(auth).expect(200);
     assert.equal(open.body.questions, 1);
 
