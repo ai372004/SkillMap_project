@@ -10,6 +10,7 @@ import Assistant from './Assistant.jsx';
 import Bell from './Bell.jsx';
 import { useRouteEffects } from '../useRouteEffects.js';
 import { refreshNotifications, resetNotifications, useUnseenReplies } from '../notifications.js';
+import { useOpenOverPage } from '../hooks.js';
 import { useTheme } from '../theme/ThemeContext.jsx';
 
 // Browsers that can install the site as an app announce it with this event;
@@ -45,11 +46,7 @@ export default function Layout() {
   const themeLabel = theme === 'dark' ? t('nav.toLight') : t('nav.toDark');
   const location = useLocation();
   const navigate = useNavigate();
-  // The mobile menu remembers the page it was opened on, so navigating closes it
-  // without an effect.
-  const [openedAt, setOpenedAt] = useState(null);
-  const open = openedAt === location.pathname;
-  const setOpen = (next) => setOpenedAt(next ? location.pathname : null);
+  const [open, setOpen] = useOpenOverPage(); // the menu on phones
   useRouteEffects();
   const unseen = useUnseenReplies();
   const isStudent = user && user.role !== 'admin';

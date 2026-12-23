@@ -29,7 +29,6 @@
   --bad: #b42318;
   --bad-bg: #fde7e5;
   --on-ink: #ffffff;
-  --ink-hover: #2c3833;
   --on-track: #ffffff;
   --backdrop: rgb(22 32 28 / 0.5);
   --shadow: 0 4px 24px rgb(29 94 80 / 0.08);
@@ -97,7 +96,6 @@
   --bad: #ff8a80;
   --bad-bg: #45231f;
   --on-ink: #1c1d21;
-  --ink-hover: #e2e4df;
   --on-track: #1c1d21;
   --backdrop: rgb(0 0 0 / 0.65);
   /* Cards glow softly in olive, like the cards in the reference design:
@@ -2906,12 +2904,12 @@ html[dir='ltr'] .password input {
   stroke-width: 1.8;
   stroke-linecap: round;
 }
-/* On phones the card is a slim strip at the bottom, so it covers as little
-   of the page as possible while it is shown. */
+/* On phones the card is a slim strip just above the assistant's button, so it
+   covers as little of the page as possible while it is shown. */
 @media (max-width: 560px) {
   .toast-region {
     inset-inline: 12px;
-    inset-block-end: max(12px, env(safe-area-inset-bottom));
+    inset-block-end: 70px;
     inline-size: auto;
   }
   .toast {

@@ -81,6 +81,21 @@ export function useArrival(refresh) {
 }
 
 /**
+ * [open, setOpen] of something that opens over the page, such as the menu:
+ * moving to another page closes it, and coming back finds it closed.
+ */
+export function useOpenOverPage() {
+  const { key } = useLocation();
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState(key);
+  if (page !== key) {
+    setPage(key);
+    setOpen(false);
+  }
+  return [open, setOpen];
+}
+
+/**
  * Something being written, kept in this browser under `key` until `clear()`,
  * so leaving the page doesn't lose it: [draft, setDraft, clear].
  */

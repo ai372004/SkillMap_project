@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
-import { useTimeAgo } from '../hooks.js';
+import { useOpenOverPage, useTimeAgo } from '../hooks.js';
 import { Avatar } from './community/parts.jsx';
 
 // The bell in the top bar: comments, replies, likes, accepted answers,
@@ -39,10 +39,7 @@ export default function Bell() {
   const timeAgo = useTimeAgo();
   const location = useLocation();
   const [data, setData] = useState({ unread: 0, items: [] });
-  // Open on the page it was opened on, so following a link closes it.
-  const [openedAt, setOpenedAt] = useState(null);
-  const here = location.key;
-  const open = openedAt === here;
+  const [open, setOpen] = useOpenOverPage();
   const boxRef = useRef(null);
   const buttonRef = useRef(null);
 
@@ -62,7 +59,7 @@ export default function Bell() {
 
   useEffect(() => {
     if (!open) return undefined;
-    const close = () => setOpenedAt(null);
+    const close = () => setOpen(false);
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       close();
@@ -75,10 +72,10 @@ export default function Bell() {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onPointer);
     };
-  }, [open]);
+  }, [open, setOpen]);
 
   const toggle = () => {
-    setOpenedAt(open ? null : here);
+    setOpen(!open);
     if (open) return;
     // Checked again first, so only what the person can see is marked as read.
     // The new ones stay highlighted until the next check.

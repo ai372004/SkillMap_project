@@ -4,7 +4,6 @@ import { Rich } from './Bits.jsx';
 import Option from './Option.jsx';
 import { clearProgress, loadProgress, saveProgress } from '../quizProgress.js';
 
-const AUTO_ADVANCE_MS = 450;
 const MILESTONE_MS = 3200;
 
 // The progress rail drawn as a small metro line: answered stations fill in
@@ -42,8 +41,7 @@ function milestoneFor(nextIndex, total) {
 // Used for both the track questions and the level test.
 // With `storageKey`, answers are saved as the student goes and restored if
 // they come back later; the page clears them after a successful submit.
-// With `autoAdvance`, a mouse or touch choice moves to the next question;
-// keyboard choices never do, so arrow keys can still move between options.
+// Choosing an answer never moves on by itself: the student presses Next.
 export default function QuestionRunner({
   questions,
   color,
@@ -53,7 +51,6 @@ export default function QuestionRunner({
   showDifficulty,
   storageKey,
   retakeNote,
-  autoAdvance = false,
 }) {
   const { t, pick } = useLang();
   const [restored] = useState(() => (storageKey ? loadProgress(storageKey, questions) : null));
@@ -66,8 +63,6 @@ export default function QuestionRunner({
   const headingRef = useRef(null);
   const reviewRef = useRef(null);
   const firstRender = useRef(true);
-  const pointerChoice = useRef(false);
-  const advanceTimer = useRef(null);
 
   const question = questions[index];
   const isLast = index === questions.length - 1;
@@ -95,34 +90,12 @@ export default function QuestionRunner({
     return () => clearTimeout(id);
   }, [milestone]);
 
-  useEffect(() => () => clearTimeout(advanceTimer.current), []);
-
-  const advanceFrom = (from) => {
-    clearTimeout(advanceTimer.current);
-    setShowResumed(false);
-    setHint('');
-    if (from >= questions.length - 1) {
-      setReviewing(true);
-      return;
-    }
-    setMilestone(milestoneFor(from + 1, questions.length));
-    setIndex(from + 1);
-  };
-
   const choose = (optionId) => {
     setAnswers((a) => ({ ...a, [question.id]: optionId }));
     setHint('');
-    const byPointer = pointerChoice.current;
-    pointerChoice.current = false;
-    clearTimeout(advanceTimer.current);
-    if (autoAdvance && byPointer && !isLast) {
-      const from = index;
-      advanceTimer.current = setTimeout(() => advanceFrom(from), AUTO_ADVANCE_MS);
-    }
   };
 
   const goTo = (i) => {
-    clearTimeout(advanceTimer.current);
     setShowResumed(false);
     setReviewing(false);
     setHint('');
@@ -131,7 +104,11 @@ export default function QuestionRunner({
 
   const next = () => {
     if (!chosen) return setHint(t('quiz.chooseFirst'));
-    advanceFrom(index);
+    setShowResumed(false);
+    setHint('');
+    if (isLast) return setReviewing(true);
+    setMilestone(milestoneFor(index + 1, questions.length));
+    setIndex(index + 1);
   };
 
   const submit = () => {
@@ -220,19 +197,7 @@ export default function QuestionRunner({
             </legend>
             <div className="options">
               {question.options.map((o) => (
-                <Option
-                  key={o.id}
-                  name={question.id}
-                  option={o}
-                  chosen={chosen === o.id}
-                  onChoose={choose}
-                  onPointerDown={() => {
-                    pointerChoice.current = true;
-                  }}
-                  onKeyDown={() => {
-                    pointerChoice.current = false;
-                  }}
-                />
+                <Option key={o.id} name={question.id} option={o} chosen={chosen === o.id} onChoose={choose} />
               ))}
             </div>
           </fieldset>

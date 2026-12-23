@@ -1,10 +1,19 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { LanguageProvider } from '../i18n/LanguageContext.jsx';
 import { AuthProvider } from '../auth/AuthContext.jsx';
 import { ThemeProvider } from '../theme/ThemeContext.jsx';
 import Layout from '../components/Layout.jsx';
+
+function Back() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      Back
+    </button>
+  );
+}
 
 describe('Top bar while a saved session is checked', () => {
   let resolveMe;
@@ -54,7 +63,7 @@ describe('Top bar while a saved session is checked', () => {
   });
 });
 
-describe('The assistant and the tests', () => {
+describe('Signed in', () => {
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem('masar.lang', 'en');
@@ -70,16 +79,17 @@ describe('The assistant and the tests', () => {
     vi.restoreAllMocks();
   });
 
-  it('is on every page except during a test', async () => {
+  const show = (path, pages) =>
     render(
-      <MemoryRouter initialEntries={['/level-test/data']}>
+      <MemoryRouter initialEntries={[path]}>
         <LanguageProvider>
           <ThemeProvider>
             <AuthProvider>
               <Routes>
                 <Route element={<Layout />}>
-                  <Route path="/level-test/:track" element={<Link to="/plan">Leave the test</Link>} />
-                  <Route path="/plan" element={<p>Plan</p>} />
+                  {pages.map(([route, element]) => (
+                    <Route key={route} path={route} element={element} />
+                  ))}
                 </Route>
               </Routes>
             </AuthProvider>
@@ -87,9 +97,33 @@ describe('The assistant and the tests', () => {
         </LanguageProvider>
       </MemoryRouter>
     );
+
+  it('has the assistant on every page except during a test', async () => {
+    show('/level-test/data', [
+      ['/level-test/:track', <Link to="/plan">Leave the test</Link>],
+      ['/plan', <p>Plan</p>],
+    ]);
     expect(await screen.findByRole('button', { name: 'Notifications' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'AI assistant' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Leave the test' }));
     expect(await screen.findByRole('button', { name: 'AI assistant' })).toBeInTheDocument();
+  });
+
+  it('closes the menu and the notifications on another page, and leaves them closed on the way back', async () => {
+    show('/dashboard', [
+      ['/dashboard', <p>My journey page</p>],
+      ['/plan', <Back />],
+    ]);
+    const bell = await screen.findByRole('button', { name: 'Notifications' });
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    fireEvent.click(bell);
+    fireEvent.click(menu);
+    expect(bell).toHaveAttribute('aria-expanded', 'true');
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('link', { name: 'Plan' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
+    expect(await screen.findByText('My journey page')).toBeInTheDocument();
+    expect(bell).toHaveAttribute('aria-expanded', 'false');
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
   });
 });

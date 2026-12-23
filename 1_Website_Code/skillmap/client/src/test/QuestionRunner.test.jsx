@@ -86,7 +86,7 @@ describe('QuestionRunner', () => {
   });
 });
 
-describe('QuestionRunner auto-advance and milestones', () => {
+describe('QuestionRunner in a longer quiz', () => {
   const many = Array.from({ length: 10 }, (_, i) => ({
     id: `m${i + 1}`,
     q: { ar: `س ${i + 1}`, en: `Item ${i + 1}` },
@@ -101,39 +101,22 @@ describe('QuestionRunner auto-advance and milestones', () => {
     cleanup();
     vi.useRealTimers();
   });
-  const mount = (props) =>
+  const mount = () =>
     render(
       <LanguageProvider>
-        <QuestionRunner questions={many} finishLabel="Submit" onFinish={() => {}} {...props} />
+        <QuestionRunner questions={many} finishLabel="Submit" onFinish={() => {}} />
       </LanguageProvider>
     );
 
-  it('moves on by itself after a pointer choice', () => {
-    mount({ autoAdvance: true });
-    const label = screen.getAllByRole('radio')[0].closest('label');
-    fireEvent.pointerDown(label);
-    fireEvent.click(screen.getAllByRole('radio')[0]);
-    expect(screen.getByText('Question 1 of 10')).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(500));
-    expect(screen.getByText('Question 2 of 10')).toBeInTheDocument();
-  });
-
-  it('never moves on by itself for keyboard choices', () => {
-    mount({ autoAdvance: true });
-    const radio = screen.getAllByRole('radio')[0];
-    fireEvent.keyDown(radio, { key: 'ArrowDown' });
-    fireEvent.click(radio);
-    act(() => vi.advanceTimersByTime(1000));
-    expect(screen.getByText('Question 1 of 10')).toBeInTheDocument();
-  });
-
-  it('does not move on by itself unless asked', () => {
+  it('stays on the question until Next is pressed', () => {
     mount();
     const label = screen.getAllByRole('radio')[0].closest('label');
     fireEvent.pointerDown(label);
     fireEvent.click(screen.getAllByRole('radio')[0]);
     act(() => vi.advanceTimersByTime(1000));
     expect(screen.getByText('Question 1 of 10')).toBeInTheDocument();
+    next();
+    expect(screen.getByText('Question 2 of 10')).toBeInTheDocument();
   });
 
   it('cheers at halfway and then clears the message', () => {
