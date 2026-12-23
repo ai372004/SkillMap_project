@@ -59,9 +59,10 @@ describe('the sample students', () => {
   test('the reviews and explanations point at the lines they talk about', () => {
     const sent = history.flatMap((s) => s.levels.flatMap((l) => l.submissions)).filter((s) => s.review);
     assert.equal(sent.length, 4);
-    for (const { files, review, explanation } of sent) {
+    for (const { taskId, files, review, explanation } of sent) {
       const lines = Object.fromEntries(files.map((f) => [f.name, f.content.split('\n')]));
-      assert.equal(review.verdict, 'pass');
+      // The notes in PostgreSQL wait for the supervisor with a hole to close first.
+      assert.equal(review.verdict, taskId === 'be-t3' ? 'needs_work' : 'pass');
       for (const note of review.notes) assert.ok(lines[note.file][note.line - 1].trim(), `${note.file}:${note.line}`);
       assert.equal(explanation.questions.length, 3);
       for (const q of explanation.questions) assert.ok(lines[q.file].join('\n').includes(q.code), q.question);

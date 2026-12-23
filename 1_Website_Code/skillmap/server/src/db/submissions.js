@@ -29,6 +29,7 @@ export function toSubmission(row) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+  if ('title_ar' in row) submission.title = { ar: row.title_ar, en: row.title_en };
   // For the supervisor's lists: who sent it.
   if ('user_name' in row) submission.user = { id: row.user_id, name: row.user_name, email: row.user_email };
   return submission;
@@ -57,10 +58,10 @@ async function withCode(list) {
   }));
 }
 
-/** A student's submissions, most recently changed first; `track` keeps one track only. */
+/** A student's submissions with their tasks' titles, most recently changed first; `track` keeps one track only. */
 export async function forUser(userId, { track } = {}) {
   const { rows } = await query(
-    `SELECT s.*, t.track_id, t.level ${FROM}
+    `SELECT s.*, t.track_id, t.level, t.title_ar, t.title_en ${FROM}
      WHERE s.user_id = $1 AND ($2::text IS NULL OR t.track_id = $2)
      ORDER BY s.updated_at DESC, s.id DESC`,
     [userId, track ?? null]

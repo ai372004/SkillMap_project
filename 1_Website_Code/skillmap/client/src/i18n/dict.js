@@ -47,20 +47,51 @@ export const dict = {
     status: { pending: 'قيد المراجعة', approved: 'معتمدة', needs_revision: 'تحتاج تعديلًا', none: 'لم تُسلَّم' },
     home: {
       title: 'أي مسار تقني يناسبك؟',
-      lead: 'أجب عن 15 سؤالًا عن اهتماماتك، واختبر مستواك في المسار الأقرب إليك، ثم احصل على خطة تطوير ومهام عملية تبني بها معرض أعمالك.',
+      lead: 'أجب عن 15 سؤالًا واعرف المسار الأقرب إليك، ثم اختبر مستواك فيه. بعدها خطة تبدأ مما ينقصك، ومراجعة لكودك بالسطر، وشهادة يمكن لأي شخص التحقق منها.',
       start: 'ابدأ الآن',
       continue: 'تابع رحلتك',
       haveAccount: 'لدي حساب بالفعل',
       youAreHere: 'أنت هنا',
-      howTitle: 'كيف تعمل المنصة',
-      steps: [
-        { title: 'أسئلة المسار', text: '15 سؤالًا عن اهتماماتك تحدد أقرب المسارات إليك ونسبة توافقك مع كل مسار.' },
-        { title: 'اختبار المستوى', text: '15 سؤالًا في المسار نفسه تحدد مستواك: مبتدئ أو متوسط أو متقدم.' },
-        { title: 'خطة التطوير', text: 'خطوات ومصادر تعلم مناسبة لمستواك الحالي.' },
-        { title: 'المهام العملية', text: '6 مهام لكل مسار تسلّمها برابط، ويراجعها المشرف ويرد عليك.' },
-      ],
+      tourTitle: 'من أول سؤال إلى الشهادة',
+      tourLead: 'هذه أجزاء من صفحات المنصة نفسها، بنتائج طالب تجريبي اسمه عمر.',
+      stops: {
+        track: {
+          title: 'أسئلة المسار',
+          text: '15 سؤالًا عن اهتماماتك. ترى نسبة توافقك مع كل مسار والإجابات التي رجّحته، ثم تختار بنفسك.',
+        },
+        level: {
+          title: 'اختبار المستوى',
+          text: '15 سؤالًا في مسارك، يكتبها الذكاء الاصطناعي من جديد في كل محاولة. تعرف مستواك والموضوعات التي تحتاج مراجعة، وبعد أسبوع تعيد الاختبار وترى تقدمك.',
+        },
+        plan: {
+          title: 'خطة التطوير',
+          text: 'خطوات بالوقت التقديري، تبدأ بالموضوعات التي أخطأت فيها. لكل خطوة دروسها، وسؤال تجيب عنه لتُنهيها. جرّب سؤال هذه الخطوة.',
+        },
+        tasks: {
+          title: 'المهام العملية',
+          text: 'ارفع ملفات الكود أو ضع رابط GitHub، فتصلك مراجعة بالدرجة ورقم السطر وطريقة الإصلاح. بعدها أسئلة عن كودك أنت تثبت أنك تفهمه، والاعتماد النهائي للمشرف.',
+        },
+        certificate: {
+          title: 'الشهادة',
+          text: 'عندما تُنهي خطوات المستوى ويعتمد المشرف مهامه، تحصل على شهادة برقم ورمز QR. من يمسح الرمز يتأكد أنها صادرة من skillmap باسمك.',
+        },
+      },
+      attemptsTitle: 'نتيجة عمر في محاولتين بينهما أسبوع',
+      weakTitle: 'موضوعات تحتاج مراجعة بعد أول اختبار',
+      questionTitle: 'سؤال من «اشرح كودك»',
+      studentAnswer: 'إجابة عمر',
+      openVerify: 'افتح صفحة التحقق',
+      assistantTitle: 'مساعد يعرف خطتك',
+      assistantText:
+        'اسأله من أي صفحة، بالعربي أو الإنجليزي. يعرف مسارك ومستواك وما أخطأت فيه، ويدلّك على الدرس المناسب من خطتك.',
+      projectsTitle: 'مشاريع من المجتمع',
+      projectsLead: 'ينشر الطلاب مشاريعهم وأسئلتهم بالصور والملفات، ويجيب بعضهم بعضًا. القراءة متاحة بدون حساب.',
+      projectsEmpty: 'لا توجد مشاريع منشورة بعد. انشر أول مشروع بعد إنشاء حسابك.',
+      projectsOpen: 'افتح المجتمع',
       tracksTitle: 'أربعة مسارات',
       tracksLead: 'لكل مسار أسئلته واختباره ومهامه وخطته الخاصة.',
+      endTitle: 'ابدأ بأول سؤال',
+      endText: 'لا توجد إجابة صحيحة أو خاطئة في أسئلة المسار. اختر ما يشبهك.',
     },
     auth: {
       registerTitle: 'أنشئ حسابك',
@@ -136,6 +167,10 @@ export const dict = {
       withdrawnText: 'صدرت من منصة skillmap ثم أُوقفت، لأن إحدى مهامها لم تعد معتمدة.',
       unknownTitle: 'لا توجد شهادة بهذا الرقم',
       unknownText: 'راجع الرقم حرفًا حرفًا. إن كان مطابقًا للمطبوع على الشهادة، فهي لم تصدر من skillmap.',
+      exampleTitle: 'هذه شهادة المثال',
+      exampleText:
+        'هذا رقم الشهادة المعروضة في الصفحة الرئيسية، وليست لطالب حقيقي. عند التحقق من شهادة حقيقية يظهر هنا اسم صاحبها ومسارها ومستواها.',
+      sampleNote: 'هذه شهادة طالب تجريبي أُضيف لعرض المنصة.',
       demoNote: 'هذه نسخة تجريبية تحفظ بياناتها على كل جهاز وحده، فالشهادة التي تصدر على جهاز لا يعرفها جهاز آخر.',
       name: 'الاسم',
       track: 'المسار',
@@ -898,23 +933,52 @@ export const dict = {
     status: { pending: 'In review', approved: 'Approved', needs_revision: 'Needs changes', none: 'Not submitted' },
     home: {
       title: 'Which tech track fits you?',
-      lead: 'Answer 15 questions about your interests, test your level in the track that fits you best, then get a development plan and hands-on tasks to build your portfolio.',
+      lead: 'Answer 15 questions to find the track closest to you, then test your level in it. You get a plan that starts with what you are missing, a line-by-line review of your code, and a certificate anyone can check.',
       start: 'Get started',
       continue: 'Continue your journey',
       haveAccount: 'I already have an account',
       youAreHere: 'You are here',
-      howTitle: 'How it works',
-      steps: [
-        {
+      tourTitle: 'From the first question to the certificate',
+      tourLead: 'These are parts of the site’s own pages, with the results of a sample student called Omar.',
+      stops: {
+        track: {
           title: 'Track questions',
-          text: '15 questions about your interests show which tracks fit you and how closely.',
+          text: '15 questions about your interests. You see how well each track fits and which answers led there, then you choose.',
         },
-        { title: 'Level test', text: '15 questions in that track place you as beginner, intermediate or advanced.' },
-        { title: 'Development plan', text: 'Steps and learning resources matched to your current level.' },
-        { title: 'Hands-on tasks', text: '6 tasks per track. Submit a link and a supervisor reviews it.' },
-      ],
+        level: {
+          title: 'Level test',
+          text: '15 questions in your track, written anew by AI for each attempt. You learn your level and the topics to work on, and a week later you can take it again and see your progress.',
+        },
+        plan: {
+          title: 'Development plan',
+          text: 'Steps with an estimated time, starting with the topics you got wrong. Each one has its lessons and a question that finishes it. Try the question of this step.',
+        },
+        tasks: {
+          title: 'Hands-on tasks',
+          text: 'Upload your code files or give a GitHub link, and get a review with a score, line numbers and fixes. Then questions about your own code show that you understand it. The supervisor has the final say.',
+        },
+        certificate: {
+          title: 'Certificate',
+          text: 'When you finish the steps of a level and the supervisor approves its tasks, you get a certificate with a number and a QR code. Whoever scans it sees that skillmap issued it to you.',
+        },
+      },
+      attemptsTitle: 'Omar’s results in two attempts, a week apart',
+      weakTitle: 'Topics to work on after the first test',
+      questionTitle: 'A question from “Explain your code”',
+      studentAnswer: 'Omar’s answer',
+      openVerify: 'Open the check page',
+      assistantTitle: 'An assistant that knows your plan',
+      assistantText:
+        'Ask it from any page, in Arabic or English. It knows your track, your level and what you got wrong, and points you to the right lesson in your plan.',
+      projectsTitle: 'Projects from the community',
+      projectsLead:
+        'Students share projects and questions with pictures and files, and answer each other. Anyone can read without an account.',
+      projectsEmpty: 'No projects have been shared yet. Create an account and share the first one.',
+      projectsOpen: 'Open the community',
       tracksTitle: 'Four tracks',
       tracksLead: 'Each track has its own questions, test, tasks and plan.',
+      endTitle: 'Start with the first question',
+      endText: 'The track questions have no right or wrong answers. Pick what sounds like you.',
     },
     auth: {
       registerTitle: 'Create your account',
@@ -994,6 +1058,10 @@ export const dict = {
       unknownTitle: 'No certificate has this number',
       unknownText:
         'Check the number letter by letter. If it matches what the certificate says, skillmap didn’t issue it.',
+      exampleTitle: 'This is the example certificate',
+      exampleText:
+        'This number belongs to the certificate shown on the home page, not to a real student. For a real certificate, this page shows who earned it, the track and the level.',
+      sampleNote: 'This certificate belongs to a sample student, added to show the platform.',
       demoNote:
         'This is a demo that keeps its data on each device, so a certificate earned on one device isn’t known to another.',
       name: 'Name',
@@ -1183,7 +1251,7 @@ export const dict = {
       reviewTitle: 'Review these first',
       reviewLead:
         'Topics from an earlier level that you got questions wrong about. Go over them before your plan. They don’t count towards the certificate.',
-      testWrong: 'Wrong on {n} of its {total} test questions',
+      testWrong: 'Test mistakes: {n} of {total}',
       testRight: 'Right on its test questions',
       lessons: 'Lessons ({n})',
       lessonKind: '{type}, {lang}',

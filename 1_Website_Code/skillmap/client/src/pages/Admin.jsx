@@ -362,10 +362,14 @@ function StudentDetails({ id, tracks, onClose }) {
           <ul className="history">
             {details.data.submissions.map((s) => (
               <li key={s.id}>
-                <span>{s.taskId}</span>
-                <a href={s.link} target="_blank" rel="noreferrer">
-                  {t('common.open')}
-                </a>
+                <span>{pick(s.title)}</span>
+                {s.review && <span>{t('review.scoreLabel', { n: s.review.score })}</span>}
+                {s.explanation?.answeredAt && <span>{t('explain.scoreLabel', { n: s.explanation.score })}</span>}
+                {s.link && (
+                  <a href={s.link} target="_blank" rel="noreferrer">
+                    {t('common.open')}
+                  </a>
+                )}
                 <StatusPill status={s.status} />
               </li>
             ))}

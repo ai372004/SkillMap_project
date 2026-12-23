@@ -42,7 +42,12 @@ describe('Offline demo API', () => {
     // Work waiting for the supervisor comes with its review and explanation.
     const pending = await call('GET', '/admin/submissions?status=pending', { token: admin.data.token });
     const notes = pending.data.submissions.find((s) => s.taskId === 'be-t3');
-    expect(notes).toMatchObject({ review: { verdict: 'pass' }, explanation: { score: 83 } });
+    expect(notes).toMatchObject({ review: { verdict: 'needs_work' }, explanation: { score: 83 } });
+    const student = await call('GET', `/admin/students/${notes.user.id}`, { token: admin.data.token });
+    expect(student.data.submissions[0]).toMatchObject({
+      link: '',
+      title: { ar: 'ربط الـ API بقاعدة بيانات PostgreSQL' },
+    });
     const code = await call('GET', `/admin/submissions/${notes.id}/files`, { token: admin.data.token });
     expect(code.data.files.map((f) => f.name)).toEqual(['db.js', 'schema.sql', 'server.js']);
   });

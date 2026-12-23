@@ -545,7 +545,9 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     // The supervisor reads the code, its review and how it was explained.
     const pending = (await request(app).get('/api/admin/submissions?status=pending').set(auth).expect(200)).body.submissions;
     const notes = pending.find((s) => s.taskId === 'be-t3');
-    assert.deepEqual([notes.review.verdict, notes.explanation.score, notes.explanation.questions[2].result], ['pass', 83, 'partly']);
+    assert.deepEqual([notes.review.verdict, notes.explanation.score, notes.explanation.questions[2].result], ['needs_work', 83, 'partly']);
+    const their = (await request(app).get(`/api/admin/students/${notes.user.id}`).set(auth).expect(200)).body.submissions[0];
+    assert.deepEqual([their.title, their.link], [{ ar: 'ربط الـ API بقاعدة بيانات PostgreSQL', en: their.title.en }, '']);
     const code = (await request(app).get(`/api/admin/submissions/${notes.id}/files`).set(auth).expect(200)).body.files;
     assert.deepEqual(code.map((f) => f.name).sort(), ['db.js', 'schema.sql', 'server.js']);
     // They posted in the community (with pictures), and one of them reported a question.

@@ -255,7 +255,7 @@ describe('Offline demo: AI with the visitor’s own key', () => {
 
     const admin = await login(DEMO_ADMIN);
     const stats = await call('GET', '/admin/stats', { token: admin });
-    expect(stats.data.ai).toMatchObject({ enabled: true, reviews: 5, averageScore: 79, aiTests: 1 });
+    expect(stats.data.ai).toMatchObject({ enabled: true, reviews: 5, averageScore: 77, aiTests: 1 });
     const files = await call('GET', `/admin/submissions/${sent.data.submission.id}/files`, { token: admin });
     expect(files.data.files[0].content).toContain('<!doctype html>');
   });

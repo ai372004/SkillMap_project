@@ -13,12 +13,15 @@ const DAY = 24 * 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
 
-// The option on each question that gives the most points to `track`.
-function quizAnswersFor(track) {
+// The answers that lead to `track`. Nobody likes only one thing, so every
+// third question can go to another track: {uiux: 2} gives it two of them.
+function quizAnswersFor(track, others = {}) {
+  const elsewhere = Object.entries(others).flatMap(([id, n]) => Array(n).fill(id));
   return Object.fromEntries(
-    TRACK_QUIZ.questions.map((q) => {
-      const best = [...q.options].sort((a, b) => (b.points?.[track] || 0) - (a.points?.[track] || 0))[0];
-      return [q.id, best.id];
+    TRACK_QUIZ.questions.map((q, i) => {
+      const goesTo = (i % 3 === 2 && elsewhere[(i - 2) / 3]) || track;
+      const points = (option) => option.points?.[goesTo] || 0;
+      return [q.id, q.options.reduce((best, option) => (points(option) > points(best) ? option : best)).id];
     })
   );
 }
@@ -74,11 +77,11 @@ export function sampleReview(name, files) {
 export function sampleHistory({ codeOf, students = SAMPLE_STUDENTS, now = Date.now() }) {
   const ago = (days) => new Date(now - days * DAY);
 
-  return students.map(({ track, levels, joined, lastSeen, ...student }) => {
+  return students.map(({ track, likes, levels, joined, lastSeen, ...student }) => {
     const chosen = track && (isTrack(track) ? track : TRACK_IDS[0]); // the demo can be built with fewer tracks
     const history = { ...student, createdAt: ago(joined), lastSeenAt: ago(lastSeen), track: chosen, quiz: null, levels: [] };
     if (!chosen) return history;
-    history.quiz = { ...scoreTrackQuiz(quizAnswersFor(chosen)), at: ago(joined - 0.02) };
+    history.quiz = { ...scoreTrackQuiz(quizAnswersFor(chosen, likes)), at: ago(joined - 0.02) };
 
     const { plans, tasks } = getTrackContent(chosen);
     history.levels = levels.map((part, i) => {
@@ -100,7 +103,7 @@ export function sampleHistory({ codeOf, students = SAMPLE_STUDENTS, now = Date.n
             work.explanation.answeredAt = new Date(work.explanation.askedAt.getTime() + work.explanation.minutes * MINUTE);
           }
           const [days, status = 'pending', feedback = ''] = reply ?? [];
-          const link = `https://example.com/${student.email.split('@')[0]}/${id}`;
+          const link = code ? '' : `https://example.com/${student.email.split('@')[0]}/${id}`;
           return { taskId: id, link, sentAt, status, feedback, reviewedAt: reply ? ago(days) : null, ...work };
         });
       const earned = certificateStatus({ plan: plans[level], done: steps.map((s) => s.id), tasks, level, submissions });

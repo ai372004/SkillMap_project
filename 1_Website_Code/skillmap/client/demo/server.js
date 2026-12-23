@@ -1544,7 +1544,7 @@ route(
       student: publicUser(student),
       trackResults: mine(db.trackResults, student.id).sort(byNewest('createdAt')).map(withoutAnswers),
       levelResults: levels,
-      submissions,
+      submissions: submissions.map((s) => ({ ...s, title: findTask(s.taskId).title })),
       certificates: certificatesOf(db, student.id),
       plan: planSummary(student, latestLevels(db, student.id), submissions),
       weakTopics: weakTopics(student.chosenTrack, latestTopics(db, student.id, student.chosenTrack)),

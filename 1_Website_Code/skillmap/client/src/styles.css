@@ -733,56 +733,302 @@ code {
   margin-block-end: 24px;
 }
 
-/* Numbered steps joined by a line, because they are a sequence. */
-.steps {
+/* The journey: five stations on one line, and beside each one the part of the
+   site it leads to. The line fills as the page is scrolled past it. */
+.tour {
+  --dot: 44px;
   list-style: none;
-  margin: 24px 0 0;
+  margin: 36px 0 0;
   padding: 0;
-  display: grid;
-  gap: 28px;
+}
+.tour__stop {
   position: relative;
+  padding-block-end: 64px;
+  view-timeline: --stop;
 }
-
-@media (min-width: 880px) {
-  .steps {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 24px;
-  }
-  .steps::before {
-    content: '';
-    position: absolute;
-    inset-block-start: 19px;
-    inset-inline: 21px calc((100% - 72px) / 4 - 21px);
-    block-size: 4px;
-    background: var(--rule-strong);
-    border-radius: 2px;
-  }
+.tour__stop:last-child {
+  padding-block-end: 0;
 }
-
-.steps__item {
-  position: relative;
+.tour__stop:not(:last-child)::before,
+.tour__stop:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(var(--dot) / 2 - 4px);
+  inset-block: auto 10px;
+  block-size: 44px;
+  inline-size: 8px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--track) 28%, var(--bg));
 }
-
-.steps__num {
+.tour__stop:not(:last-child)::after {
+  background: var(--track);
+  transform-origin: top;
+}
+.tour__num {
   display: grid;
   place-items: center;
-  inline-size: 42px;
-  block-size: 42px;
+  inline-size: var(--dot);
+  block-size: var(--dot);
   border-radius: 50%;
-  background: var(--surface);
-  border: 4px solid var(--ink);
+  background: var(--track);
+  color: var(--on-track);
   font-weight: 700;
-  margin-block-end: 14px;
+}
+.tour__text {
   position: relative;
+  z-index: 1; /* the numbers stay above the line */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  margin-block-end: 18px;
 }
-
-.steps__item h3 {
-  font-size: var(--fs-4);
-}
-
-.steps__item p {
-  color: var(--ink-2);
+.tour__text h3 {
   margin: 0;
+  font-size: var(--fs-5);
+}
+.tour__text p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-2);
+}
+.tour__part {
+  min-inline-size: 0;
+  padding: 20px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.tour__part .code-review {
+  margin: 0;
+}
+.tour__part .explain-item {
+  background: var(--bg);
+}
+.tour__label {
+  margin: 20px 0 8px;
+  font-weight: 600;
+}
+.tour__label:first-child {
+  margin-block-start: 0;
+}
+.tour__mark {
+  margin: 0;
+}
+.tour__part .weak-topics {
+  margin: 0;
+}
+.tour__part .weak-topics li:last-child {
+  padding-block-end: 0;
+  border: 0;
+}
+.tour__stop--certificate .tour__part {
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  justify-items: start;
+}
+.tour__stop--certificate .certificate {
+  zoom: 0.85;
+  inline-size: 100%;
+  margin: 0;
+}
+
+@media (min-width: 900px) {
+  .tour__stop {
+    display: grid;
+    grid-template-columns: minmax(0, 19.5rem) minmax(0, 1fr);
+    gap: 48px;
+    padding-block-end: 72px;
+    padding-inline-start: calc(var(--dot) + 22px);
+  }
+  .tour__stop:not(:last-child)::before,
+  .tour__stop:not(:last-child)::after {
+    inset-block: calc(var(--dot) / 2) calc(var(--dot) / -2);
+    block-size: auto;
+  }
+  /* The words stay in view while a long example passes beside them. */
+  .tour__text {
+    display: block;
+    position: sticky;
+    inset-block-start: 96px;
+    align-self: start;
+    margin: 0;
+    padding-block-start: 5px;
+  }
+  .tour__text p {
+    margin-block-start: 10px;
+  }
+  .tour__num {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: calc(-1 * (var(--dot) + 22px));
+  }
+  .tour__stop--certificate .certificate {
+    zoom: 0.7;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .tour__stop:not(:last-child)::after {
+      animation: tour-line linear both;
+      animation-timeline: --stop;
+      animation-range: cover 25% cover 75%;
+    }
+  }
+}
+@keyframes tour-line {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* The assistant: what it can do, and an answer it gives. */
+.ask {
+  display: grid;
+  gap: 8px 48px;
+}
+.ask__chat {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--hero-bg);
+}
+@media (min-width: 900px) {
+  .ask {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    align-items: center;
+  }
+}
+
+/* Three projects from the community, each one a link to its post. */
+.projects {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+  gap: 20px;
+}
+.projects:empty {
+  margin: 0;
+}
+/* On a phone they sit in a row that slides sideways. */
+@media (max-width: 560px) {
+  .projects:not(:empty) {
+    grid-auto-flow: column;
+    grid-auto-columns: 84%;
+    grid-template-columns: none;
+    gap: 14px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    margin: 0 calc(-1 * var(--gutter)) 8px;
+    padding: 2px var(--gutter) 16px;
+  }
+  .project {
+    scroll-snap-align: start;
+  }
+}
+.project {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.project--wait {
+  min-block-size: 22rem;
+  opacity: 0.6;
+}
+.project__cover {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+  border-block-end: 1px solid var(--rule);
+}
+.project__cover--text {
+  overflow: hidden;
+  padding: 16px 18px 0;
+  background: var(--hero-bg);
+  color: var(--ink-2);
+  -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent);
+  mask-image: linear-gradient(to bottom, #000 75%, transparent);
+}
+.project__text {
+  display: grid;
+  align-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+}
+.project h3 {
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: 1.45;
+}
+.project h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.project h3 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+.project h3 a:focus-visible {
+  outline: none;
+}
+.project h3 a:focus-visible::after {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.project:hover h3 a {
+  color: var(--primary);
+}
+.project__counts {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-2);
+}
+.project__counts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.home-end {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-block-start: 24px;
+  padding: 40px 24px;
+  border-radius: var(--r-lg);
+  background: var(--hero-bg);
+  text-align: center;
+}
+.home-end h2 {
+  margin: 0;
+  font-size: var(--fs-6);
+}
+.home-end p {
+  margin: 0 0 14px;
+  color: var(--ink-2);
 }
 
 .track-list {
@@ -3744,6 +3990,9 @@ html[dir='ltr'] .password input {
 .verify--unknown {
   --verdict: var(--bad);
 }
+.verify--example {
+  --verdict: var(--primary);
+}
 .verify__icon {
   inline-size: 4rem;
   block-size: 4rem;
@@ -5024,7 +5273,7 @@ pre code,
   line-height: 1.6;
   min-inline-size: 0;
 }
-.bubble p {
+.bubble > p {
   margin: 0;
   white-space: pre-wrap;
 }
@@ -5040,10 +5289,6 @@ pre code,
   border: 1px solid var(--rule);
   border-end-start-radius: 4px;
 }
-.bubble--assistant .md p {
-  white-space: normal;
-}
-
 /* Three dots while an answer is on its way. */
 .typing {
   display: inline-flex;

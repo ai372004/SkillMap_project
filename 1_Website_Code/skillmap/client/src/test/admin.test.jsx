@@ -37,6 +37,26 @@ const quietStudent = {
   createdAt: new Date(Date.now() - 20 * DAY).toISOString(),
   lastSeenAt: new Date(Date.now() - 10 * DAY).toISOString(),
 };
+// Two tasks of theirs: code files without a link, and a link without code.
+const DETAILS = {
+  student: quietStudent,
+  trackResults: [],
+  levelResults: [],
+  certificates: [],
+  plan: null,
+  submissions: [
+    {
+      id: 1,
+      taskId: 'fe-t2',
+      title: { ar: 'قائمة', en: 'To-do list' },
+      link: '',
+      status: 'approved',
+      review: { score: 84 },
+      explanation: { score: 100, answeredAt: new Date().toISOString() },
+    },
+    { id: 2, taskId: 'fe-t1', title: { ar: 'صفحة', en: 'My page' }, link: 'https://github.com/a/b', status: 'pending' },
+  ],
+};
 const json = (body) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
 
 function WhenSignedIn({ children }) {
@@ -56,6 +76,7 @@ describe('Admin overview', () => {
       if (u.endsWith('/admin/stats')) return json(STATS);
       if (u.includes('/admin/students?'))
         return json({ students: [quietStudent], page: 1, pages: 1, pageSize: 20, total: 1 });
+      if (u.endsWith('/admin/students/s9')) return json(DETAILS);
       return json({});
     });
   });
@@ -91,5 +112,30 @@ describe('Admin overview', () => {
     expect(row).toHaveTextContent('10 days ago');
     expect(row).toHaveTextContent('Quiet');
     expect(globalThis.fetch.mock.calls.some(([url]) => String(url).includes('quiet=1'))).toBe(true);
+  });
+
+  it("lists a student's work by title, with its scores and only the links that exist", async () => {
+    HTMLDialogElement.prototype.showModal = function open() {
+      this.open = true;
+    };
+    render(
+      <MemoryRouter>
+        <LanguageProvider>
+          <AuthProvider>
+            <WhenSignedIn>
+              <Admin />
+            </WhenSignedIn>
+          </AuthProvider>
+        </LanguageProvider>
+      </MemoryRouter>
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: 'Students' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Omar Quiet' }));
+    const list = (await screen.findByText('To-do list')).closest('li');
+    expect(list).toHaveTextContent('Score 84 out of 100');
+    expect(list).toHaveTextContent('Understanding score 100 out of 100');
+    expect(within(list).queryByRole('link')).toBeNull();
+    const page = screen.getByText('My page').closest('li');
+    expect(within(page).getByRole('link')).toHaveAttribute('href', 'https://github.com/a/b');
   });
 });

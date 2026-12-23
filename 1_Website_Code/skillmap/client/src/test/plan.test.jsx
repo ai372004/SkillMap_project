@@ -109,7 +109,7 @@ describe('Plan', () => {
     expect(screen.getByText(/we start with what you got wrong/)).toBeInTheDocument();
 
     const weak = within(item('JavaScript'));
-    expect(weak.getByText('Wrong on 2 of its 3 test questions')).toBeInTheDocument();
+    expect(weak.getByText('Test mistakes: 2 of 3')).toBeInTheDocument();
     expect(weak.getByRole('link', { name: 'JavaScript lesson' })).toHaveAttribute(
       'href',
       'https://example.com/intermediate/s2'

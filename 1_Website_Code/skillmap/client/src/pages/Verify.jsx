@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAsync } from '../hooks.js';
+import { EXAMPLE_CODE, isExample } from '../certificates.js';
 import { LevelBadge, TrackChip } from '../components/Bits.jsx';
 import { ErrorState, Loading } from '../components/States.jsx';
 
@@ -10,9 +11,10 @@ const ICONS = {
   valid: 'M7 12.5l3.4 3.4L17.2 9',
   withdrawn: 'M12 7v6M12 16.5v.2',
   unknown: 'M8.5 8.5l7 7M15.5 8.5l-7 7',
+  example: 'M12 11v6M12 7.3v.2',
 };
 
-// The answer in one glance: right, no longer valid, or unknown.
+// The answer in one glance: right, no longer valid, unknown, or the example of the home page.
 function Verdict({ kind, children }) {
   const { t } = useLang();
   return (
@@ -64,6 +66,7 @@ function Valid({ certificate }) {
             </dd>
           </div>
         </dl>
+        {isExample(code) && <p className="muted">{t('verify.sampleNote')}</p>}
       </Verdict>
 
       {projects?.length > 0 && (
@@ -104,6 +107,7 @@ function Result({ code }) {
   const found = useAsync(() => api(`/certificates/${encodeURIComponent(code)}`), [code]);
   if (found.loading) return <Loading shape="rows" />;
   if (found.error?.code === 'UNKNOWN_CERTIFICATE') {
+    if (isExample(code)) return <Verdict kind="example" />;
     return (
       <Verdict kind="unknown">
         {import.meta.env.MODE === 'demo' && <p className="muted">{t('verify.demoNote')}</p>}
@@ -147,7 +151,7 @@ export default function Verify() {
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck="false"
-            placeholder="SKM-7K4Q-M2XD"
+            placeholder={EXAMPLE_CODE}
             maxLength={40}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}

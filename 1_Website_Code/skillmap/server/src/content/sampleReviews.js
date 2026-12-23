@@ -224,7 +224,7 @@ export const SAMPLE_REVIEWS = {
 
   'notes-postgres': {
     review: {
-      score: 76,
+      score: 66,
       summary:
         'نقل جيد إلى PostgreSQL مع تحقق من المدخلات ورموز حالة صحيحة. البحث يبني جملة SQL بلصق النصوص، وهذا ثغرة يجب إغلاقها قبل الاعتماد.',
       notes: [

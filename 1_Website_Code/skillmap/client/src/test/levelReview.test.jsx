@@ -105,7 +105,7 @@ describe('Level test review', () => {
     show('/level-result/data');
     const topics = await screen.findByRole('region', { name: 'Topics to work on' });
     expect(topics).toHaveTextContent('SQL basics');
-    expect(topics).toHaveTextContent('Wrong on 1 of its 2 test questions');
+    expect(topics).toHaveTextContent('Test mistakes: 1 of 2');
     expect(topics).toHaveTextContent('You will learn these at a higher level: Machine learning.');
     expect(topics).toHaveTextContent('Your plan starts with these topics');
   });
