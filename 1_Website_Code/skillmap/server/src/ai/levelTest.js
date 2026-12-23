@@ -1,6 +1,7 @@
 // Writes a new level test with the AI: 5 easy, 5 medium and 5 hard questions,
 // asked for in three requests at the same time (faster than one long one),
 // each checked before use. Shared by the server and the offline demo.
+import { askChecked } from './anthropic.js';
 import { QUESTION_WRITER, QUESTIONS_SCHEMA, checkQuestions, questionPrompt } from './prompts.js';
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -28,22 +29,16 @@ export function spreadAnswers(questions, random = Math.random) {
 
 /** One checked set of questions of a single difficulty. A batch that fails the checks is asked for once more. */
 export async function writeBatch(ai, options) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      const json = await ai.json({
-        system: QUESTION_WRITER,
-        prompt: questionPrompt(options),
-        schema: QUESTIONS_SCHEMA,
-        effort: 'medium',
-        signal: options.signal,
-        kind: options.kind ?? 'questions',
-        onUsage: options.onUsage,
-      });
-      return spreadAnswers(checkQuestions(json, options));
-    } catch (err) {
-      if (attempt >= 2 || err.code !== 'AI_BAD_OUTPUT') throw err;
-    }
-  }
+  const request = {
+    system: QUESTION_WRITER,
+    prompt: questionPrompt(options),
+    schema: QUESTIONS_SCHEMA,
+    effort: 'medium',
+    signal: options.signal,
+    kind: options.kind ?? 'questions',
+    onUsage: options.onUsage,
+  };
+  return spreadAnswers(await askChecked(ai, request, (json) => checkQuestions(json, options)));
 }
 
 /**

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
+import AiWorking from './AiWorking.jsx';
 import { FormError } from './States.jsx';
 import QuestionCard from './QuestionCard.jsx';
 
@@ -35,16 +36,7 @@ function Check({ enabled }) {
         {t('aiPanel.check')}
       </button>
       <p className="field__hint">{t('aiPanel.checkHint')}</p>
-      {busy && (
-        <p className="ai-working" role="status">
-          <span className="typing" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </span>
-          {t('aiPanel.checking')}
-        </p>
-      )}
+      {busy && <AiWorking>{t('aiPanel.checking')}</AiWorking>}
       <FormError error={error} />
       {result && !result.ok && (
         <p className="form-error" role="alert">
@@ -90,6 +82,14 @@ export default function AiPanel({ ai }) {
         <div>
           <dt>{t('admin.aiAverage')}</dt>
           <dd>{ai.averageScore ?? '—'}</dd>
+        </div>
+        <div>
+          <dt>{t('admin.aiExplanations')}</dt>
+          <dd>{ai.explanations}</dd>
+        </div>
+        <div>
+          <dt>{t('admin.aiUnderstanding')}</dt>
+          <dd>{ai.averageUnderstanding ?? '—'}</dd>
         </div>
         <div>
           <dt>{t('admin.aiTests')}</dt>

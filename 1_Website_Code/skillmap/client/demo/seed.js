@@ -103,8 +103,14 @@ const OVERFLOW = svg(
   460
 );
 
-/** What later versions of the demo added: the bell, the reports and the AI's numbers. */
-export const emptyExtras = () => ({ notifications: [], questionReports: [], contentReports: [], aiCalls: [] });
+/** What later versions of the demo added: the bell, the reports, the AI's numbers and "explain your code". */
+export const emptyExtras = () => ({
+  notifications: [],
+  questionReports: [],
+  contentReports: [],
+  aiCalls: [],
+  explainKeys: {},
+});
 
 const PICTURES = { portfolio: PORTFOLIO, dashboard: DASHBOARD, overflow: OVERFLOW };
 

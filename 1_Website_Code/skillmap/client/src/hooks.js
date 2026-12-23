@@ -80,6 +80,36 @@ export function useArrival(refresh) {
   }, [key, refresh]);
 }
 
+/**
+ * Something being written, kept in this browser under `key` until `clear()`,
+ * so leaving the page doesn't lose it: [draft, setDraft, clear].
+ */
+export function useDraft(key) {
+  const [draft, setDraft] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key));
+    } catch {
+      return null;
+    }
+  });
+  const change = (next) => {
+    setDraft(next);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      /* storage blocked or full: the draft lasts as long as the page */
+    }
+  };
+  const clear = () => {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
+  };
+  return [draft, change, clear];
+}
+
 export function useTracks() {
   return useAsync(loadTracks, []);
 }

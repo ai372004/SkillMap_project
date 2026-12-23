@@ -8,6 +8,8 @@ import { LevelBadge, Meter, StatusPill, TrackChip, trackById } from '../componen
 import Pager from '../components/Pager.jsx';
 import { HardTopics, LevelChart, TrackChart } from '../components/Charts.jsx';
 import ContentEditor from '../components/ContentEditor.jsx';
+import { ExplainResult } from '../components/CodeExplain.jsx';
+import CodeLines from '../components/CodeLines.jsx';
 import CodeReview from '../components/CodeReview.jsx';
 import AiPanel from '../components/AiPanel.jsx';
 import Moderation from '../components/Moderation.jsx';
@@ -587,19 +589,7 @@ function SubmissionCode({ id }) {
         files.data?.files.map((f) => (
           <details key={f.name} className="code-view" open>
             <summary dir="ltr">{f.name}</summary>
-            <pre dir="ltr">
-              <code>
-                {f.content.split('\n').map((line, i) => (
-                  <span key={i} className="code-view__line">
-                    <span className="code-view__no" aria-hidden="true">
-                      {i + 1}
-                    </span>
-                    {line}
-                    {'\n'}
-                  </span>
-                ))}
-              </code>
-            </pre>
+            <CodeLines code={f.content} />
           </details>
         ))}
     </div>
@@ -651,6 +641,16 @@ function ReviewItem({ sub, task, track, onSaved }) {
           <summary>{t('admin.aiScore', { n: sub.review.score })}</summary>
           <CodeReview review={sub.review} />
         </details>
+      )}
+      {sub.explanation?.answeredAt ? (
+        <details className="admin-ai">
+          <summary>{t('admin.understanding', { n: sub.explanation.score })}</summary>
+          <ExplainResult explanation={sub.explanation} forSupervisor />
+        </details>
+      ) : (
+        sub.review && (
+          <p className="admin-ai muted">{t(sub.explanation ? 'admin.explainWaiting' : 'admin.explainNone')}</p>
+        )
       )}
       {sub.notes && (
         <p className="muted">

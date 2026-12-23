@@ -46,7 +46,8 @@ import {
   readChatMessages,
   reviewPrompt,
 } from '../../server/src/ai/prompts.js';
-import { costOf } from '../../server/src/ai/anthropic.js';
+import { markAnswers, writeExplainQuestions } from '../../server/src/ai/explain.js';
+import { askChecked, costOf } from '../../server/src/ai/anthropic.js';
 import { readCodeFiles } from '../../server/src/services/codeFiles.js';
 import { parseGithubUrl, readGithubCode } from '../../server/src/services/github.js';
 import { HttpError, badRequest, conflict, notFound, unauthorized } from '../../server/src/utils/httpError.js';
@@ -512,7 +513,8 @@ route(
   'user'
 );
 
-// Replaces the code of a submission; the review was about the old code, so it goes too.
+// Replaces the code of a submission; the review and the explanation were about
+// the old code, so they go too.
 function setCode(db, submission, files, source) {
   db.submissionCode[submission.id] = files;
   Object.assign(submission, {
@@ -520,6 +522,7 @@ function setCode(db, submission, files, source) {
     codeSource: files.length ? source : null,
     codeVersion: (submission.codeVersion || 0) + 1,
     review: null,
+    explanation: null,
   });
 }
 
@@ -565,13 +568,13 @@ route(
 
 // ---------- AI (the visitor's own key, see demo/ai.js) ----------
 
-const CHAT_LIMIT = 40;
-const REVIEW_LIMIT = 10;
+const AI_LIMITS = { chat: 40, review: 10, explain: 10 };
 const today = () => new Date().toISOString().slice(0, 10);
 
-function useQuota(db, userId, kind, limit) {
+function takeQuota(db, userId, kind) {
   const key = `${userId}:${today()}:${kind}`;
   const used = db.aiUsage[key] || 0;
+  const limit = AI_LIMITS[kind];
   if (used >= limit) throw new HttpError(429, 'AI_LIMIT', 'You reached today’s limit', { limit });
   db.aiUsage[key] = used + 1;
   return used + 1;
@@ -587,6 +590,24 @@ const aiFailure = (err) =>
   err?.status === 401
     ? new HttpError(400, 'DEMO_KEY_REFUSED', 'Anthropic refused this API key')
     : new HttpError(502, 'AI_ERROR', 'The AI could not answer; try again in a moment');
+
+// One AI job for a person, like withAi in server/src/services/ai.js: counted
+// against the day's limit, and given back if it fails.
+async function withAi(db, userId, kind, work, { counted = true } = {}) {
+  const ai = demoAi();
+  if (!ai) throw new HttpError(503, 'AI_DISABLED', 'The AI is not set up');
+  if (counted) takeQuota(db, userId, kind);
+  try {
+    return await work(ai);
+  } catch (err) {
+    if (counted) refundQuota(db, userId, kind);
+    if (err instanceof HttpError) throw err;
+    console.warn(`AI ${kind} failed`, err);
+    throw aiFailure(err);
+  }
+}
+
+const langOf = (body) => (body?.lang === 'en' ? 'en' : 'ar');
 
 // What the assistant is told about the student (like server/src/services/aiContext.js).
 function snapshotFor(db, user, lang) {
@@ -616,7 +637,7 @@ route(
   '/ai/status',
   ({ db, user }) => ({
     enabled: !!demoAi(),
-    chat: { used: db.aiUsage[`${user.id}:${today()}:chat`] || 0, limit: CHAT_LIMIT },
+    chat: { used: db.aiUsage[`${user.id}:${today()}:chat`] || 0, limit: AI_LIMITS.chat },
     demoKey: demoKey() ? 'set' : 'missing',
   }),
   'user'
@@ -656,11 +677,11 @@ route(
     } catch {
       throw badRequest('VALIDATION', 'Invalid messages', { fields: ['messages'] });
     }
-    const used = useQuota(db, user.id, 'chat', CHAT_LIMIT);
-    const context = snapshotFor(db, user, body?.lang === 'en' ? 'en' : 'ar');
+    const used = takeQuota(db, user.id, 'chat');
+    const context = snapshotFor(db, user, langOf(body));
     return {
       stream: async (send) => {
-        send({ type: 'start', used, limit: CHAT_LIMIT });
+        send({ type: 'start', used, limit: AI_LIMITS.chat });
         let wrote = false;
         try {
           const { stopReason } = await ai.chat({
@@ -689,53 +710,112 @@ route(
   'user'
 );
 
+function ownSubmission(db, user, id) {
+  const submission = db.submissions.find((s) => s.id === id && s.user === user.id);
+  if (!submission) throw notFound('UNKNOWN_SUBMISSION', 'Submission not found');
+  return submission;
+}
+
+// The code was sent again while the AI was reading it.
+const codeChanged = () => conflict('SUBMISSION_CHANGED', 'The code changed while the AI was reading it');
+
 route(
   'POST',
   '/submissions/:id/ai-review',
   async ({ db, user, params, body }) => {
-    const submission = db.submissions.find((s) => s.id === params.id && s.user === user.id);
-    if (!submission) throw notFound('UNKNOWN_SUBMISSION', 'Submission not found');
+    const submission = ownSubmission(db, user, params.id);
     if (submission.review) return { review: submission.review, submission };
     let code = db.submissionCode[submission.id] || [];
     if (!code.length && !parseGithubUrl(submission.link))
       throw badRequest('NO_CODE', 'Add your code files or a GitHub link');
-    const ai = demoAi();
-    if (!ai) throw new HttpError(503, 'AI_DISABLED', 'The AI review is not set up');
-    useQuota(db, user.id, 'review', REVIEW_LIMIT);
     let version = submission.codeVersion;
-    const changed = () => conflict('SUBMISSION_CHANGED', 'The code changed while it was being reviewed');
-    const lang = body?.lang === 'en' ? 'en' : 'ar';
-    let review;
-    try {
+    const lang = langOf(body);
+    const review = await withAi(db, user.id, 'review', async (ai) => {
       if (!code.length) {
         code = await readGithubCode(submission.link);
-        if (submission.codeVersion !== version) throw changed();
+        if (submission.codeVersion !== version) throw codeChanged();
         setCode(db, submission, code, 'github');
         version = submission.codeVersion;
       }
-      const json = await ai.json({
+      const task = findTask(submission.taskId);
+      const request = {
         system: CODE_REVIEWER,
-        prompt: reviewPrompt({
-          task: findTask(submission.taskId),
-          files: code,
-          notes: submission.notes,
-          lang,
-          source: submission.codeSource,
-        }),
+        prompt: reviewPrompt({ task, files: code, notes: submission.notes, lang, source: submission.codeSource }),
         schema: REVIEW_SCHEMA,
         effort: 'medium',
         kind: 'review',
-      });
-      review = checkReview(json);
-    } catch (err) {
-      refundQuota(db, user.id, 'review');
-      if (err instanceof HttpError) throw err;
-      console.warn('AI review failed', err);
-      throw aiFailure(err);
-    }
-    if (submission.codeVersion !== version) throw changed();
-    submission.review = { submissionId: submission.id, ...review, lang, model: ai.model, createdAt: now() };
+      };
+      return { ...(await askChecked(ai, request, checkReview)), lang, model: ai.model };
+    });
+    if (submission.codeVersion !== version) throw codeChanged();
+    submission.review = { submissionId: submission.id, ...review, createdAt: now() };
     return { review: submission.review, submission };
+  },
+  'user'
+);
+
+// "Explain your code" (server/src/services/codeExplain.js). What a good answer
+// says is kept apart from the submission, so it is not sent to the page.
+route(
+  'POST',
+  '/submissions/:id/explain',
+  async ({ db, user, params, body }) => {
+    const submission = ownSubmission(db, user, params.id);
+    const before = submission.explanation;
+    if (before && !before.answeredAt) return { submission };
+    const files = db.submissionCode[submission.id] || [];
+    if (!files.length) throw badRequest('NO_CODE', 'Send your code files to get questions about them');
+    const { codeVersion, codeSource: source } = submission;
+    const lang = langOf(body);
+    const task = findTask(submission.taskId);
+    const questions = await withAi(db, user.id, 'explain', (ai) =>
+      writeExplainQuestions(ai, { task, files, lang, source })
+    );
+    if (submission.codeVersion !== codeVersion) throw codeChanged();
+    if (submission.explanation !== before) return { submission }; // pressed twice
+    submission.explanation = {
+      id: newId(db),
+      attempt: (before?.attempt ?? 0) + 1,
+      lang,
+      askedAt: now(),
+      answeredAt: null,
+      score: null,
+      summary: '',
+      questions: questions.map(({ expected: _e, ...q }) => ({ ...q, answer: '', result: null, comment: '' })),
+    };
+    db.explainKeys[submission.id] = questions.map((q) => q.expected);
+    return { submission };
+  },
+  'user'
+);
+
+route(
+  'POST',
+  '/submissions/:id/explain/answers',
+  async ({ db, user, params, body }) => {
+    const submission = ownSubmission(db, user, params.id);
+    const { explanation } = submission;
+    const isOpen = () => submission.explanation === explanation && !!explanation && !explanation.answeredAt;
+    const gone = () => conflict('EXPLAIN_CHANGED', 'These questions were already answered or replaced');
+    if (!isOpen() || explanation.id !== body?.explanationId) throw gone();
+    const given = explanation.questions.map((_, i) =>
+      typeof body.answers?.[i] === 'string' ? body.answers[i].trim().slice(0, 1000) : ''
+    );
+    if (!given.some(Boolean)) throw badRequest('EXPLAIN_EMPTY', 'Answer at least one question');
+    const answeredAt = now();
+    const expected = db.explainKeys[submission.id];
+    const questions = explanation.questions.map((q, i) => ({ ...q, expected: expected[i], answer: given[i] }));
+    const task = findTask(submission.taskId);
+    const work = (ai) => markAnswers(ai, { task, questions, lang: explanation.lang });
+    const { marks, score, summary } = await withAi(db, user.id, 'explain', work, { counted: false });
+    if (!isOpen()) throw gone();
+    Object.assign(explanation, {
+      answeredAt,
+      score,
+      summary,
+      questions: explanation.questions.map((q, i) => ({ ...q, answer: given[i], ...marks[i] })),
+    });
+    return { submission };
   },
   'user'
 );
@@ -1397,16 +1477,18 @@ route(
 
 function aiStats(db) {
   const chats = Object.entries(db.aiUsage).filter(([k]) => k.endsWith(':chat'));
-  const reviews = db.submissions.filter((s) => s.review);
+  const average = (scores) => (scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null);
+  const reviews = db.submissions.filter((s) => s.review).map((s) => s.review.score);
+  const explained = db.submissions.filter((s) => s.explanation?.answeredAt).map((s) => s.explanation.score);
   return {
     demo: true, // the key is added in the assistant's window, not on a server
     enabled: !!demoAi(),
     chatsToday: chats.filter(([k]) => k.includes(`:${today()}:`)).reduce((sum, [, n]) => sum + n, 0),
     chats: chats.reduce((sum, [, n]) => sum + n, 0),
     reviews: reviews.length,
-    averageScore: reviews.length
-      ? Math.round(reviews.reduce((sum, s) => sum + s.review.score, 0) / reviews.length)
-      : null,
+    averageScore: average(reviews),
+    explanations: explained.length,
+    averageUnderstanding: average(explained),
     aiTests: db.levelResults.filter((r) => r.source === 'ai').length,
     calls: db.aiCalls.map((c) => ({
       kind: c.kind,

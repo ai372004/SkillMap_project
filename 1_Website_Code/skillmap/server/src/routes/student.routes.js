@@ -11,6 +11,7 @@ import { explainTrack, scoreLevelTest, scoreTrackQuiz } from '../services/scorin
 import { nextLevelTest, prepareNextTest, submittedLevelTest } from '../services/levelTest.js';
 import { getAi } from '../services/ai.js';
 import { readCodeFiles } from '../services/codeFiles.js';
+import { answerAboutCode, askAboutCode } from '../services/codeExplain.js';
 import { reviewSubmission } from '../services/codeReview.js';
 import { env } from '../config/env.js';
 import { badRequest, notFound } from '../utils/httpError.js';
@@ -159,13 +160,30 @@ router.post('/tasks/:taskId/submissions', async (req, res) => {
   res.status(201).json({ submission });
 });
 
+async function ownSubmission(req) {
+  const submission = await submissions.findForUser(parseId(req.params.id), req.user.id);
+  if (!submission) throw notFound('UNKNOWN_SUBMISSION', 'Submission not found');
+  return submission;
+}
+
+const langOf = (req) => (req.body?.lang === 'en' ? 'en' : 'ar');
+
 // The AI reads the submitted code (the files, or a linked GitHub repository)
 // and gives a score and notes in seconds. See services/codeReview.js.
 router.post('/submissions/:id/ai-review', async (req, res) => {
-  const submission = await submissions.findForUser(parseId(req.params.id), req.user.id);
-  if (!submission) throw notFound('UNKNOWN_SUBMISSION', 'Submission not found');
-  const reviewed = await reviewSubmission(submission, req.body?.lang === 'en' ? 'en' : 'ar');
+  const reviewed = await reviewSubmission(await ownSubmission(req), langOf(req));
   res.json({ review: reviewed.review, submission: reviewed });
+});
+
+// "Explain your code": three questions about the student's own code, then the
+// answers. See services/codeExplain.js.
+router.post('/submissions/:id/explain', async (req, res) => {
+  res.json({ submission: await askAboutCode(await ownSubmission(req), langOf(req)) });
+});
+
+router.post('/submissions/:id/explain/answers', async (req, res) => {
+  const { explanationId, answers } = req.body ?? {};
+  res.json({ submission: await answerAboutCode(await ownSubmission(req), explanationId, answers) });
 });
 
 // ---- Supervisor replies the student hasn't opened yet ----

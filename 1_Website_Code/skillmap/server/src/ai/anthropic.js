@@ -4,7 +4,7 @@
 // Two kinds of request:
 //   chat() streams an answer piece by piece, for the assistant;
 //   json() returns an answer that follows a JSON schema, for the level test
-//          questions and the code reviews.
+//          questions, the code reviews and "explain your code".
 // Each request asks the API for its server-side fallback: if the model declines
 // a request for policy reasons, the API retries it on a fallback model.
 
@@ -65,6 +65,20 @@ export function failureReason(err) {
   if (err?.status === 429 || err?.status >= 500) return 'busy';
   if (err?.status === undefined) return 'network';
   return 'other';
+}
+
+/**
+ * Asks for JSON and checks it with `check`, which returns the checked answer.
+ * An answer that doesn't hold (AI_BAD_OUTPUT) is asked for once more.
+ */
+export async function askChecked(ai, request, check) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return check(await ai.json(request));
+    } catch (err) {
+      if (attempt >= 2 || err.code !== 'AI_BAD_OUTPUT') throw err;
+    }
+  }
 }
 
 /**

@@ -197,8 +197,18 @@ export async function stats() {
             (SELECT COALESCE(sum(count), 0) FROM ai_usage WHERE kind = 'chat')::int AS chats,
             (SELECT count(*) FROM code_reviews)::int AS reviews,
             (SELECT round(avg(score)) FROM code_reviews)::int AS average_score,
+            (SELECT count(score) FROM code_explanations)::int AS explanations,
+            (SELECT round(avg(score)) FROM code_explanations)::int AS average_understanding,
             (SELECT count(*) FROM level_results WHERE source = 'ai')::int AS ai_tests`
   );
   const r = rows[0];
-  return { chatsToday: r.chats_today, chats: r.chats, reviews: r.reviews, averageScore: r.average_score, aiTests: r.ai_tests };
+  return {
+    chatsToday: r.chats_today,
+    chats: r.chats,
+    reviews: r.reviews,
+    averageScore: r.average_score,
+    explanations: r.explanations,
+    averageUnderstanding: r.average_understanding,
+    aiTests: r.ai_tests,
+  };
 }

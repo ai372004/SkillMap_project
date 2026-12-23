@@ -9,6 +9,20 @@ const ai = vi.hoisted(() => {
     model: 'fake-model',
     async json(req) {
       state.calls.push(req);
+      if (req.kind === 'explain') {
+        if (req.schema.properties.answers) {
+          const results = ['clear', 'missing', 'partly'];
+          return { answers: results.map((result) => ({ result, comment: 'Good try.' })), summary: 'Go over line 2.' };
+        }
+        const questions = [1, 2, 3].map((n) => ({
+          file: 'index.html',
+          first_line: n,
+          last_line: n,
+          question: `Why line ${n}?`,
+          expected: `secret ${n}`,
+        }));
+        return { questions };
+      }
       if (req.schema.properties.questions) {
         const difficulty = /Write 5 new (\w+) questions/.exec(req.prompt)[1];
         return {
@@ -160,6 +174,49 @@ describe('Offline demo: AI with the visitor’s own key', () => {
     // It knows the student's plan, the lessons of the next steps and their weak topics.
     expect(ai.state.calls[0].system[1].text).toMatch(/Track: /);
     expect(ai.state.calls[0].system[1].text).toMatch(/ {4}- lesson: .+ <https:\/\/.+>/);
+  });
+
+  it('asks about the code that was sent and marks the answers once', async () => {
+    ai.state.key = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz';
+    const token = await login(DEMO_STUDENT);
+    const { tasks } = (await call('GET', '/tracks/frontend/tasks', { token })).data;
+    const task = tasks.find((t) => !t.submission);
+    const send = (content) =>
+      call('POST', `/tasks/${task.id}/submissions`, { token, body: { files: [{ name: 'index.html', content }] } });
+    const { submission } = (await send('<main>\n<h1>Hi</h1>\n</main>')).data;
+    const explain = (path = '', body = { lang: 'en' }) =>
+      call('POST', `/submissions/${submission.id}/explain${path}`, { token, body });
+
+    const asked = await explain();
+    expect(asked.data.submission.explanation).toMatchObject({ attempt: 1, answeredAt: null, score: null });
+    expect(asked.data.submission.explanation.questions[1]).toMatchObject({
+      file: 'index.html',
+      line: 2,
+      code: '<h1>Hi</h1>',
+      question: 'Why line 2?',
+    });
+    expect(JSON.stringify(asked.data)).not.toContain('secret');
+    const { id } = asked.data.submission.explanation;
+    await explain(); // the same set, without asking the AI again
+    expect(ai.state.calls).toHaveLength(1);
+
+    const empty = await explain('/answers', { explanationId: id, answers: ['', ' ', null] });
+    expect(empty.data.error.code).toBe('EXPLAIN_EMPTY');
+    const marked = await explain('/answers', {
+      explanationId: id,
+      answers: ['It holds the page', 'No idea', 'Closes it'],
+    });
+    expect(ai.state.calls.at(-1).prompt).toContain('secret 3');
+    expect(marked.data.submission.explanation).toMatchObject({ score: 50, summary: 'Go over line 2.' });
+    expect(marked.data.submission.explanation.questions[2]).toMatchObject({ answer: 'Closes it', result: 'partly' });
+    const twice = await explain('/answers', { explanationId: id, answers: ['a', 'b', 'c'] });
+    expect(twice.data.error.code).toBe('EXPLAIN_CHANGED');
+
+    const admin = await login(DEMO_ADMIN);
+    const list = (await call('GET', '/admin/submissions', { token: admin })).data.submissions;
+    expect(list.find((s) => s.id === submission.id).explanation.score).toBe(50);
+    expect((await explain()).data.submission.explanation).toMatchObject({ attempt: 2, score: null });
+    expect((await send('<p>New</p>')).data.submission.explanation).toBeNull();
   });
 
   it('writes a new level test with the AI and reviews code', async () => {

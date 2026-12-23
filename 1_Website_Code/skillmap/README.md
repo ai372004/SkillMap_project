@@ -53,7 +53,7 @@ DATABASE_URL_TEST=postgres://postgres:postgres@localhost:5432/skillmap_test npm 
 | المحتوى | `levels`، `tracks`، `track_tools`، `site_texts`، `quiz_questions`، `quiz_options`، `quiz_option_points`، `level_questions`، `level_options`، `tasks`، `plans`، `plan_steps`، `resources` |
 | بيانات المنصة | `users`، `track_results`، `track_result_answers`، `track_result_scores`، `level_results`، `level_result_answers`، `submissions`، `submission_files`، `plan_progress` |
 | المجتمع | `posts`، `post_tags`، `post_likes`، `comments`، `attachments` |
-| الذكاء الاصطناعي | `ai_questions`، `ai_question_options`، `code_reviews`، `ai_usage`، `ai_calls` |
+| الذكاء الاصطناعي | `ai_questions`، `ai_question_options`، `code_reviews`، `code_explanations`، `explanation_questions`، `ai_usage`، `ai_calls` |
 | البلاغات والإشعارات | `question_reports`، `content_reports`، `notifications` |
 
 ملفات المحتوى (`server/src/content/*.json`) هي المحتوى الأول: ينسخها الخادم إلى جداول المحتوى عندما تكون قاعدة البيانات فارغة (أول تشغيل)، ثم يقرأ المحتوى من قاعدة البيانات. وبعدها يُعدَّل المحتوى من لوحة المشرف (تبويب «المحتوى»)، ولا يكتب الخادم فوق هذه التعديلات عند إعادة التشغيل. لتغيير ذلك: `SEED_ON_START=always` في `.env`.
@@ -269,6 +269,8 @@ skillmap/
 | GET | `/me/level-results/:track/review` | أسئلة آخر محاولة وإجاباتها وشرحها، وما حدث لبلاغات الطالب (`?attempt=` لمحاولة سابقة) |
 | POST | `/me/question-reports` | بلاغ: «هذا السؤال فيه خطأ» (`{ "resultId": 12, "questionId": "fe1", "note": "…" }`) |
 | POST | `/submissions/:id/ai-review` | مراجعة الذكاء الاصطناعي لكود التسليم، من الملفات أو من رابط GitHub (`{ "lang": "ar" }`) |
+| POST | `/submissions/:id/explain` | «اشرح كودك»: ثلاثة أسئلة عن أسطر من كود التسليم (`{ "lang": "ar" }`) |
+| POST | `/submissions/:id/explain/answers` | تصحيح الإجابات ودرجة الفهم (`{ "explanationId": 5, "answers": ["…", "…", "…"] }`) |
 | GET | `/ai/status` | هل الذكاء الاصطناعي مفعّل، وعدد رسائل اليوم |
 | POST | `/ai/chat` | سؤال للمساعد، والإجابة تصل على دفعات (Server-Sent Events) |
 | GET | `/community/posts` | المنشورات (للجميع): `?kind=&tag=&q=&sort=top&page=` |
@@ -319,12 +321,13 @@ skillmap/
 
 ## الذكاء الاصطناعي
 
-ثلاث خدمات تعمل بنموذج Claude من Anthropic، من خلال مكتبة Anthropic الرسمية (`@anthropic-ai/sdk`):
+أربع خدمات تعمل بنموذج Claude من Anthropic، من خلال مكتبة Anthropic الرسمية (`@anthropic-ai/sdk`):
 
 | الخدمة | ما تفعله | الملفات |
 |---|---|---|
 | **المساعد الذكي** | زر في ركن كل صفحة يفتح محادثة. يعرف مسار الطالب ومستواه وخطوات خطته ومهامه ورد المشرف، فيجيب ويرشده بالعربي أو الإنجليزي، ويوجّهه في المهام بدل أن يحلها عنه. الإجابة تظهر وهي تُكتب | `ai/prompts.js`، `routes/ai.routes.js`، `services/aiContext.js`، `components/AssistantPanel.jsx` |
 | **مراجعة الكود** | الطالب يرفع ملفات الكود مع المهمة (HTML وCSS وJS وPython وSQL…) أو يلصقه أو يضع رابط مستودع GitHub عام، فيعطيه الذكاء الاصطناعي في ثوانٍ درجة من 100 وملاحظات بالملف والسطر مع تصحيح مقترح. والمشرف يرى الكود والمراجعة ويبقى القرار له | `ai/prompts.js`، `services/codeReview.js`، `services/github.js`، `components/CodeReview.jsx` |
+| **اشرح كودك** | بعد المراجعة يسأل الذكاء الاصطناعي الطالب 3 أسئلة قصيرة عن أسطر من كوده هو، ثم يصحح الإجابات ويعطيه «درجة الفهم». المشرف يرى الأسئلة والإجابات والوقت الذي استغرقته بجانب درجة الكود، فيعرف أن الطالب فاهم ما سلّمه. الدرجة يحسبها الخادم، والإجابة النموذجية لا تصل إلى المتصفح | `ai/explain.js`، `services/codeExplain.js`، `db/explanations.js`، `components/CodeExplain.jsx` |
 | **اختبار مستوى جديد في كل محاولة** | أسئلة المسار الخمسة عشر ثابتة، أما اختبار المستوى فيكتب الذكاء الاصطناعي أسئلته الخمسة عشر من جديد لكل محاولة (5 سهلة و5 متوسطة و5 صعبة، بالعربي والإنجليزي)، فلا يفيد حفظ الأسئلة. تُحفظ الأسئلة قبل عرضها، فالإجابات تُصحَّح على الخادم كالعادة | `ai/levelTest.js`، `services/levelTest.js`، `db/ai.js` |
 
 - **المشرف هو الحكم:** يقرأ الأسئلة التي كتبها الذكاء الاصطناعي في تبويب «البلاغات». ولو أبلغ طالب عن سؤال فيه خطأ ووافق المشرف، يخرج السؤال من حساب المحاولة وتُحسب النسبة والمستوى من جديد، ولا تنقص نسبة الطالب أبدًا.
@@ -333,7 +336,7 @@ skillmap/
 - **بدون مفتاح** (`ANTHROPIC_API_KEY` فارغ) يعمل الموقع كما كان: الاختبار من بنك الأسئلة، والمهام يراجعها المشرف.
 - **لو تعطّل الذكاء الاصطناعي** أثناء كتابة الاختبار، تُؤخذ المحاولة من بنك الأسئلة تلقائيًا.
 - **فحص كل إجابة:** أسئلة الاختبار تُطلب بشكل JSON محدد (Structured Outputs)، ويُرفض أي سؤال ناقص أو مكرر الاختيارات قبل أن يراه الطالب، وتُوزَّع الإجابات الصحيحة على الاختيارات الأربعة فلا يفيد التخمين. والكود المرفوع يُعامل كبيانات فقط، فلا تؤثر فيه أي تعليمات مكتوبة داخل الكود.
-- **التكلفة تحت السيطرة:** حد يومي لكل شخص (40 رسالة و10 مراجعات)، والمراجعة مرة واحدة لكل نسخة من التسليم، واختبار واحد لكل محاولة.
-- **الإعدادات:** `ANTHROPIC_API_KEY`، و`AI_MODEL` (لاختيار نموذج Claude آخر، والافتراضي مكتوب في `server/src/ai/anthropic.js`)، و`AI_DAILY_CHAT_LIMIT`، و`AI_DAILY_REVIEW_LIMIT`، و`GITHUB_TOKEN`.
+- **التكلفة تحت السيطرة:** حد يومي لكل شخص (40 رسالة و10 مراجعات و10 مرات من «اشرح كودك»)، والمراجعة مرة واحدة لكل نسخة من التسليم، واختبار واحد لكل محاولة.
+- **الإعدادات:** `ANTHROPIC_API_KEY`، و`AI_MODEL` (لاختيار نموذج Claude آخر، والافتراضي مكتوب في `server/src/ai/anthropic.js`)، و`AI_DAILY_CHAT_LIMIT`، و`AI_DAILY_REVIEW_LIMIT`، و`AI_DAILY_EXPLAIN_LIMIT`، و`GITHUB_TOKEN`.
 
 **في نسخة العرض** (بدون خادم) يضع الزائر مفتاحه من نافذة المساعد، ويبقى المفتاح في متصفحه فقط ويُرسل إلى Anthropic مباشرة.

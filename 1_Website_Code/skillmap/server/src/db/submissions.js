@@ -1,7 +1,9 @@
 // Task submissions. The track and level of a submission come from its task (a join).
-// Each one can carry code files, and the AI's review of them (see db/ai.js).
+// Each one can carry code files, the AI's review of them (see db/ai.js) and the
+// student's explanation of them (see db/explanations.js).
 import { query, transaction } from './pool.js';
 import { toReview } from './ai.js';
+import { explanationsOf } from './explanations.js';
 import { notify } from './notifications.js';
 
 const FROM = 'FROM submissions s JOIN tasks t ON t.id = s.task_id';
@@ -31,24 +33,26 @@ export function toSubmission(row) {
   return submission;
 }
 
-// Adds the names and sizes of the code files and the AI review to a list of
-// submissions (two queries for the whole list).
+// Adds the names and sizes of the code files, the AI review and the student's
+// explanation to a list of submissions (three queries for the whole list).
 async function withCode(list) {
   if (!list.length) return list;
   const ids = list.map((s) => s.id);
-  const [files, reviews] = await Promise.all([
+  const [files, reviews, explanationOf] = await Promise.all([
     query(
       `SELECT submission_id, file_name, length(content)::int AS size FROM submission_files
        WHERE submission_id = ANY($1) ORDER BY submission_id, position`,
       [ids]
     ),
     query('SELECT * FROM code_reviews WHERE submission_id = ANY($1)', [ids]),
+    explanationsOf(ids),
   ]);
   const reviewOf = new Map(reviews.rows.map((r) => [r.submission_id, toReview(r)]));
   return list.map((s) => ({
     ...s,
     files: files.rows.filter((f) => f.submission_id === s.id).map((f) => ({ name: f.file_name, size: f.size })),
     review: reviewOf.get(s.id) ?? null,
+    explanation: explanationOf.get(s.id) ?? null,
   }));
 }
 
@@ -75,11 +79,12 @@ export async function filesOf(id) {
   return rows.map((r) => ({ name: r.file_name, content: r.content }));
 }
 
-// Replaces the code of a submission. The AI review was about the old code, so
-// it goes too, and the version goes up.
+// Replaces the code of a submission. The AI review and the explanation were
+// about the old code, so they go too, and the version goes up.
 async function replaceCode(db, id, files, source) {
   await db.query('DELETE FROM submission_files WHERE submission_id = $1', [id]);
   await db.query('DELETE FROM code_reviews WHERE submission_id = $1', [id]);
+  await db.query('DELETE FROM code_explanations WHERE submission_id = $1', [id]);
   await db.query('UPDATE submissions SET code_source = $2, code_version = code_version + 1 WHERE id = $1', [id, files.length ? source : null]);
   if (files.length) {
     await db.query(

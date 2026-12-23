@@ -7,6 +7,8 @@ import { useArrival, useAsync } from '../hooks.js';
 import EmptyState from '../components/EmptyState.jsx';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
 import { LevelBadge, Rich, StatusPill } from '../components/Bits.jsx';
+import AiWorking from '../components/AiWorking.jsx';
+import CodeExplain from '../components/CodeExplain.jsx';
 import CodeReview from '../components/CodeReview.jsx';
 import { markRepliesSeen } from '../notifications.js';
 
@@ -95,7 +97,7 @@ function CodeFiles({ id, files, setFiles }) {
   );
 }
 
-function TaskItem({ task, trackId, recommended, onSaved, startOpen }) {
+function TaskItem({ task, trackId, recommended, onSaved, onExplained, startOpen }) {
   const { t, pick, lang } = useLang();
   const sub = task.submission;
   const [open, setOpen] = useState(startOpen || false);
@@ -204,16 +206,10 @@ function TaskItem({ task, trackId, recommended, onSaved, startOpen }) {
         </p>
       )}
       {sub?.review && <CodeReview review={sub.review} />}
-      {reviewing && (
-        <p className="ai-working" role="status">
-          <span className="typing" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </span>
-          {t('tasks.reviewing')}
-        </p>
+      {sub?.review && sub.files.length > 0 && (
+        <CodeExplain submission={sub} onChange={(submission) => onExplained(task.id, submission)} />
       )}
+      {reviewing && <AiWorking>{t('tasks.reviewing')}</AiWorking>}
       {canReview(sub) && !reviewing && (
         <div className="task__ai">
           {reviewError?.code === 'AI_DISABLED' ? (
@@ -360,6 +356,18 @@ export default function Tasks() {
   const onSaved = (taskId, submission) =>
     data.setData((d) => ({ ...d, tasks: d.tasks.map((x) => (x.id === taskId ? { ...x, submission } : x)) }));
 
+  // Takes only the questions or the marks, and only if they are about the code
+  // that is there now: the task may have been sent again meanwhile.
+  const onExplained = (taskId, { codeVersion, explanation }) =>
+    data.setData((d) => ({
+      ...d,
+      tasks: d.tasks.map((x) =>
+        x.id === taskId && x.submission?.codeVersion === codeVersion
+          ? { ...x, submission: { ...x.submission, explanation } }
+          : x
+      ),
+    }));
+
   return (
     <div className="page" style={{ '--track-base': track.color }}>
       <header className="page-head">
@@ -384,6 +392,7 @@ export default function Tasks() {
                   trackId={trackId}
                   recommended={task.level === level}
                   onSaved={onSaved}
+                  onExplained={onExplained}
                   startOpen={hash === `#${task.id}`}
                 />
               ))}

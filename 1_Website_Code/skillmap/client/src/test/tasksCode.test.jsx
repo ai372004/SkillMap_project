@@ -169,6 +169,37 @@ describe('Tasks with code files', () => {
     expect(screen.getByRole('img', { name: 'Score 82 out of 100' })).toBeInTheDocument();
   });
 
+  it('offers "explain your code" once there is a review, and leaves out questions about replaced code', async () => {
+    const review = { score: 82, verdict: 'pass', summary: 'Clean structure.', notes: [] };
+    const questions = [1, 2, 3].map((n) => ({
+      file: 'a.js',
+      line: n,
+      code: `x(${n});`,
+      question: `Why ${n}?`,
+      answer: '',
+    }));
+    const explanation = { id: 4, attempt: 1, answeredAt: null, questions };
+    task = { ...TASK, submission: { ...saved, codeVersion: 1, review, explanation: null } };
+    let answerLate;
+    const base = globalThis.fetch.getMockImplementation();
+    globalThis.fetch.mockImplementation((url, init) => {
+      if (!String(url).endsWith('/submissions/31/explain')) return base(url, init);
+      const body = { submission: { ...task.submission, explanation } };
+      return new Promise((resolve) => (answerLate = () => resolve(json(200, body))));
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start the questions' }));
+    // New code arrives before the questions about the old code do.
+    saved = { ...saved, codeVersion: 2, review };
+    fireEvent.click(screen.getByRole('button', { name: 'Submit again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit again' }));
+    expect(await screen.findByText('Submitted. The review will appear here.')).toBeInTheDocument();
+    answerLate();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText('Why 1?')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start the questions' })).toBeInTheDocument();
+  });
+
   it('asks for a review of a GitHub repository too', async () => {
     saved = { ...saved, link: 'https://github.com/omar/landing', codeSource: null, files: [] };
     show();

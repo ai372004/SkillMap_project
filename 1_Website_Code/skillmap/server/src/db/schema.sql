@@ -495,22 +495,55 @@ CREATE TABLE IF NOT EXISTS code_reviews (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- "Explain your code": the AI asks three short questions about places in the
+-- code a student sent and marks the answers, so the supervisor sees how much
+-- of the work the student understands. A new set of questions replaces the
+-- one before, and new code removes it.
+CREATE TABLE IF NOT EXISTS code_explanations (
+  id            SERIAL      PRIMARY KEY,
+  submission_id INTEGER     NOT NULL UNIQUE REFERENCES submissions (id) ON DELETE CASCADE,
+  attempt       SMALLINT    NOT NULL DEFAULT 1,        -- 2 for the second set about the same code...
+  lang          VARCHAR(2)  NOT NULL CHECK (lang IN ('ar', 'en')),
+  model         VARCHAR(60) NOT NULL,
+  asked_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  answered_at   TIMESTAMPTZ,                           -- NULL while the questions wait for answers
+  score         SMALLINT    CHECK (score BETWEEN 0 AND 100),
+  summary       TEXT        NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS explanation_questions (
+  explanation_id INTEGER      NOT NULL REFERENCES code_explanations (id) ON DELETE CASCADE,
+  position       SMALLINT     NOT NULL,
+  file_name      VARCHAR(120) NOT NULL,
+  first_line     INTEGER      NOT NULL CHECK (first_line > 0),
+  code           TEXT         NOT NULL,                -- the lines the question shows, from first_line on
+  question       TEXT         NOT NULL,
+  expected       TEXT         NOT NULL,                -- what a good answer says: never sent to the browser
+  answer         TEXT         NOT NULL DEFAULT '',
+  result         VARCHAR(10)  CHECK (result IN ('clear', 'partly', 'missing')),
+  comment        TEXT         NOT NULL DEFAULT '',
+  PRIMARY KEY (explanation_id, position)
+);
+
 -- How many AI requests each person made per day, by kind, so the daily
 -- limits (and the cost) stay under control.
 CREATE TABLE IF NOT EXISTS ai_usage (
   user_id INTEGER     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   day     DATE        NOT NULL DEFAULT CURRENT_DATE,
-  kind    VARCHAR(20) NOT NULL CHECK (kind IN ('chat', 'review', 'questions')),
+  kind    VARCHAR(20) NOT NULL,
   count   INTEGER     NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, day, kind)
 );
+-- Set apart from the table, so an older database gets the new kinds too.
+ALTER TABLE ai_usage
+  DROP CONSTRAINT IF EXISTS ai_usage_kind_check,
+  ADD CONSTRAINT ai_usage_kind_check CHECK (kind IN ('chat', 'review', 'explain', 'questions'));
 
 -- One row per request to the AI: how long it took, its size in tokens and
 -- whether it worked. The supervisor's dashboard shows the averages and the
 -- cost from here. Kept without the person or the text.
 CREATE TABLE IF NOT EXISTS ai_calls (
   id            SERIAL      PRIMARY KEY,
-  kind          VARCHAR(20) NOT NULL CHECK (kind IN ('chat', 'review', 'questions', 'check')),
+  kind          VARCHAR(20) NOT NULL,
   model         VARCHAR(60) NOT NULL,
   ok            BOOLEAN     NOT NULL,
   ms            INTEGER     NOT NULL,
@@ -518,6 +551,9 @@ CREATE TABLE IF NOT EXISTS ai_calls (
   output_tokens INTEGER     NOT NULL DEFAULT 0,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE ai_calls
+  DROP CONSTRAINT IF EXISTS ai_calls_kind_check,
+  ADD CONSTRAINT ai_calls_kind_check CHECK (kind IN ('chat', 'review', 'explain', 'questions', 'check'));
 CREATE INDEX IF NOT EXISTS ai_calls_newest_idx ON ai_calls (created_at DESC);
 
 -- =====================================================================

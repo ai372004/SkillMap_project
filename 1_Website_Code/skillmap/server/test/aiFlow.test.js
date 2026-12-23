@@ -16,7 +16,7 @@ const { query, closePool } = await import('../src/db/pool.js');
 const { prepareDatabase, seed } = await import('../src/db/setup.js');
 const { readContentFiles } = await import('../src/content/files.js');
 const { AI_LIMITS, setAi } = await import('../src/services/ai.js');
-const { QUESTIONS_SCHEMA, REVIEW_SCHEMA } = await import('../src/ai/prompts.js');
+const { EXPLAIN_SCHEMA, MARKS_SCHEMA, QUESTIONS_SCHEMA, REVIEW_SCHEMA } = await import('../src/ai/prompts.js');
 const content = await import('../src/content/index.js');
 const { setRepositoryReader } = await import('../src/services/codeReview.js');
 
@@ -28,8 +28,9 @@ const wrong = (q) => q.options.find((o) => o.text.en.startsWith('w')).id;
 const TOPICS = { easy: 2, medium: 6, hard: 7 };
 
 // A stand-in for the model. It writes numbered questions whose right answer
-// is always the "x" option, reviews code with a set score, and chats in
-// two pieces. Every request is recorded.
+// is always the "x" option, reviews code with a set score, asks about the
+// first three lines of a file and marks the answers clear, partly and clear,
+// and chats in two pieces. Every request is recorded.
 function fakeAi() {
   let n = 0;
   const fake = {
@@ -44,6 +45,20 @@ function fakeAi() {
           score: 82,
           summary: 'Good structure.',
           notes: [{ kind: 'fix', file: 'index.html', line: 2, text: 'Add alt text', fix: '<img alt="logo">' }],
+        };
+      }
+      if (req.schema === EXPLAIN_SCHEMA) {
+        await fake.hold?.(req);
+        if (fake.failExplain) throw Object.assign(new Error('model unavailable'), { code: 'AI_ERROR' });
+        const file = /<file name="([^"]+)">/.exec(req.prompt)[1];
+        return {
+          questions: [1, 2, 3].map((line) => ({ file, first_line: line, last_line: line, question: `Why line ${line}?`, expected: `secret ${line}` })),
+        };
+      }
+      if (req.schema === MARKS_SCHEMA) {
+        return {
+          answers: ['clear', 'partly', 'clear'].map((result, i) => ({ result, comment: `Comment ${i + 1}` })),
+          summary: 'You know the structure; go over the loop.',
         };
       }
       assert.equal(req.schema, QUESTIONS_SCHEMA);
@@ -359,6 +374,101 @@ describe('AI features', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, ()
     await request(app).post(review).set(auth()).expect(200);
     assert.equal(asked.length, 2);
     assert.match(ai.calls.json.at(-1).prompt, /console\.log\(2\)/);
+  });
+
+  test('"explain your code": three questions about the files, marked once', async () => {
+    const task = content.getTrackContent('frontend').tasks.filter((t) => t.level === 'beginner')[1];
+    const url = `/api/tasks/${task.id}/submissions`;
+    const asAdmin = { Authorization: `Bearer ${adminToken}` };
+    const linkOnly = await request(app).post(url).set(auth()).send({ link: 'https://www.figma.com/file/x' }).expect(201);
+    const { id } = linkOnly.body.submission;
+    assert.equal(linkOnly.body.submission.explanation, null);
+    const ask = () => request(app).post(`/api/submissions/${id}/explain`).set(auth()).send({ lang: 'en' });
+    const answer = (explanationId, answers) => request(app).post(`/api/submissions/${id}/explain/answers`).set(auth()).send({ explanationId, answers });
+    assert.equal((await ask().expect(400)).body.error.code, 'NO_CODE');
+    assert.equal((await answer(1, ['x', 'y', 'z']).expect(409)).body.error.code, 'EXPLAIN_CHANGED');
+
+    await request(app).post(url).set(auth()).send({ files: [{ name: 'app.js', content: 'const a = 1;\nlet b = 2;\nb += a;\n' }] }).expect(201);
+    // Two clicks at once make one request.
+    const calls = ai.calls.json.length;
+    const [first, second] = await Promise.all([ask(), ask()]);
+    assert.deepEqual([first.status, second.status], [200, 200]);
+    assert.equal(ai.calls.json.length, calls + 1);
+    const { explanation } = first.body.submission;
+    assert.deepEqual([explanation.attempt, explanation.score, explanation.answeredAt], [1, null, null]);
+    assert.deepEqual(explanation.questions[1], { file: 'app.js', line: 2, code: 'let b = 2;', question: 'Why line 2?', answer: '', result: null, comment: '' });
+    assert.ok(!JSON.stringify(first.body).includes('secret'), 'what a good answer says stays on the server');
+    // The set waits for its answers: asking again doesn't bring easier questions.
+    assert.equal((await ask().expect(200)).body.submission.explanation.id, explanation.id);
+    assert.equal(ai.calls.json.length, calls + 1);
+
+    assert.equal((await answer(explanation.id, [' ', '', null]).expect(400)).body.error.code, 'EXPLAIN_EMPTY');
+    assert.equal((await answer(explanation.id + 1, ['a', 'b', 'c']).expect(409)).body.error.code, 'EXPLAIN_CHANGED');
+    const marked = (await answer(explanation.id, ['It holds one. ', 'Not sure', '']).expect(200)).body.submission.explanation;
+    assert.match(ai.calls.json.at(-1).prompt, /secret 2/);
+    assert.equal(marked.score, 50, 'the empty answer counts as missing');
+    assert.deepEqual(marked.questions.map((q) => [q.answer, q.result, q.comment]), [
+      ['It holds one.', 'clear', 'Comment 1'],
+      ['Not sure', 'partly', 'Comment 2'],
+      ['', 'missing', 'Comment 3'],
+    ]);
+    assert.ok(marked.answeredAt >= marked.askedAt);
+    await answer(explanation.id, ['a', 'b', 'c']).expect(409);
+
+    // The supervisor reads the answers next to the task, and the numbers count them.
+    const list = await request(app).get('/api/admin/submissions?track=frontend').set(asAdmin).expect(200);
+    const seen = list.body.submissions.find((s) => s.id === id).explanation;
+    assert.deepEqual([seen.score, seen.questions[1].answer], [50, 'Not sure']);
+    assert.ok(!JSON.stringify(list.body).includes('secret'));
+    const stats = await request(app).get('/api/admin/stats').set(asAdmin).expect(200);
+    assert.deepEqual([stats.body.ai.explanations, stats.body.ai.averageUnderstanding], [1, 50]);
+
+    // A new set takes the place of the marked one, within the day's limit.
+    const limit = AI_LIMITS.explain;
+    AI_LIMITS.explain = 2;
+    ai.failExplain = true;
+    assert.equal((await ask().expect(502)).body.error.code, 'AI_ERROR');
+    ai.failExplain = false;
+    const next = (await ask().expect(200)).body.submission.explanation;
+    assert.deepEqual([next.attempt, next.score, next.questions[0].answer], [2, null, '']);
+    await answer(next.id, ['a', 'b', 'c']).expect(200);
+    assert.equal((await ask().expect(429)).body.error.code, 'AI_LIMIT');
+    AI_LIMITS.explain = limit;
+
+    // Only their own code...
+    const other = await request(app).post('/api/auth/register').send({ name: 'Sara', email: 'sara@example.com', password: 'secret123' }).expect(201);
+    await request(app).post(`/api/submissions/${id}/explain`).set({ Authorization: `Bearer ${other.body.token}` }).expect(404);
+    // ...and only about the code as it is now: questions written meanwhile about the old code are dropped.
+    let finish;
+    const started = new Promise((resolve) => {
+      ai.hold = () => new Promise((done) => ((finish = done), resolve()));
+    });
+    const late = ask().then((res) => res);
+    await started;
+    const replaced = await request(app).post(url).set(auth()).send({ files: [{ name: 'new.js', content: 'one();\ntwo();\nthree();\n' }] }).expect(201);
+    assert.equal(replaced.body.submission.explanation, null);
+    ai.hold = null;
+    finish();
+    assert.equal((await late).body.error.code, 'SUBMISSION_CHANGED');
+    assert.equal((await ask().expect(200)).body.submission.explanation.questions[0].code, 'one();');
+
+    setAi(null);
+    assert.equal((await answer(id, ['a', 'b', 'c'])).status, 409);
+    assert.equal((await request(app).post(url).set(auth()).send({ files: [{ name: 'a.js', content: 'x();' }] })).status, 201);
+    assert.equal((await ask().expect(503)).body.error.code, 'AI_DISABLED');
+    setAi(ai);
+  });
+
+  test('a database from before "explain your code" accepts its requests', async () => {
+    await query(`ALTER TABLE ai_usage DROP CONSTRAINT ai_usage_kind_check;
+                 DELETE FROM ai_usage WHERE kind = 'explain';
+                 ALTER TABLE ai_usage ADD CONSTRAINT ai_usage_kind_check CHECK (kind IN ('chat', 'review', 'questions'));
+                 ALTER TABLE ai_calls DROP CONSTRAINT ai_calls_kind_check,
+                   ADD CONSTRAINT ai_calls_kind_check CHECK (kind IN ('chat', 'review', 'questions', 'check'));`);
+    await prepareDatabase({ log: { error: (m) => assert.fail(m) } });
+    await query("INSERT INTO ai_usage (user_id, kind, count) SELECT id, 'explain', 1 FROM users WHERE email = 'omar@example.com'");
+    await query("INSERT INTO ai_calls (kind, model, ok, ms) VALUES ('explain', 'fake-model', TRUE, 10)");
+    await assert.rejects(query("INSERT INTO ai_calls (kind, model, ok, ms) VALUES ('other', 'fake-model', TRUE, 10)"), /ai_calls_kind_check/);
   });
 
   test('the supervisor can check that the AI works', async () => {

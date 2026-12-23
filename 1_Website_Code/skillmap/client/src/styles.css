@@ -4956,8 +4956,11 @@ html[dir='rtl'] .flip-rtl {
   border-radius: 50%;
   background: conic-gradient(var(--ring) var(--angle), var(--rule) 0);
 }
-.code-review--needs_work .score-ring {
+.score-ring--warn {
   --ring: var(--warn);
+}
+.score-ring--bad {
+  --ring: var(--bad);
 }
 .score-ring__value {
   display: grid;
@@ -5019,6 +5022,105 @@ html[dir='rtl'] .flip-rtl {
   border-radius: 8px;
   background: #16201c;
   color: #e7ece8;
+}
+
+/* "Explain your code": questions about lines of the student's own code. Long
+   lines scroll inside their box, so every column can shrink to the card. */
+.code-explain,
+.explain-list,
+.explain-item,
+.explain-item details[open] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.code-explain .form {
+  margin: 0;
+}
+.code-explain__verdict {
+  margin: 0;
+  font-size: var(--fs-2);
+  font-weight: 600;
+  color: var(--ok);
+}
+.code-explain__verdict--mid {
+  color: var(--warn);
+}
+.code-explain__verdict--low {
+  color: var(--bad);
+}
+.explain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.explain-item {
+  --mark: var(--rule-strong);
+  min-inline-size: 0;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  border-inline-start: 4px solid var(--mark);
+}
+.explain-item--clear {
+  --mark: var(--ok);
+}
+.explain-item--partly {
+  --mark: var(--warn);
+}
+.explain-item--missing {
+  --mark: var(--bad);
+}
+.explain-item .code-view {
+  margin-block-start: 0;
+}
+.explain-item__question {
+  font-weight: 600;
+}
+.explain-item summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.explain-item details[open] {
+  display: grid;
+  gap: 8px;
+}
+/* The question sits on the line of the mark, next to the arrow that opens it. */
+.explain-item summary .md {
+  display: inline;
+}
+.explain-item summary .md p {
+  display: inline;
+  margin: 0;
+}
+.explain-item__result {
+  margin-inline-end: 8px;
+  font-size: var(--fs-1);
+  font-weight: 700;
+  color: var(--mark);
+}
+.explain-item__label {
+  margin: 8px 0 0;
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--muted);
+}
+.explain-item__answer {
+  margin: 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--rule);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.explain-send {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.explain-start {
+  justify-self: start;
 }
 
 .task__code {
@@ -5134,9 +5236,17 @@ html[dir='rtl'] .flip-rtl {
   border-radius: var(--r-sm);
   overflow: hidden;
 }
-.code-view summary {
+.code-view summary,
+.code-view__name {
+  margin: 0;
   padding: 6px 10px;
   background: var(--bg);
+}
+.code-view__name {
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--ink-2);
+  text-align: left;
 }
 .code-view pre {
   max-block-size: 420px;
