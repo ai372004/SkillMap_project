@@ -385,7 +385,7 @@
       "id": "fe-t4", "level": "intermediate",
       "title": { "ar": "تطبيق يستهلك API عامة", "en": "App that consumes a public API" },
       "description": { "ar": "ابنِ تطبيق طقس أو اقتباسات أو أفلام يجلب البيانات من API عامة باستخدام fetch و async/await، مع حالات التحميل والخطأ والبحث.", "en": "Build a weather, quotes or movies app that fetches data from a public API with fetch and async/await, including loading, error and search states." },
-      "deliverable": { "ar": "رابط GitHub ورابط النسخة المنشورة", "en": "A GitHub link and a live link" }
+      "deliverable": { "ar": "ملفات الكود أو رابط GitHub، مع رابط النسخة المنشورة", "en": "Your code files or a GitHub link, with the live link" }
     },
     {
       "id": "fe-t5", "level": "advanced",

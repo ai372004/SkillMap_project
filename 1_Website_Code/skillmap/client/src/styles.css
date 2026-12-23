@@ -35,6 +35,8 @@
   --hero-bg: #edf3ee;
   --badge: #d92d4e;
 
+  --lh-title: 1.3; /* line height of titles; more for Arabic, below */
+
   --r-sm: 8px;
   --r: 10px;
   --r-lg: 16px;
@@ -181,11 +183,17 @@ body:lang(ar) {
   line-height: 1.75;
 }
 
+/* Arabic titles: the dots under one line and over the next need more room. */
+body:lang(ar),
+:is(h2, h3)[dir='rtl'] {
+  --lh-title: 1.5;
+}
+
 h1,
 h2,
 h3 {
   margin: 0 0 0.5em;
-  line-height: 1.3;
+  line-height: var(--lh-title);
   font-weight: 600;
   text-wrap: balance;
 }
@@ -578,7 +586,7 @@ code {
 .hero__title {
   font-size: clamp(var(--fs-6), 6vw, var(--fs-7));
   font-weight: 700;
-  line-height: 1.2;
+  line-height: calc(var(--lh-title) - 0.1);
   margin-block-end: 0.4em;
 }
 
@@ -975,7 +983,7 @@ code {
 .project h3 {
   margin: 0;
   font-size: var(--fs-3);
-  line-height: 1.45;
+  line-height: var(--lh-title);
 }
 .project h3 a {
   color: inherit;
@@ -1769,7 +1777,7 @@ a.journey__link:hover .journey__label {
   font-size: var(--fs-6);
   font-weight: 700;
   color: var(--track);
-  line-height: 1.25;
+  line-height: var(--lh-title);
 }
 
 .result-hero__score {
@@ -2421,7 +2429,7 @@ html[dir='ltr'] .password input {
 }
 .not-found .empty__title {
   font-size: var(--fs-6);
-  line-height: 1.25;
+  line-height: var(--lh-title);
 }
 .not-found .empty__art {
   inline-size: 240px;
@@ -4406,7 +4414,7 @@ html[dir='ltr'] .password input {
 
 .post__title {
   font-size: var(--fs-4);
-  line-height: 1.35;
+  line-height: var(--lh-title);
   margin: 0 0 6px;
   overflow-wrap: anywhere;
 }
