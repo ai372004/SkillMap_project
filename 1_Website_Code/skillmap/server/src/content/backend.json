@@ -2,7 +2,7 @@
   "track": "backend",
   "levelTest": [
     {
-      "id": "be1", "difficulty": "easy",
+      "id": "be1", "difficulty": "easy", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "ما الوظيفة الأساسية للـ Back-end؟", "en": "What is the main job of the back-end?" },
       "options": [
         { "id": "a", "text": { "ar": "اختيار الألوان والخطوط التي يراها المستخدم", "en": "Choosing the colours and fonts the user sees" } },
@@ -14,7 +14,7 @@
       "explain": { "ar": "الواجهة الخلفية تستقبل الطلبات وتتحقق منها وتتعامل مع قاعدة البيانات وترد بالنتيجة.", "en": "The back-end receives requests, validates them, works with the database and sends back the result." }
     },
     {
-      "id": "be2", "difficulty": "easy",
+      "id": "be2", "difficulty": "easy", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "أي طريقة HTTP تُستخدم عادةً لجلب البيانات؟", "en": "Which HTTP method is usually used to fetch data?" },
       "options": [
         { "id": "a", "text": { "ar": "POST", "en": "POST" } },
@@ -26,7 +26,7 @@
       "explain": { "ar": "GET للقراءة، POST للإنشاء، PUT/PATCH للتعديل، DELETE للحذف.", "en": "GET reads, POST creates, PUT/PATCH updates, DELETE removes." }
     },
     {
-      "id": "be3", "difficulty": "easy",
+      "id": "be3", "difficulty": "easy", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "ما قاعدة البيانات؟", "en": "What is a database?" },
       "options": [
         { "id": "a", "text": { "ar": "نظام منظم لتخزين البيانات واسترجاعها", "en": "An organised system for storing and retrieving data" } },
@@ -38,7 +38,7 @@
       "explain": { "ar": "أمثلة: MySQL و PostgreSQL (علائقية)، و MongoDB (مستندات).", "en": "Examples: MySQL and PostgreSQL (relational), MongoDB (document)." }
     },
     {
-      "id": "be4", "difficulty": "easy",
+      "id": "be4", "difficulty": "easy", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "إلى ماذا يشير الاختصار API؟", "en": "What does API stand for?" },
       "options": [
         { "id": "a", "text": { "ar": "Advanced Program Internet", "en": "Advanced Program Internet" } },
@@ -50,7 +50,7 @@
       "explain": { "ar": "الـ API واجهة تسمح لبرنامجين بالتواصل وتبادل البيانات.", "en": "An API is an interface that lets two programs talk and exchange data." }
     },
     {
-      "id": "be5", "difficulty": "easy",
+      "id": "be5", "difficulty": "easy", "topic": { "level": "beginner", "step": "s2" },
       "q": { "ar": "أي مما يلي بيئة تشغيل تُستخدم في الـ Back-end؟", "en": "Which of these is a runtime used for back-end work?" },
       "options": [
         { "id": "a", "text": { "ar": "CSS", "en": "CSS" } },
@@ -62,7 +62,7 @@
       "explain": { "ar": "Node.js يشغّل JavaScript على الخادم خارج المتصفح.", "en": "Node.js runs JavaScript on the server, outside the browser." }
     },
     {
-      "id": "be6", "difficulty": "medium",
+      "id": "be6", "difficulty": "medium", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "ماذا يعني رمز الحالة HTTP 404؟", "en": "What does HTTP status code 404 mean?" },
       "options": [
         { "id": "a", "text": { "ar": "حدث خطأ غير متوقع في الخادم", "en": "The server hit an unexpected error" } },
@@ -74,7 +74,7 @@
       "explain": { "ar": "200 نجاح، 401 غير مصرح، 404 غير موجود، 500 خطأ في الخادم.", "en": "200 success, 401 unauthorised, 404 not found, 500 server error." }
     },
     {
-      "id": "be7", "difficulty": "medium",
+      "id": "be7", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "ما الفرق الأساسي بين قواعد بيانات SQL و NoSQL؟", "en": "What is the main difference between SQL and NoSQL databases?" },
       "options": [
         { "id": "a", "text": { "ar": "SQL تستخدم جداول بمخطط ثابت، و NoSQL تسمح بصيغ مرنة مثل المستندات", "en": "SQL uses tables with a fixed schema; NoSQL allows flexible formats" } },
@@ -86,7 +86,7 @@
       "explain": { "ar": "مثلًا MongoDB تخزن مستندات تشبه JSON، بينما MySQL تخزن صفوفًا في جداول.", "en": "For example MongoDB stores JSON-like documents while MySQL stores rows in tables." }
     },
     {
-      "id": "be8", "difficulty": "medium",
+      "id": "be8", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s2" },
       "q": { "ar": "لماذا نخزن كلمات المرور بعد تشفيرها بدالة Hash؟", "en": "Why do we hash passwords before storing them?" },
       "options": [
         { "id": "a", "text": { "ar": "لجعلها أقصر حتى تشغل مساحة أقل", "en": "To make them shorter so they take less space" } },
@@ -98,7 +98,7 @@
       "explain": { "ar": "نستخدم خوارزميات مثل bcrypt التي يصعب عكسها وتضيف ملحًا (Salt) عشوائيًا.", "en": "We use algorithms like bcrypt that are hard to reverse and add a random salt." }
     },
     {
-      "id": "be9", "difficulty": "medium",
+      "id": "be9", "difficulty": "medium", "topic": { "level": "beginner", "step": "s3" },
       "q": { "ar": "في Express.js، ما الـ Middleware؟", "en": "In Express.js, what is middleware?" },
       "options": [
         { "id": "a", "text": { "ar": "قاعدة بيانات تقع بين الخادم والعميل", "en": "A database that sits between the server and the client" } },
@@ -110,7 +110,7 @@
       "explain": { "ar": "يُستخدم للتحقق من الهوية وتسجيل الطلبات وقراءة JSON ومعالجة الأخطاء.", "en": "It is used for authentication, logging, parsing JSON and handling errors." }
     },
     {
-      "id": "be10", "difficulty": "medium",
+      "id": "be10", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s3" },
       "q": { "ar": "ماذا يعني REST في تصميم الـ APIs؟", "en": "What does REST mean in API design?" },
       "options": [
         { "id": "a", "text": { "ar": "محرك قواعد بيانات مصمم للقراءة السريعة", "en": "A database engine designed for fast reads" } },
@@ -122,7 +122,7 @@
       "explain": { "ar": "مثلًا `GET /users` لجلب المستخدمين و `POST /users` لإضافة مستخدم.", "en": "For example `GET /users` lists users and `POST /users` adds one." }
     },
     {
-      "id": "be11", "difficulty": "hard",
+      "id": "be11", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s2" },
       "q": { "ar": "فيمَ يُستخدم JWT عادةً؟", "en": "What is a JWT commonly used for?" },
       "options": [
         { "id": "a", "text": { "ar": "إثبات هوية المستخدم في الطلبات برمز موقّع", "en": "Proving the user's identity in requests with a signed token" } },
@@ -134,7 +134,7 @@
       "explain": { "ar": "الخادم يوقّع الرمز بمفتاح سري، فيستطيع لاحقًا التأكد أنه لم يُعدَّل.", "en": "The server signs the token with a secret key, so it can later verify it wasn't changed." }
     },
     {
-      "id": "be12", "difficulty": "hard",
+      "id": "be12", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s4" },
       "q": { "ar": "ما هجوم حقن SQL (SQL Injection)؟", "en": "What is an SQL injection attack?" },
       "options": [
         { "id": "a", "text": { "ar": "تحميل ملفات CSS إضافية في الصفحة لتغيير شكلها", "en": "Loading extra CSS files into a page to change its look" } },
@@ -146,7 +146,7 @@
       "explain": { "ar": "الحل: الاستعلامات المُعدّة مسبقًا (Parameterized Queries) وعدم دمج المدخلات في النص مباشرة.", "en": "The fix: parameterised queries instead of pasting input into the query text." }
     },
     {
-      "id": "be13", "difficulty": "hard",
+      "id": "be13", "difficulty": "hard", "topic": { "level": "advanced", "step": "s4" },
       "q": { "ar": "ما فائدة الفهرس (Index) في قاعدة البيانات؟", "en": "What is a database index for?" },
       "options": [
         { "id": "a", "text": { "ar": "تشفير الأعمدة الحساسة في الجدول", "en": "Encrypting the sensitive columns in a table" } },
@@ -158,7 +158,7 @@
       "explain": { "ar": "يشبه فهرس الكتاب: تصل للمعلومة بدون قراءة كل الصفحات.", "en": "Like a book's index: you reach the information without reading every page." }
     },
     {
-      "id": "be14", "difficulty": "hard",
+      "id": "be14", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s3" },
       "q": { "ar": "ما رمز الحالة المناسب بعد إنشاء مورد جديد بنجاح عبر POST؟", "en": "Which status code fits after successfully creating a resource with POST?" },
       "options": [
         { "id": "a", "text": { "ar": "200", "en": "200" } },
@@ -170,7 +170,7 @@
       "explain": { "ar": "201 Created تعني أن موردًا جديدًا أُنشئ، و204 تعني نجاحًا بلا محتوى.", "en": "201 Created means a new resource was made; 204 means success with no content." }
     },
     {
-      "id": "be15", "difficulty": "hard",
+      "id": "be15", "difficulty": "hard", "topic": { "level": "advanced", "step": "s3" },
       "q": { "ar": "لماذا نستخدم متغيرات البيئة (`.env`) للمعلومات السرية؟", "en": "Why use environment variables (`.env`) for secrets?" },
       "options": [
         { "id": "a", "text": { "ar": "لإبقاء المفاتيح وكلمات المرور خارج الكود المصدري", "en": "To keep keys and passwords out of the source code" } },
@@ -182,7 +182,7 @@
       "explain": { "ar": "وبذلك لا تُرفع الأسرار إلى GitHub، ويمكن تغييرها لكل بيئة تشغيل.", "en": "That way secrets never reach GitHub and can differ per environment." }
     },
     {
-      "id": "be16", "difficulty": "easy",
+      "id": "be16", "difficulty": "easy", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "أي فعل HTTP يُستخدم عادة لإنشاء بيانات جديدة؟", "en": "Which HTTP method is usually used to create new data?" },
       "options": [
         { "id": "a", "text": { "ar": "GET", "en": "GET" } },
@@ -194,7 +194,7 @@
       "explain": { "ar": "POST يرسل بيانات جديدة إلى الخادم، مثل إنشاء حساب.", "en": "POST sends new data to the server, such as creating an account." }
     },
     {
-      "id": "be17", "difficulty": "easy",
+      "id": "be17", "difficulty": "easy", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "ما صيغة البيانات الأكثر استخدامًا في واجهات REST؟", "en": "Which data format is most used in REST APIs?" },
       "options": [
         { "id": "a", "text": { "ar": "JSON", "en": "JSON" } },
@@ -206,7 +206,7 @@
       "explain": { "ar": "JSON صيغة نصية خفيفة تقرؤها أغلب لغات البرمجة بسهولة.", "en": "JSON is a light text format that most programming languages read easily." }
     },
     {
-      "id": "be18", "difficulty": "easy",
+      "id": "be18", "difficulty": "easy", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "ماذا يعني رمز الحالة HTTP 500؟", "en": "What does HTTP status code 500 mean?" },
       "options": [
         { "id": "a", "text": { "ar": "تم الطلب بنجاح", "en": "The request succeeded" } },
@@ -218,7 +218,7 @@
       "explain": { "ar": "رموز 5xx أخطاء من الخادم، ورموز 4xx أخطاء في الطلب نفسه.", "en": "5xx codes are server errors; 4xx codes are errors in the request itself." }
     },
     {
-      "id": "be19", "difficulty": "easy",
+      "id": "be19", "difficulty": "easy", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "ما الأمر في SQL الذي يضيف صفًا جديدًا إلى جدول؟", "en": "Which SQL command adds a new row to a table?" },
       "options": [
         { "id": "a", "text": { "ar": "ADD ROW", "en": "ADD ROW" } },
@@ -230,7 +230,7 @@
       "explain": { "ar": "INSERT INTO اسم_الجدول (الأعمدة) VALUES (القيم).", "en": "INSERT INTO table_name (columns) VALUES (values)." }
     },
     {
-      "id": "be20", "difficulty": "easy",
+      "id": "be20", "difficulty": "easy", "topic": { "level": "beginner", "step": "s2" },
       "q": { "ar": "ما وظيفة npm في مشاريع Node.js؟", "en": "What is npm used for in Node.js projects?" },
       "options": [
         { "id": "a", "text": { "ar": "تصميم الواجهات", "en": "Designing interfaces" } },
@@ -242,7 +242,7 @@
       "explain": { "ar": "ملف package.json يحفظ المكتبات التي يحتاجها المشروع وأوامره.", "en": "The package.json file lists the libraries a project needs and its scripts." }
     },
     {
-      "id": "be21", "difficulty": "medium",
+      "id": "be21", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "ما المفتاح الأجنبي (Foreign Key) في قاعدة البيانات؟", "en": "What is a foreign key in a database?" },
       "options": [
         { "id": "a", "text": { "ar": "عمود يشير إلى المفتاح الأساسي في جدول آخر ليربط الجدولين", "en": "A column that points to the primary key of another table, linking them" } },
@@ -254,7 +254,7 @@
       "explain": { "ar": "المفتاح الأجنبي يمنع مثلًا حفظ تسليم لطالب غير موجود.", "en": "A foreign key stops, for example, saving a submission for a student who doesn't exist." }
     },
     {
-      "id": "be22", "difficulty": "medium",
+      "id": "be22", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "ما فائدة الأمر JOIN في SQL؟", "en": "What is JOIN used for in SQL?" },
       "options": [
         { "id": "a", "text": { "ar": "حذف جدولين معًا", "en": "Deleting two tables together" } },
@@ -266,7 +266,7 @@
       "explain": { "ar": "مثلًا نربط جدول التسليمات بجدول الطلاب لعرض اسم كل طالب مع تسليمه.", "en": "For example we join submissions with students to show each student's name with their work." }
     },
     {
-      "id": "be23", "difficulty": "medium",
+      "id": "be23", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "ما المعاملة (Transaction) في قاعدة البيانات؟", "en": "What is a transaction in a database?" },
       "options": [
         { "id": "a", "text": { "ar": "عملية دفع إلكتروني", "en": "An electronic payment" } },
@@ -278,7 +278,7 @@
       "explain": { "ar": "لو فشل أمر واحد داخل المعاملة، تُلغى كل الأوامر فلا تبقى البيانات ناقصة.", "en": "If one command in the transaction fails, all of them are undone, so data is never left half-saved." }
     },
     {
-      "id": "be24", "difficulty": "medium",
+      "id": "be24", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s4" },
       "q": { "ar": "لماذا نستخدم CORS في الخادم؟", "en": "Why do servers use CORS?" },
       "options": [
         { "id": "a", "text": { "ar": "لتسريع الاستجابة", "en": "To speed up responses" } },
@@ -290,7 +290,7 @@
       "explain": { "ar": "المتصفح يمنع الطلبات من موقع لآخر إلا إذا سمح الخادم بذلك.", "en": "Browsers block requests from one site to another unless the server allows them." }
     },
     {
-      "id": "be25", "difficulty": "medium",
+      "id": "be25", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s2" },
       "q": { "ar": "ما الفرق بين المصادقة (Authentication) والتفويض (Authorization)؟", "en": "What is the difference between authentication and authorization?" },
       "options": [
         { "id": "a", "text": { "ar": "المصادقة: من أنت؟ والتفويض: ماذا يُسمح لك أن تفعل؟", "en": "Authentication: who are you? Authorization: what are you allowed to do?" } },
@@ -302,7 +302,7 @@
       "explain": { "ar": "مثلًا: تسجيل الدخول مصادقة، ومنع الطالب من لوحة المشرف تفويض.", "en": "For example, logging in is authentication; keeping students out of the admin dashboard is authorization." }
     },
     {
-      "id": "be26", "difficulty": "hard",
+      "id": "be26", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s4" },
       "q": { "ar": "كيف تمنع الاستعلامات ذات المعاملات (Parameterized Queries) هجوم SQL Injection؟", "en": "How do parameterized queries prevent SQL injection?" },
       "options": [
         { "id": "a", "text": { "ar": "بتشفير قاعدة البيانات", "en": "By encrypting the database" } },
@@ -314,7 +314,7 @@
       "explain": { "ar": "نكتب $1 و$2 في الاستعلام، وتصل القيم إلى قاعدة البيانات كبيانات فقط.", "en": "We write $1 and $2 in the query, and the values reach the database as data only." }
     },
     {
-      "id": "be27", "difficulty": "hard",
+      "id": "be27", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s4" },
       "q": { "ar": "ما المقصود بتحديد معدل الطلبات (Rate Limiting)؟", "en": "What is rate limiting?" },
       "options": [
         { "id": "a", "text": { "ar": "ترتيب الطلبات حسب الأهمية", "en": "Sorting requests by importance" } },
@@ -326,7 +326,7 @@
       "explain": { "ar": "يحمي من تخمين كلمات المرور وإغراق الخادم بالطلبات.", "en": "It protects against password guessing and flooding the server with requests." }
     },
     {
-      "id": "be28", "difficulty": "hard",
+      "id": "be28", "difficulty": "hard", "topic": { "level": "advanced", "step": "s4" },
       "q": { "ar": "ما الفهرس الجزئي (Partial Index) في PostgreSQL؟", "en": "What is a partial index in PostgreSQL?" },
       "options": [
         { "id": "a", "text": { "ar": "فهرس على نصف أعمدة الجدول", "en": "An index on half of the table's columns" } },
@@ -338,7 +338,7 @@
       "explain": { "ar": "مثلًا فهرس على التسليمات التي لم يرها الطالب بعد فقط.", "en": "For example, an index only on submissions the student hasn't seen yet." }
     },
     {
-      "id": "be29", "difficulty": "hard",
+      "id": "be29", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s2" },
       "q": { "ar": "لماذا تُستخدم خوارزمية bcrypt لكلمات المرور بدل SHA-256 العادية؟", "en": "Why is bcrypt used for passwords instead of plain SHA-256?" },
       "options": [
         { "id": "a", "text": { "ar": "لأنها بطيئة عن قصد ومعها ملح عشوائي، فيصعب التخمين بالقوة", "en": "Because it is slow on purpose and adds a random salt, making brute-force guessing hard" } },
@@ -350,7 +350,7 @@
       "explain": { "ar": "السرعة ميزة في أغلب الخوارزميات، لكنها عيب عند حماية كلمات المرور.", "en": "Speed is a feature in most algorithms but a weakness when protecting passwords." }
     },
     {
-      "id": "be30", "difficulty": "hard",
+      "id": "be30", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s2" },
       "q": { "ar": "ما الهدف من إصدار رقم مع رمز JWT (مثل token_version) في الخادم؟", "en": "Why store a version number with a JWT (such as token_version) on the server?" },
       "options": [
         { "id": "a", "text": { "ar": "لمعرفة عدد مرات تسجيل الدخول", "en": "To count how many times the user logged in" } },
@@ -367,25 +367,25 @@
       "id": "be-t1", "level": "beginner",
       "title": { "ar": "أول خادم Node.js", "en": "Your first Node.js server" },
       "description": { "ar": "أنشئ خادمًا بـ Express فيه 3 مسارات تعيد JSON: `/hello` و `/time` و `/about`. أضف مسارًا يستقبل اسمًا في الرابط ويرحّب به.", "en": "Create an Express server with 3 routes that return JSON: `/hello`, `/time` and `/about`. Add a route that takes a name in the URL and greets it." },
-      "deliverable": { "ar": "رابط مستودع GitHub فيه README بخطوات التشغيل", "en": "A GitHub repository link with a README explaining how to run it" }
+      "deliverable": { "ar": "ملفات الكود أو رابط GitHub، مع README بخطوات التشغيل", "en": "Your code files or a GitHub link, with a README explaining how to run it" }
     },
     {
       "id": "be-t2", "level": "beginner",
       "title": { "ar": "واجهة CRUD للملاحظات", "en": "Notes CRUD API" },
       "description": { "ar": "ابنِ API للملاحظات (إضافة، عرض، تعديل، حذف) تحفظ البيانات في ملف JSON، واختبر كل المسارات باستخدام Postman أو Thunder Client.", "en": "Build a notes API (create, list, update, delete) that saves data in a JSON file, and test every route with Postman or Thunder Client." },
-      "deliverable": { "ar": "رابط GitHub ومجموعة طلبات Postman أو لقطات شاشة", "en": "A GitHub link and a Postman collection or screenshots" }
+      "deliverable": { "ar": "ملفات الكود أو رابط GitHub، مع مجموعة طلبات Postman أو لقطات شاشة", "en": "Your code files or a GitHub link, with a Postman collection or screenshots" }
     },
     {
       "id": "be-t3", "level": "intermediate",
-      "title": { "ar": "ربط الواجهة بـ MongoDB", "en": "Connect the API to MongoDB" },
-      "description": { "ar": "انقل API الملاحظات إلى MongoDB باستخدام Mongoose، مع التحقق من صحة المدخلات ورسائل خطأ واضحة ورموز حالة صحيحة.", "en": "Move the notes API to MongoDB with Mongoose, with input validation, clear error messages and correct status codes." },
-      "deliverable": { "ar": "رابط GitHub مع ملف `.env.example`", "en": "A GitHub link including a `.env.example` file" }
+      "title": { "ar": "ربط الـ API بقاعدة بيانات PostgreSQL", "en": "Connect the API to PostgreSQL" },
+      "description": { "ar": "انقل API الملاحظات إلى PostgreSQL باستخدام مكتبة pg واستعلامات بمعاملات ($1, $2)، مع التحقق من صحة المدخلات ورسائل خطأ واضحة ورموز حالة صحيحة.", "en": "Move the notes API to PostgreSQL with the pg library and parameterized queries ($1, $2), with input validation, clear error messages and correct status codes." },
+      "deliverable": { "ar": "ملفات الكود أو رابط GitHub، مع ملف `.env.example`", "en": "Your code files or a GitHub link, including a `.env.example` file" }
     },
     {
       "id": "be-t4", "level": "intermediate",
       "title": { "ar": "تسجيل الدخول بـ JWT", "en": "Authentication with JWT" },
       "description": { "ar": "أضف التسجيل وتسجيل الدخول مع تشفير كلمات المرور بـ bcrypt وإصدار JWT، واجعل كل مستخدم يرى ملاحظاته فقط.", "en": "Add register and login with bcrypt password hashing and JWT, and make each user see only their own notes." },
-      "deliverable": { "ar": "رابط GitHub وتوثيق مختصر للمسارات", "en": "A GitHub link and short route documentation" }
+      "deliverable": { "ar": "ملفات الكود أو رابط GitHub، مع توثيق مختصر للمسارات", "en": "Your code files or a GitHub link, with short route documentation" }
     },
     {
       "id": "be-t5", "level": "advanced",
@@ -396,7 +396,7 @@
     {
       "id": "be-t6", "level": "advanced",
       "title": { "ar": "نشر الـ API على الإنترنت", "en": "Deploy the API" },
-      "description": { "ar": "انشر الـ API على استضافة مجانية (مثل Render) مع قاعدة بيانات MongoDB Atlas ومتغيرات بيئة آمنة، وأضف مسار `/health` لفحص حالة الخادم.", "en": "Deploy the API on a free host (such as Render) with MongoDB Atlas and secure environment variables, and add a `/health` route." },
+      "description": { "ar": "انشر الـ API على استضافة مجانية (مثل Render) مع قاعدة PostgreSQL على Neon ومتغيرات بيئة آمنة، وأضف مسار `/health` لفحص حالة الخادم.", "en": "Deploy the API on a free host (such as Render) with a PostgreSQL database on Neon and secure environment variables, and add a `/health` route." },
       "deliverable": { "ar": "رابط الـ API المنشور ورابط GitHub", "en": "The live API link and the GitHub link" }
     }
   ],
@@ -405,37 +405,282 @@
       "title": { "ar": "خطة البداية في Back-end", "en": "Back-end starter plan" },
       "summary": { "ar": "افهم كيف يعمل الويب وابنِ أول خادم بنفسك.", "en": "Understand how the web works and build your first server." },
       "steps": [
-        { "id": "s1", "title": { "ar": "كيف يعمل الويب", "en": "How the web works" }, "details": { "ar": "العميل والخادم، HTTP، الطلبات والردود، ورموز الحالة، وصيغة JSON.", "en": "Client and server, HTTP, requests and responses, status codes and JSON." } },
-        { "id": "s2", "title": { "ar": "JavaScript و Node.js", "en": "JavaScript and Node.js" }, "details": { "ar": "أساسيات JavaScript ثم الوحدات و npm وقراءة الملفات وكتابتها في Node.", "en": "JavaScript basics, then modules, npm and reading and writing files in Node." } },
-        { "id": "s3", "title": { "ar": "Express", "en": "Express" }, "details": { "ar": "المسارات، الـ Middleware، وقراءة البيانات من الطلب. نفّذ المهمتين الأولى والثانية.", "en": "Routes, middleware and reading request data. Complete tasks 1 and 2." } },
-        { "id": "s4", "title": { "ar": "Git و GitHub", "en": "Git and GitHub" }, "details": { "ar": "ارفع كل مشروع مع README يشرح طريقة تشغيله.", "en": "Push every project with a README that explains how to run it." } }
+        {
+          "id": "s1", "hours": 5,
+          "title": { "ar": "كيف يعمل الويب", "en": "How the web works" },
+          "details": { "ar": "العميل والخادم، HTTP، الطلبات والردود، ورموز الحالة، وصيغة JSON.", "en": "Client and server, HTTP, requests and responses, status codes and JSON." },
+          "lessons": [
+            { "title": "مدخل إلى HTTP", "url": "https://academy.hsoub.com/programming/general/مدخل-إلى-http-r73/", "lang": "ar", "type": "article" },
+            { "title": "رموز الإجابة في HTTP", "url": "https://academy.hsoub.com/programming/general/رموز-الإجابة-في-http-r75/", "lang": "ar", "type": "article" },
+            { "title": "How the web works", "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "أرسل الطالب نموذجًا ناقص الحقول. بأي رمز حالة يرد الخادم؟", "en": "A student sends a form with missing fields. Which status code should the server answer with?" },
+            "options": [
+              { "id": "a", "text": { "ar": "200، لأن الطلب وصل إلى الخادم", "en": "200, because the request reached the server" } },
+              { "id": "b", "text": { "ar": "400، لأن الطلب نفسه غير صحيح", "en": "400, because the request itself is wrong" } },
+              { "id": "c", "text": { "ar": "500، لأن الخادم تعطل", "en": "500, because the server broke" } },
+              { "id": "d", "text": { "ar": "404، لأن الصفحة غير موجودة", "en": "404, because the page does not exist" } }
+            ],
+            "answer": "b",
+            "explain": { "ar": "رموز 4xx تعني أن الخطأ في الطلب، ورموز 5xx تعني أن الخطأ في الخادم. والرمز 400 يقول للعميل: صحّح ما أرسلته.", "en": "4xx codes mean the request is at fault, 5xx codes mean the server is. 400 tells the client: fix what you sent." }
+          }
+        },
+        {
+          "id": "s2", "hours": 15,
+          "title": { "ar": "JavaScript و Node.js", "en": "JavaScript and Node.js" },
+          "details": { "ar": "أساسيات JavaScript ثم الوحدات و npm وقراءة الملفات وكتابتها في Node.", "en": "JavaScript basics, then modules, npm and reading and writing files in Node." },
+          "lessons": [
+            { "title": "دروس JavaScript الحديثة", "url": "https://ar.javascript.info/", "lang": "ar", "type": "docs" },
+            { "title": "Introduction to Node.js", "url": "https://nodejs.org/learn/getting-started/introduction-to-nodejs", "lang": "en", "type": "docs" },
+            { "title": "An introduction to the npm package manager", "url": "https://nodejs.org/learn/getting-started/an-introduction-to-the-npm-package-manager", "lang": "en", "type": "docs" },
+            { "title": "Reading files with Node.js", "url": "https://nodejs.org/learn/manipulating-files/reading-files-with-nodejs", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "نزّلت مشروع Node من GitHub ولا يوجد فيه مجلد `node_modules`. ما أول أمر تكتبه؟", "en": "You downloaded a Node project from GitHub and it has no `node_modules` folder. Which command do you run first?" },
+            "options": [
+              { "id": "a", "text": { "ar": "`npm publish`، فيرفع المشروع إلى الإنترنت", "en": "`npm publish`, which puts the project online" } },
+              { "id": "b", "text": { "ar": "`npm uninstall`، فينظف المشروع من الأخطاء", "en": "`npm uninstall`, which cleans the errors out of the project" } },
+              { "id": "c", "text": { "ar": "`git push`، فيعيد المجلد الناقص", "en": "`git push`, which brings the missing folder back" } },
+              { "id": "d", "text": { "ar": "`npm install`، لينزّل المكتبات الناقصة", "en": "`npm install`, which downloads the missing libraries" } }
+            ],
+            "answer": "d",
+            "explain": { "ar": "مجلد `node_modules` لا يُرفع إلى GitHub لأنه كبير ويمكن بناؤه من جديد. وملف `package.json` فيه أسماء المكتبات المطلوبة.", "en": "`node_modules` is not pushed to GitHub because it is large and can be rebuilt. `package.json` holds the list of needed libraries." }
+          }
+        },
+        {
+          "id": "s3", "hours": 10,
+          "title": { "ar": "Express", "en": "Express" },
+          "details": { "ar": "المسارات، الـ Middleware، وقراءة البيانات من الطلب. نفّذ المهمتين الأولى والثانية.", "en": "Routes, middleware and reading request data. Complete tasks 1 and 2." },
+          "lessons": [
+            { "title": "مدخل إلى إطار عمل الويب Express وبيئة Node", "url": "https://academy.hsoub.com/programming/javascript/nodejs/express/مدخل-إلى-إطار-عمل-الويب-express-وبيئة-node-r2168/", "lang": "ar", "type": "article" },
+            { "title": "طريقة إنشاء REST API باستخدام Node.js و Express", "url": "https://www.youtube.com/watch?v=mkp1o_XMG8c", "lang": "ar", "type": "video" },
+            { "title": "Basic routing", "url": "https://expressjs.com/en/starter/basic-routing/", "lang": "en", "type": "docs" },
+            { "title": "Using middleware", "url": "https://expressjs.com/en/guide/using-middleware/", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "كتبت Middleware تتحقق من الـ token، لكنها لا تستدعي `next()` ولا ترسل ردًّا. ماذا يحدث؟", "en": "You wrote a middleware that checks the token, but it never calls `next()` and sends no reply. What happens?" },
+            "options": [
+              { "id": "a", "text": { "ar": "يتوقف الطلب عندها ويبقى المتصفح منتظرًا", "en": "The request stops there and the browser keeps waiting" } },
+              { "id": "b", "text": { "ar": "يشغّل Express المسار من تلقاء نفسه بعد ثوانٍ", "en": "Express runs the route by itself after waiting a few seconds" } },
+              { "id": "c", "text": { "ar": "يُغلق الخادم ثم يعمل من جديد", "en": "The server shuts down and starts again" } },
+              { "id": "d", "text": { "ar": "تصل إلى المتصفح صفحة فارغة بالرمز 200", "en": "The browser gets an empty page with status 200" } }
+            ],
+            "answer": "a",
+            "explain": { "ar": "كل Middleware إما ترد على الطلب أو تمرره بـ `next()`. إذا لم تفعل أيًّا منهما يبقى الطلب معلّقًا.", "en": "Every middleware either answers the request or passes it on with `next()`. If it does neither, the request hangs." }
+          }
+        },
+        {
+          "id": "s4", "hours": 5,
+          "title": { "ar": "Git و GitHub", "en": "Git and GitHub" },
+          "details": { "ar": "ارفع كل مشروع مع README يشرح طريقة تشغيله.", "en": "Push every project with a README that explains how to run it." },
+          "lessons": [
+            { "title": "كورس Git و GitHub بالعربي", "url": "https://www.youtube.com/playlist?list=PLMTdZ61eBnypdpBVn2kb-2yizuEL7Phyj", "lang": "ar", "type": "course" },
+            { "title": "Ignoring files (GitHub Docs)", "url": "https://docs.github.com/en/get-started/git-basics/ignoring-files", "lang": "en", "type": "docs" },
+            { "title": "كيفية كتابة ملف README.md احترافي لمشاريع GitHub", "url": "https://www.youtube.com/watch?v=ATVJiw4JrUA", "lang": "ar", "type": "video" }
+          ],
+          "check": {
+            "q": { "ar": "أي ملفات لا تُرفع إلى GitHub في مشروع Node؟", "en": "Which files should not go to GitHub in a Node project?" },
+            "options": [
+              { "id": "a", "text": { "ar": "`package.json` و `README.md`، لأنهما ليسا كودًا", "en": "`package.json` and `README.md`, because they are not code" } },
+              { "id": "b", "text": { "ar": "`server.js` و `.gitignore`", "en": "`server.js` and `.gitignore`" } },
+              { "id": "c", "text": { "ar": "`.env` و `node_modules`، ونكتبهما في `.gitignore`", "en": "`.env` and `node_modules`; we list them in `.gitignore`" } },
+              { "id": "d", "text": { "ar": "أي ملف ينتهي بـ `.js`", "en": "Any file that ends in `.js`" } }
+            ],
+            "answer": "c",
+            "explain": { "ar": "ملف `.env` فيه كلمات السر، و `node_modules` يُبنى من جديد بـ `npm install`. وبدل الأول نرفع `.env.example` بلا قيم حقيقية.", "en": "`.env` holds the secrets, and `node_modules` is rebuilt with `npm install`. Instead of the first we push `.env.example`, without real values." }
+          }
+        }
       ]
     },
     "intermediate": {
       "title": { "ar": "خطة المستوى المتوسط في Back-end", "en": "Back-end intermediate plan" },
       "summary": { "ar": "اربط خوادمك بقواعد البيانات وأمّنها.", "en": "Connect your servers to databases and secure them." },
       "steps": [
-        { "id": "s1", "title": { "ar": "قواعد البيانات", "en": "Databases" }, "details": { "ar": "MongoDB مع Mongoose، وأساسيات SQL (SELECT و JOIN). نفّذ المهمة الثالثة.", "en": "MongoDB with Mongoose, plus SQL basics (SELECT and JOIN). Complete task 3." } },
-        { "id": "s2", "title": { "ar": "المصادقة", "en": "Authentication" }, "details": { "ar": "bcrypt و JWT وحماية المسارات. نفّذ المهمة الرابعة.", "en": "bcrypt, JWT and protected routes. Complete task 4." } },
-        { "id": "s3", "title": { "ar": "تصميم APIs جيدة", "en": "Good API design" }, "details": { "ar": "أسماء الموارد، رموز الحالة، التحقق من المدخلات، ورسائل الأخطاء.", "en": "Resource naming, status codes, input validation and error messages." } },
-        { "id": "s4", "title": { "ar": "أساسيات الأمان", "en": "Security basics" }, "details": { "ar": "اقرأ قائمة OWASP Top 10 وطبّق ما يناسب مشروعك.", "en": "Read the OWASP Top 10 and apply what fits your project." } }
+        {
+          "id": "s1", "hours": 15,
+          "title": { "ar": "قواعد البيانات", "en": "Databases" },
+          "details": { "ar": "PostgreSQL وأساسيات SQL (SELECT و JOIN)، وربطها بـ Node عن طريق مكتبة pg. نفّذ المهمة الثالثة.", "en": "PostgreSQL and SQL basics (SELECT and JOIN), connected to Node with the pg library. Complete task 3." },
+          "lessons": [
+            { "title": "مقدمة عن قواعد البيانات", "url": "https://academy.hsoub.com/programming/sql/مقدمة-عن-قواعد-البيانات-r584/", "lang": "ar", "type": "article" },
+            { "title": "كيفية استخدام بنى الدمج (Joins) في SQL", "url": "https://academy.hsoub.com/programming/sql/كيفية-استخدام-بنى-الدمج-joins-في-لغة-الاستعلام-البنيوية-sql-r2403/", "lang": "ar", "type": "article" },
+            { "title": "SQLBolt", "url": "https://sqlbolt.com/", "lang": "en", "type": "course" },
+            { "title": "Queries (node-postgres)", "url": "https://node-postgres.com/features/queries", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "جدول `students`، ولكل طالب درجات كثيرة في جدول `grades`. أين تضع الربط بينهما؟", "en": "There is a `students` table, and each student has many rows in a `grades` table. Where do you put the link between them?" },
+            "options": [
+              { "id": "a", "text": { "ar": "في `students`: عمود واحد فيه كل الدرجات كنص", "en": "In `students`: one column that holds all the grades as text" } },
+              { "id": "b", "text": { "ar": "في قاعدة بيانات منفصلة لكل طالب", "en": "In a separate database for each student" } },
+              { "id": "c", "text": { "ar": "في `grades`: عمود `student_id` يشير إلى الطالب", "en": "In `grades`: a `student_id` column that points to the student" } },
+              { "id": "d", "text": { "ar": "لا نحتاج ربطًا، فالأسماء تكفي", "en": "No link is needed; the names are enough" } }
+            ],
+            "answer": "c",
+            "explain": { "ar": "في علاقة واحد إلى متعدد يوضع المفتاح الأجنبي في الجدول المتعدد. هكذا تضيف أي عدد من الدرجات وتجمعها بـ JOIN.", "en": "In a one-to-many relation the foreign key goes in the \"many\" table. You can then add any number of grades and bring them together with JOIN." }
+          }
+        },
+        {
+          "id": "s2", "hours": 10,
+          "title": { "ar": "المصادقة", "en": "Authentication" },
+          "details": { "ar": "bcrypt و JWT وحماية المسارات. نفّذ المهمة الرابعة.", "en": "bcrypt, JWT and protected routes. Complete task 4." },
+          "lessons": [
+            { "title": "الاستيثاق عبر مفتاح المستخدم (Token Authentication) في Node.js و React", "url": "https://academy.hsoub.com/programming/javascript/nodejs/الاستيثاق-عبر-مفتاح-المستخدم-المشفر-token-authentication-في-تطبيق-nodejs-و-react-r1135/", "lang": "ar", "type": "article" },
+            { "title": "Introduction to JSON Web Tokens", "url": "https://www.jwt.io/introduction", "lang": "en", "type": "docs" },
+            { "title": "Password Storage Cheat Sheet (OWASP)", "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "حصل شخص على JWT يخص مستخدمًا. ماذا يستطيع أن يفعل بمحتواه؟", "en": "Someone gets hold of a user's JWT. What can they do with its content?" },
+            "options": [
+              { "id": "a", "text": { "ar": "يقرؤه، لأنه موقّع وليس مشفرًا", "en": "Read it, because it is signed but not encrypted" } },
+              { "id": "b", "text": { "ar": "لا شيء، فكل ما بداخله مشفر ولا يقرؤه إلا الخادم", "en": "Nothing: all of it is encrypted and only the server can read it" } },
+              { "id": "c", "text": { "ar": "يعدّله كما يريد، فالخادم لا يتحقق منه", "en": "Change it freely, because the server does not check it" } },
+              { "id": "d", "text": { "ar": "يستخرج منه كلمة مرور المستخدم", "en": "Extract the user's password from it" } }
+            ],
+            "answer": "a",
+            "explain": { "ar": "التوقيع يكشف أي تعديل، لكنه لا يخفي المحتوى: يكفي فك ترميز Base64 لقراءته. لذلك لا نضع فيه أسرارًا أبدًا.", "en": "The signature reveals any change, but it does not hide the content: decoding Base64 is enough to read it. So we never put secrets in it." }
+          }
+        },
+        {
+          "id": "s3", "hours": 6,
+          "title": { "ar": "تصميم APIs جيدة", "en": "Good API design" },
+          "details": { "ar": "أسماء الموارد، رموز الحالة، التحقق من المدخلات، ورسائل الأخطاء.", "en": "Resource naming, status codes, input validation and error messages." },
+          "lessons": [
+            { "title": "ما هي الواجهة البرمجية للتطبيقات API؟", "url": "https://academy.hsoub.com/programming/general/ما-هي-الواجهة-البرمجية-للتطبيقات-api؟-r1512/", "lang": "ar", "type": "article" },
+            { "title": "Best practices for RESTful web API design", "url": "https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design", "lang": "en", "type": "docs" },
+            { "title": "HTTP response status codes", "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "أي عنوان هو الأفضل لجلب تعليقات المنشور رقم 7؟", "en": "Which address is best for getting the comments of post 7?" },
+            "options": [
+              { "id": "a", "text": { "ar": "`POST /getComments?post=7`", "en": "`POST /getComments?post=7`" } },
+              { "id": "b", "text": { "ar": "`GET /posts/7/delete`", "en": "`GET /posts/7/delete`" } },
+              { "id": "c", "text": { "ar": "`GET /commentsOfPostSeven`", "en": "`GET /commentsOfPostSeven`" } },
+              { "id": "d", "text": { "ar": "`GET /posts/7/comments`", "en": "`GET /posts/7/comments`" } }
+            ],
+            "answer": "d",
+            "explain": { "ar": "العنوان يسمّي المورد (المنشور ثم تعليقاته)، وطريقة HTTP تقول ماذا نفعل به، فلا نكتب الفعل داخل العنوان.", "en": "The address names the resource (the post, then its comments) and the HTTP method says what to do with it, so no verb goes in the address." }
+          }
+        },
+        {
+          "id": "s4", "hours": 6,
+          "title": { "ar": "أساسيات الأمان", "en": "Security basics" },
+          "details": { "ar": "اقرأ قائمة OWASP Top 10 وطبّق ما يناسب مشروعك.", "en": "Read the OWASP Top 10 and apply what fits your project." },
+          "lessons": [
+            { "title": "تعرف على أمان مواقع الويب", "url": "https://academy.hsoub.com/programming/advanced/تعرف-على-أمان-مواقع-الويب-r2020/", "lang": "ar", "type": "article" },
+            { "title": "OWASP Top 10:2025", "url": "https://top10.owasp.org/2025/", "lang": "en", "type": "docs" },
+            { "title": "Production Best Practices: Security (Express)", "url": "https://expressjs.com/en/advanced/best-practice-security/", "lang": "en", "type": "docs" },
+            { "title": "SQL Injection Prevention Cheat Sheet (OWASP)", "url": "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "فتح مستخدم العنوان `/orders/52` وهو طلب شراء يخص شخصًا آخر، فعرضه الخادم. ما الناقص؟", "en": "A user opens `/orders/52`, an order that belongs to someone else, and the server shows it. What is missing?" },
+            "options": [
+              { "id": "a", "text": { "ar": "كلمة مرور أطول للمستخدم", "en": "A longer password for the user" } },
+              { "id": "b", "text": { "ar": "تحقق في الخادم من أن طلب الشراء يخص هذا المستخدم", "en": "A check on the server that the order belongs to this user" } },
+              { "id": "c", "text": { "ar": "إخفاء رابط الطلب من الصفحة بـ CSS حتى لا يراه المستخدم", "en": "Hiding the link on the page with CSS so that the user does not see it" } },
+              { "id": "d", "text": { "ar": "قاعدة بيانات أسرع", "en": "A faster database" } }
+            ],
+            "answer": "b",
+            "explain": { "ar": "هذا ضعف في التحكم بالوصول (Broken Access Control)، وهو أول خطر في قائمة OWASP. تسجيل الدخول وحده لا يكفي، فكل طلب يحتاج فحص الصلاحية.", "en": "This is broken access control, the first risk on the OWASP list. Logging in is not enough: every request needs a permission check." }
+          }
+        }
       ]
     },
     "advanced": {
       "title": { "ar": "خطة المستوى المتقدم في Back-end", "en": "Back-end advanced plan" },
       "summary": { "ar": "ابنِ أنظمة قابلة للنشر والتوسع والصيانة.", "en": "Build systems that are deployable, scalable and maintainable." },
       "steps": [
-        { "id": "s1", "title": { "ar": "هيكلة المشروع", "en": "Project structure" }, "details": { "ar": "فصل المسارات والخدمات والنماذج، والصلاحيات والتقسيم إلى صفحات. نفّذ المهمة الخامسة.", "en": "Separate routes, services and models; add roles and pagination. Complete task 5." } },
-        { "id": "s2", "title": { "ar": "الاختبارات", "en": "Testing" }, "details": { "ar": "اختبارات الوحدة والتكامل باستخدام Jest أو Vitest مع Supertest.", "en": "Unit and integration tests with Jest or Vitest and Supertest." } },
-        { "id": "s3", "title": { "ar": "النشر", "en": "Deployment" }, "details": { "ar": "Render و MongoDB Atlas ومتغيرات البيئة وسجلات الأخطاء. نفّذ المهمة السادسة.", "en": "Render, MongoDB Atlas, environment variables and logs. Complete task 6." } },
-        { "id": "s4", "title": { "ar": "الأداء والتوسع", "en": "Performance and scale" }, "details": { "ar": "الفهارس، والتخزين المؤقت (Caching)، وأساسيات Docker.", "en": "Indexes, caching and Docker basics." } }
+        {
+          "id": "s1", "hours": 8,
+          "title": { "ar": "هيكلة المشروع", "en": "Project structure" },
+          "details": { "ar": "فصل المسارات والخدمات والنماذج، والصلاحيات والتقسيم إلى صفحات. نفّذ المهمة الخامسة.", "en": "Separate routes, services and models; add roles and pagination. Complete task 5." },
+          "lessons": [
+            { "title": "تعلم Express عمليًّا: الوجهات والمتحكمات", "url": "https://academy.hsoub.com/programming/javascript/nodejs/express/تطبيق-عملي-لتعلم-express-الجزء-الثالث-الوجهات-والمتحكمات-r2184/", "lang": "ar", "type": "article" },
+            { "title": "Routing (Express)", "url": "https://expressjs.com/en/5x/guide/routing/", "lang": "en", "type": "docs" },
+            { "title": "Error handling (Express)", "url": "https://expressjs.com/en/guide/error-handling/", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "أين تضع الكود الذي يقرأ الطلاب من قاعدة البيانات؟", "en": "Where do you put the code that reads students from the database?" },
+            "options": [
+              { "id": "a", "text": { "ar": "في ملف مستقل (مثل `db/students.js`) تستدعيه المسارات", "en": "In its own file (such as `db/students.js`) that the routes call" } },
+              { "id": "b", "text": { "ar": "منسوخًا داخل كل مسار يحتاج إلى قائمة الطلاب حتى لو تكرر", "en": "Copied into every route that needs the list of students, even if it repeats" } },
+              { "id": "c", "text": { "ar": "في صفحة HTML ليعمل أسرع", "en": "In the HTML page, so it runs faster" } },
+              { "id": "d", "text": { "ar": "في `package.json` بجانب المكتبات", "en": "In `package.json`, next to the libraries" } }
+            ],
+            "answer": "a",
+            "explain": { "ar": "المسار يستقبل الطلب ويرد عليه، وملف البيانات يكتب الاستعلام مرة واحدة. فإذا تغير الجدول عدّلت مكانًا واحدًا.", "en": "The route takes the request and answers it; the data file holds the query once. When the table changes you edit one place." }
+          }
+        },
+        {
+          "id": "s2", "hours": 10,
+          "title": { "ar": "الاختبارات", "en": "Testing" },
+          "details": { "ar": "اختبارات الوحدة والتكامل باستخدام Jest أو Vitest مع Supertest.", "en": "Unit and integration tests with Jest or Vitest and Supertest." },
+          "lessons": [
+            { "title": "اختبار الواجهة الخلفية لتطبيقات Node.js عبر مكتبة Jest", "url": "https://academy.hsoub.com/programming/javascript/nodejs/اختبار-الواجهة-الخلفية-لتطبيقات-nodejs-عبر-مكتبة-jest-r1133/", "lang": "ar", "type": "article" },
+            { "title": "Vitest: Getting Started", "url": "https://vitest.dev/guide/", "lang": "en", "type": "docs" },
+            { "title": "Supertest", "url": "https://www.npmjs.com/package/supertest", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "ماذا يفعل Supertest في اختبار التكامل؟", "en": "What does Supertest do in an integration test?" },
+            "options": [
+              { "id": "a", "text": { "ar": "يرسم سرعة الخادم في رسم بياني كل دقيقة", "en": "Draws the server's speed on a chart every minute" } },
+              { "id": "b", "text": { "ar": "يصحح الأخطاء الإملائية في الكود", "en": "Corrects spelling mistakes in the code" } },
+              { "id": "c", "text": { "ar": "يرسل طلب HTTP إلى تطبيقك ويتحقق من الرد", "en": "Sends an HTTP request to your app and checks the answer" } },
+              { "id": "d", "text": { "ar": "ينشر التطبيق بعد كل تعديل", "en": "Publishes the app after every change" } }
+            ],
+            "answer": "c",
+            "explain": { "ar": "اختبار الوحدة يفحص دالة واحدة، واختبار التكامل يفحص المسار كله: الطلب والـ Middleware وقاعدة البيانات والرد.", "en": "A unit test checks one function; an integration test checks the whole path: the request, the middleware, the database and the answer." }
+          }
+        },
+        {
+          "id": "s3", "hours": 8,
+          "title": { "ar": "النشر", "en": "Deployment" },
+          "details": { "ar": "Render للخادم و Neon لقاعدة PostgreSQL، مع متغيرات البيئة وسجلات الأخطاء. نفّذ المهمة السادسة.", "en": "Render for the server and Neon for PostgreSQL, with environment variables and logs. Complete task 6." },
+          "lessons": [
+            { "title": "Web Services (Render)", "url": "https://render.com/docs/web-services", "lang": "en", "type": "docs" },
+            { "title": "Connect an Express application to Neon", "url": "https://neon.com/docs/guides/express", "lang": "en", "type": "docs" },
+            { "title": "Health Checks (Render)", "url": "https://render.com/docs/health-checks", "lang": "en", "type": "docs" },
+            { "title": "Config (The Twelve-Factor App)", "url": "https://12factor.net/config", "lang": "en", "type": "article" }
+          ],
+          "check": {
+            "q": { "ar": "نشرت التطبيق فتوقف برسالة `connect ECONNREFUSED 127.0.0.1:5432`. ما السبب الأقرب؟", "en": "You deployed the app and it stops with `connect ECONNREFUSED 127.0.0.1:5432`. What is the likely cause?" },
+            "options": [
+              { "id": "a", "text": { "ar": "ملف README لا يشرح خطوات تشغيل المشروع كاملة", "en": "The README does not explain every step of running the project" } },
+              { "id": "b", "text": { "ar": "لم تضف `DATABASE_URL` في إعدادات الاستضافة", "en": "`DATABASE_URL` is not set on the host" } },
+              { "id": "c", "text": { "ar": "ألوان الصفحة غير مدعومة في المتصفح", "en": "The browser does not support the page's colours" } },
+              { "id": "d", "text": { "ar": "المشروع فيه commits أكثر من المسموح في الاستضافة", "en": "The project has more commits than the host allows" } }
+            ],
+            "answer": "b",
+            "explain": { "ar": "العنوان `127.0.0.1` يعني الجهاز نفسه، والمنفذ 5432 هو منفذ PostgreSQL. على الاستضافة يأتي عنوان القاعدة من متغيرات البيئة.", "en": "`127.0.0.1` means the machine itself, and 5432 is the PostgreSQL port. On a host, the database address comes from the environment variables." }
+          }
+        },
+        {
+          "id": "s4", "hours": 10,
+          "title": { "ar": "الأداء والتوسع", "en": "Performance and scale" },
+          "details": { "ar": "الفهارس، والتخزين المؤقت (Caching)، وأساسيات Docker.", "en": "Indexes, caching and Docker basics." },
+          "lessons": [
+            { "title": "Indexes: Introduction (PostgreSQL)", "url": "https://www.postgresql.org/docs/current/indexes-intro.html", "lang": "en", "type": "docs" },
+            { "title": "HTTP caching", "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching", "lang": "en", "type": "docs" },
+            { "title": "دورة Docker بالعربي", "url": "https://www.youtube.com/playlist?list=PLzhWJrmO-SPV-yAYiDx7l78zWF4BAtnHt", "lang": "ar", "type": "course" }
+          ],
+          "check": {
+            "q": { "ar": "قائمة المسارات نادرًا ما تتغير، لكن الخادم يقرؤها من قاعدة البيانات في كل طلب. ماذا يفيد هنا؟", "en": "The list of tracks rarely changes, but the server reads it from the database on every request. What helps here?" },
+            "options": [
+              { "id": "a", "text": { "ar": "أحذف الجدول من قاعدة البيانات بعد أول قراءة", "en": "Delete the table from the database after the first read" } },
+              { "id": "b", "text": { "ar": "أزيد عدد جمل `SELECT` في الطلب الواحد", "en": "Add more `SELECT` statements to each request" } },
+              { "id": "c", "text": { "ar": "أشفّر القائمة قبل إرسالها إلى المتصفح", "en": "Encrypt the list before sending it to the browser" } },
+              { "id": "d", "text": { "ar": "أحتفظ بها في الذاكرة وأحدّثها عند التعديل", "en": "Keep it in memory and refresh it on every edit" } }
+            ],
+            "answer": "d",
+            "explain": { "ar": "هذا هو التخزين المؤقت (Caching). ما يُقرأ كثيرًا ويتغير قليلًا هو أفضل ما نخزّنه، والمهم أن نحدّثه عند التعديل حتى لا يرى الناس بيانات قديمة.", "en": "This is caching. Data that is read often and changes rarely is the best to cache; the important part is refreshing it on edit, so people never see old data." }
+          }
+        }
       ]
     }
   },
   "resources": [
     { "title": "Node.js Learn", "url": "https://nodejs.org/en/learn", "lang": "en", "type": "docs" },
     { "title": "Express.js", "url": "https://expressjs.com/", "lang": "en", "type": "docs" },
-    { "title": "MongoDB University", "url": "https://learn.mongodb.com/", "lang": "en", "type": "course" },
+    { "title": "PostgreSQL Tutorial", "url": "https://www.postgresql.org/docs/current/tutorial.html", "lang": "en", "type": "docs" },
     { "title": "Elzero Web School", "url": "https://www.youtube.com/@ElzeroWebSchool", "lang": "ar", "type": "video" },
     { "title": "OWASP Top 10", "url": "https://owasp.org/www-project-top-ten/", "lang": "en", "type": "article" },
     { "title": "Backend Roadmap", "url": "https://roadmap.sh/backend", "lang": "en", "type": "roadmap" }

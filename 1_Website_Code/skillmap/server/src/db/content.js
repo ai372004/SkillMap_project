@@ -16,7 +16,7 @@ function groupBy(rows, key) {
 }
 
 export async function loadContentFromDb() {
-  const [tracks, tools, texts, questions, options, points, levelQuestions, levelOptions, tasks, plans, steps, resources] =
+  const [tracks, tools, texts, questions, options, points, levelQuestions, levelOptions, tasks, plans, steps, lessons, checks, checkOptions, resources] =
     await Promise.all(
       [
         'SELECT * FROM tracks ORDER BY position',
@@ -30,6 +30,9 @@ export async function loadContentFromDb() {
         'SELECT * FROM tasks ORDER BY track_id, position',
         'SELECT p.* FROM plans p JOIN levels l ON l.id = p.level ORDER BY p.track_id, l.position',
         'SELECT * FROM plan_steps ORDER BY track_id, level, position',
+        'SELECT * FROM step_lessons ORDER BY track_id, level, step_id, position',
+        'SELECT * FROM step_checks',
+        'SELECT * FROM step_check_options ORDER BY track_id, level, step_id, position',
         'SELECT * FROM resources ORDER BY track_id, position',
       ].map((sql) => query(sql).then((r) => r.rows))
     );
@@ -42,7 +45,26 @@ export async function loadContentFromDb() {
   const tasksByTrack = groupBy(tasks, 'track_id');
   const plansByTrack = groupBy(plans, 'track_id');
   const stepsByPlan = groupBy(steps, (s) => `${s.track_id}|${s.level}`);
+  const stepKey = (row) => `${row.track_id}|${row.level}|${row.step_id}`;
+  const lessonsByStep = groupBy(lessons, stepKey);
+  const checkByStep = groupBy(checks, stepKey);
+  const checkOptionsByStep = groupBy(checkOptions, stepKey);
   const resourcesByTrack = groupBy(resources, 'track_id');
+
+  const toLink = (r) => ({ title: r.title, url: r.url, lang: r.lang, type: r.type });
+  const toOptions = (rows = []) => rows.map((o) => ({ id: o.option_key, text: both(o, 'text') }));
+
+  // The check question of a step, or null when it has none.
+  function checkOf(key) {
+    const check = checkByStep.get(key)?.[0];
+    if (!check) return null;
+    return {
+      q: both(check, 'text'),
+      options: toOptions(checkOptionsByStep.get(key)),
+      answer: check.correct_option,
+      explain: both(check, 'explain'),
+    };
+  }
 
   const quiz = {
     info: texts[0] ? { ar: texts[0].text_ar, en: texts[0].text_en } : { ar: '', en: '' },
@@ -66,8 +88,9 @@ export async function loadContentFromDb() {
       levelTest: (levelQuestionsByTrack.get(t.id) || []).map((q) => ({
         id: q.id,
         difficulty: q.difficulty,
+        topic: q.topic_step ? { level: q.topic_level, step: q.topic_step } : null,
         q: both(q, 'text'),
-        options: (levelOptionsByQuestion.get(q.id) || []).map((o) => ({ id: o.option_key, text: both(o, 'text') })),
+        options: toOptions(levelOptionsByQuestion.get(q.id)),
         answer: q.correct_option,
         explain: both(q, 'explain'),
       })),
@@ -86,13 +109,16 @@ export async function loadContentFromDb() {
             summary: both(p, 'summary'),
             steps: (stepsByPlan.get(`${t.id}|${p.level}`) || []).map((s) => ({
               id: s.step_id,
+              hours: s.hours,
               title: both(s, 'title'),
               details: both(s, 'details'),
+              lessons: (lessonsByStep.get(stepKey(s)) || []).map(toLink),
+              check: checkOf(stepKey(s)),
             })),
           },
         ])
       ),
-      resources: (resourcesByTrack.get(t.id) || []).map((r) => ({ title: r.title, url: r.url, lang: r.lang, type: r.type })),
+      resources: (resourcesByTrack.get(t.id) || []).map(toLink),
     };
   }
 

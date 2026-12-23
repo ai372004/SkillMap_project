@@ -90,12 +90,19 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
 
   test('the tables hold the content, and setting up again changes nothing', async () => {
     const count = async (table) => (await query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n;
-    const before = { tracks: await count('tracks'), options: await count('level_options'), steps: await count('plan_steps') };
-    assert.deepEqual(before, { tracks: 4, options: 480, steps: 48 });
+    const counts = async () => ({
+      tracks: await count('tracks'),
+      options: await count('level_options'),
+      steps: await count('plan_steps'),
+      checks: await count('step_checks'),
+      checkOptions: await count('step_check_options'),
+    });
+    const before = await counts();
+    assert.deepEqual(before, { tracks: 4, options: 480, steps: 48, checks: 48, checkOptions: 192 });
 
     await migrate();
     await seed();
-    assert.deepEqual({ tracks: await count('tracks'), options: await count('level_options'), steps: await count('plan_steps') }, before);
+    assert.deepEqual(await counts(), before);
 
     const fromDb = await loadContentFromDb();
     const files = readContentFiles();
@@ -199,20 +206,35 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     assert.equal(plan.body.level, 'intermediate');
     assert.equal(plan.body.tasks.filter((t) => t.recommended).length, 2);
     assert.deepEqual(plan.body.done, []);
+    for (const step of plan.body.plan.steps) {
+      assert.ok(step.hours > 0 && step.lessons.length >= 2, `${step.id} has its time and lessons`);
+      assert.deepEqual(Object.keys(step.check).sort(), ['options', 'q'], 'the right answer stays on the server');
+    }
 
-    // Ticking plan steps is saved on the account, in plan order, and can be undone.
+    // A step is ticked by answering its check question. Ticks are saved on the
+    // account, listed in the plan's own order, and can be undone.
     const auth = { Authorization: `Bearer ${studentToken}` };
-    const [first, second] = plan.body.plan.steps.map((s) => s.id);
-    await request(app).put(`/api/me/plan/steps/${second}`).set(auth).send({ done: true }).expect(200);
-    const ticked = await request(app).put(`/api/me/plan/steps/${first}`).set(auth).send({ done: true }).expect(200);
-    assert.deepEqual(ticked.body.done, [first, second]);
-    await request(app).put(`/api/me/plan/steps/${first}`).set(auth).send({ done: true }).expect(200);
-    const untick = await request(app).put(`/api/me/plan/steps/${second}`).set(auth).send({ done: false }).expect(200);
-    assert.deepEqual(untick.body.done, [first]);
-    await request(app).put('/api/me/plan/steps/nope').set(auth).send({ done: true }).expect(404);
-    await request(app).put(`/api/me/plan/steps/${first}`).set(auth).send({ done: 'yes' }).expect(400);
+    const steps = content.getTrackContent('data').plans.intermediate.steps;
+    const [first, second] = steps;
+    const tick = (step, answer) => request(app).put(`/api/me/plan/steps/${step.id}`).set(auth).send({ done: true, answer });
+    const unanswered = await tick(first).expect(400);
+    assert.equal(unanswered.body.error.code, 'CHECK_NEEDED');
+    const wrong = await tick(first, first.check.options.find((o) => o.id !== first.check.answer).id).expect(200);
+    assert.equal(wrong.body.correct, false);
+    assert.deepEqual(wrong.body.done, []);
+    assert.equal(wrong.body.explain, undefined, 'a wrong answer does not give the right one away');
+    assert.equal(wrong.body.check.answer, undefined);
+    assert.equal((await tick(second, second.check.answer).expect(200)).body.correct, true);
+    const ticked = await tick(first, first.check.answer).expect(200);
+    assert.deepEqual(ticked.body.done, [first.id, second.id]);
+    assert.deepEqual(ticked.body.explain, first.check.explain);
+    await tick(first).expect(200); // already done: nothing to answer again
+    const untick = await request(app).put(`/api/me/plan/steps/${second.id}`).set(auth).send({ done: false }).expect(200);
+    assert.deepEqual(untick.body.done, [first.id]);
+    await request(app).put('/api/me/plan/steps/nope').set(auth).send({ done: true, answer: 'a' }).expect(404);
+    await request(app).put(`/api/me/plan/steps/${first.id}`).set(auth).send({ done: 'yes' }).expect(400);
     const again = await request(app).get('/api/me/plan').set(auth).expect(200);
-    assert.deepEqual(again.body.done, [first]);
+    assert.deepEqual(again.body.done, [first.id]);
 
     // The dashboard gets a short summary of the same plan and the next task to do,
     // and the level result's score by difficulty comes from the stored answers.
@@ -231,6 +253,55 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     });
     const me = await request(app).get('/api/auth/me').set(auth).expect(200);
     assert.equal(me.body.user.planDone, undefined);
+  });
+
+  test('the plan starts from the topics the student got wrong in the level test', async () => {
+    const reg = await request(app).post('/api/auth/register').send({ name: 'Hana Topics', email: 'hana.topics@example.com', password: 'secret123' }).expect(201);
+    const auth = { Authorization: `Bearer ${reg.body.token}` };
+    await request(app).put('/api/me/track').set(auth).send({ track: 'frontend' }).expect(200);
+    const served = (await request(app).get('/api/tracks/frontend/level-test').set(auth).expect(200)).body.questions.map((q) => q.id);
+    const questions = content.getTrackContent('frontend').levelTest.filter((q) => served.includes(q.id));
+
+    // Right everywhere except one question about a topic of each level: at most
+    // 9 of the 30 points are lost, so the level is intermediate or advanced.
+    const missed = ['beginner', 'intermediate', 'advanced'].map((level) => questions.find((q) => q.topic?.level === level)).filter(Boolean);
+    const wrongTopics = missed.map((q) => q.topic);
+    const isWrong = (q) => missed.includes(q);
+    const answers = Object.fromEntries(questions.map((q) => [q.id, isWrong(q) ? q.options.find((o) => o.id !== q.answer).id : q.answer]));
+    const { level } = (await request(app).post('/api/tracks/frontend/level-test/submit').set(auth).send({ answers }).expect(201)).body.result;
+    assert.notEqual(level, 'beginner');
+
+    const { plan, review, reviewDone } = (await request(app).get('/api/me/plan').set(auth).expect(200)).body;
+    const natural = content.getTrackContent('frontend').plans[level].steps.map((s) => s.id);
+    const own = wrongTopics.filter((t) => t.level === level).map((t) => t.step);
+    assert.deepEqual(plan.steps.map((s) => s.id), [...own, ...natural.filter((id) => !own.includes(id))], 'mistakes first, then the plan as it is');
+    for (const step of plan.steps) {
+      const about = questions.filter((q) => q.topic?.level === level && q.topic.step === step.id);
+      assert.deepEqual(step.test, about.length ? { wrong: about.filter(isWrong).length, total: about.length } : null);
+    }
+    // Mistakes in lower levels are offered apart, under their own level; higher levels are for later.
+    const lower = wrongTopics.filter((t) => t.level === 'beginner' || (t.level === 'intermediate' && level === 'advanced'));
+    assert.deepEqual(review.map((s) => ({ level: s.level, step: s.id })), lower);
+    assert.ok(review.every((s) => s.test.wrong > 0 && s.check.answer === undefined));
+    assert.deepEqual(reviewDone, []);
+
+    // Ticking a review step keeps its level and changes nothing in the plan itself.
+    const [topic] = lower;
+    const step = content.getTrackContent('frontend').plans[topic.level].steps.find((s) => s.id === topic.step);
+    const ticked = await request(app)
+      .put(`/api/me/plan/steps/${topic.step}`)
+      .set(auth)
+      .send({ done: true, level: topic.level, answer: step.check.answer })
+      .expect(200);
+    assert.deepEqual(ticked.body.reviewDone, [`${topic.level}:${topic.step}`]);
+    assert.deepEqual(ticked.body.done, []);
+    const higher = level === 'advanced' ? 'expert' : 'advanced';
+    await request(app).put('/api/me/plan/steps/s1').set(auth).send({ done: true, level: higher, answer: 'a' }).expect(404);
+
+    // The test's review names the same topics, in the order of the levels.
+    const answersReview = (await request(app).get('/api/me/level-results/frontend/review').set(auth).expect(200)).body;
+    assert.deepEqual(answersReview.topics.map(({ level: of, step: id }) => ({ level: of, step: id })), wrongTopics);
+    await query('DELETE FROM users WHERE id = $1', [reg.body.user.id]);
   });
 
   test('two level test submits at the same moment: only one is saved', async () => {
@@ -292,6 +363,10 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     assert.equal(stats.body.recommended.data, 1);
     assert.equal(stats.body.levelsByTrack.data.intermediate, 1);
     assert.equal(stats.body.submissions.pending, 1);
+    // Sara got every hard question wrong: the topics they belong to come out hardest.
+    for (const topic of stats.body.hardTopics) {
+      assert.ok(topic.track === 'data' && topic.title.ar && topic.wrong > 0 && topic.total >= 3, JSON.stringify(topic));
+    }
     // Where students are on the journey: Sara has submitted but nothing is approved yet.
     assert.deepEqual(stats.body.funnel, { registered: 1, trackQuiz: 1, levelTest: 1, submitted: 1, approved: 0 });
     assert.equal(stats.body.quiet, 0);
@@ -310,6 +385,10 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
 
     // The supervisor sees the student's plan progress and next task.
     const details = await request(app).get(`/api/admin/students/${list.body.students[0].id}`).set('Authorization', `Bearer ${adminToken}`).expect(200);
+    // The supervisor sees the topics Sara should work on, the same ones Sara sees.
+    const own = await request(app).get('/api/me/level-results/data/review').set('Authorization', `Bearer ${studentToken}`).expect(200);
+    assert.ok(own.body.topics.length > 0);
+    assert.deepEqual(details.body.weakTopics, own.body.topics);
     assert.equal(details.body.plan.stepsDone, 1);
     assert.equal(details.body.plan.stepsTotal, 4);
     assert.ok(details.body.plan.nextTask);
@@ -481,8 +560,8 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     const level = (await request(app).post('/api/tracks/frontend/level-test/submit').set(me).send({ answers }).expect(201)).body.result.level;
     assert.equal(level, 'beginner');
 
-    const plan = (await request(app).get('/api/me/plan').set(me).expect(200)).body.plan;
-    for (const step of plan.steps) await request(app).put(`/api/me/plan/steps/${step.id}`).set(me).send({ done: true }).expect(200);
+    const plan = content.getTrackContent('frontend').plans.beginner;
+    for (const step of plan.steps) await request(app).put(`/api/me/plan/steps/${step.id}`).set(me).send({ done: true, answer: step.check.answer }).expect(200);
     const tasks = content.getTrackContent('frontend').tasks.filter((t) => t.level === 'beginner');
     const ids = [];
     for (const task of tasks) {
@@ -530,6 +609,7 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
       ],
       answer: 'a',
       explain: { ar: 'ul قائمة غير مرتبة.', en: 'ul is an unordered list.' },
+      topic: { level: 'beginner', step: 's1' },
     };
     const missing = await request(app).post('/api/admin/content/frontend/questions').set(admin).send({ ...question, q: { ar: 'سؤال' } }).expect(400);
     assert.deepEqual(missing.body.error.details.fields, ['q.en']);
@@ -539,8 +619,13 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     const row = await query('SELECT correct_option, text_en FROM level_questions WHERE id = $1', ['fe31']);
     assert.deepEqual(row.rows[0], { correct_option: 'a', text_en: 'What does the <ul> tag do?' });
 
-    await request(app).put('/api/admin/content/frontend/questions/fe31').set(admin).send({ ...question, answer: 'b' }).expect(200);
-    assert.equal(content.getTrackContent('frontend').levelTest.find((q) => q.id === 'fe31').answer, 'b');
+    const fe31 = () => content.getTrackContent('frontend').levelTest.find((q) => q.id === 'fe31');
+    assert.deepEqual(fe31().topic, { level: 'beginner', step: 's1' });
+    const noStep = await request(app).put('/api/admin/content/frontend/questions/fe31').set(admin).send({ ...question, topic: { level: 'beginner', step: 's9' } }).expect(400);
+    assert.deepEqual(noStep.body.error.details.fields, ['topic']);
+    await request(app).put('/api/admin/content/frontend/questions/fe31').set(admin).send({ ...question, answer: 'b', topic: null }).expect(200);
+    assert.equal(fe31().answer, 'b');
+    assert.equal(fe31().topic, null);
     await request(app).delete('/api/admin/content/frontend/questions/fe31').set(admin).expect(200);
     assert.equal(content.getTrackContent('frontend').levelTest.length, 30);
 
@@ -563,13 +648,26 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     assert.equal((await request(app).delete(`/api/admin/content/${track}/tasks/${submitted}`).set(admin).expect(409)).body.error.code, 'TASK_IN_USE');
     await request(app).delete('/api/admin/content/frontend/tasks/fe-t7').set(admin).expect(200);
 
-    // Plan steps and resources.
-    await request(app)
-      .put('/api/admin/content/frontend/plans/beginner/steps/s1')
-      .set(admin)
-      .send({ title: { ar: 'HTML أولًا', en: 'HTML first' }, details: { ar: 'العناوين والقوائم.', en: 'Headings and lists.' } })
-      .expect(200);
-    assert.equal(content.getTrackContent('frontend').plans.beginner.steps[0].title.en, 'HTML first');
+    // Plan steps (with their lessons and check question) and resources.
+    const { difficulty: _d, topic: _t, ...check } = question;
+    const step = {
+      hours: 5,
+      title: { ar: 'HTML أولًا', en: 'HTML first' },
+      details: { ar: 'العناوين والقوائم.', en: 'Headings and lists.' },
+      lessons: [{ title: 'MDN: HTML', url: 'https://developer.mozilla.org/en-US/docs/Web/HTML', lang: 'en', type: 'docs' }],
+      check,
+    };
+    const saveStep = (body) => request(app).put('/api/admin/content/frontend/plans/beginner/steps/s1').set(admin).send(body);
+    const badStep = await saveStep({ ...step, hours: -1, lessons: [{ ...step.lessons[0], url: 'mdn' }], check: { ...check, answer: 'z' } }).expect(400);
+    assert.deepEqual(badStep.body.error.details.fields, ['hours', 'lessons.0.url', 'check.answer']);
+    await saveStep(step).expect(200);
+    const firstStep = () => content.getTrackContent('frontend').plans.beginner.steps[0];
+    assert.equal(firstStep().title.en, 'HTML first');
+    assert.equal(firstStep().hours, 5);
+    assert.deepEqual(firstStep().lessons, step.lessons);
+    assert.equal(firstStep().check.answer, 'a');
+    await saveStep({ ...step, lessons: [], check: null }).expect(200);
+    assert.deepEqual([firstStep().lessons, firstStep().check], [[], null], 'a step can go without them');
     await request(app).put('/api/admin/content/frontend/resources').set(admin).send({ resources: [{ title: 'X', url: 'not a url', lang: 'en', type: 'docs' }] }).expect(400);
     await request(app)
       .put('/api/admin/content/frontend/resources')

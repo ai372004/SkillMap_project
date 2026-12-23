@@ -7,6 +7,12 @@ export async function doneKeys(userId) {
   return rows.map((r) => `${r.track_id}:${r.level}:${r.step_id}`);
 }
 
+/** The ticked steps of a track in every level, as "level:stepId". */
+export async function doneInTrack(userId, track) {
+  const { rows } = await query('SELECT level, step_id FROM plan_progress WHERE user_id = $1 AND track_id = $2', [userId, track]);
+  return rows.map((r) => `${r.level}:${r.step_id}`);
+}
+
 /** The ticked steps of one plan, as step ids. */
 export async function doneSteps(userId, track, level) {
   const { rows } = await query('SELECT step_id FROM plan_progress WHERE user_id = $1 AND track_id = $2 AND level = $3', [

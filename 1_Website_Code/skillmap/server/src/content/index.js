@@ -41,6 +41,12 @@ export function findTask(taskId) {
   return null;
 }
 
+/** Every plan step of a track, in the order of the levels: [{ level, step }]. */
+export function planSteps(trackId) {
+  const plans = getTrackContent(trackId)?.plans || {};
+  return Object.entries(plans).flatMap(([level, plan]) => plan.steps.map((step) => ({ level, step })));
+}
+
 function shuffle(list) {
   const copy = [...list];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -61,6 +67,12 @@ export function publicTrackQuiz() {
       options: shuffle(q.options.map(({ id, text }) => ({ id, text }))),
     })),
   };
+}
+
+// A plan step with its check question, without the right answer.
+export function publicStep(step) {
+  if (!step.check) return step;
+  return { ...step, check: { q: step.check.q, options: shuffle(step.check.options) } };
 }
 
 // Level test questions without the correct answers or explanations

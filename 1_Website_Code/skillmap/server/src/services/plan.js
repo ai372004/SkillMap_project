@@ -1,8 +1,107 @@
-// Where a student stands in the plan for their chosen track, shared by the
-// student dashboard and the supervisor's student details.
-import { getTrackContent } from '../content/index.js';
+// The student's plan: the order that suits their level test, where they stand
+// in it (for their dashboard and the supervisor) and when it is finished.
+import { getTrackContent, planSteps } from '../content/index.js';
+import { LEVELS } from './scoring.js';
+
+const levelIndex = (level) => LEVELS.findIndex((l) => l.id === level);
+
+/** Whether a student at `level` also works on `other`: their own level or one below it. */
+export const withinLevel = (other, level) => levelIndex(other) >= 0 && levelIndex(other) <= levelIndex(level);
 
 /**
+ * How a level test attempt went in each topic, where a topic is a plan step:
+ * [{ level, step, wrong, total }]. `review` is the attempt's questions with
+ * { topic, isCorrect, voided }; the ones without a topic are left out, and so
+ * are the ones a supervisor took out of the score.
+ */
+export function topicScores(review) {
+  const scores = new Map();
+  for (const { topic, isCorrect, voided } of review) {
+    if (!topic || voided) continue;
+    const key = `${topic.level}:${topic.step}`;
+    const score = scores.get(key) || { ...topic, wrong: 0, total: 0 };
+    score.total += 1;
+    if (!isCorrect) score.wrong += 1;
+    scores.set(key, score);
+  }
+  return [...scores.values()];
+}
+
+/**
+ * The topics a student got wrong, in the order of the levels and their plans:
+ * [{ level, step, title, wrong, total }].
+ * @param {string} track
+ * @param {Array<{level, step, wrong, total}>} topics   see topicScores
+ */
+export function weakTopics(track, topics) {
+  return planSteps(track)
+    .map(({ level, step }) => {
+      const score = topics.find((t) => t.level === level && t.step === step.id);
+      return score?.wrong ? { level, step: step.id, title: step.title, wrong: score.wrong, total: score.total } : null;
+    })
+    .filter(Boolean);
+}
+
+const HARD_TOPIC_MIN_ANSWERS = 3; // fewer answers say nothing about the group
+
+/**
+ * The topics most students get wrong in the level tests, hardest first, for the
+ * supervisor: [{ track, level, step, title, wrong, total }].
+ * @param {Array<{track, level, step, wrong, total}>} scores   all attempts together
+ */
+export function hardestTopics(scores, limit = 6) {
+  return scores
+    .filter((s) => s.wrong > 0 && s.total >= HARD_TOPIC_MIN_ANSWERS)
+    .sort((a, b) => b.wrong / b.total - a.wrong / a.total || b.total - a.total)
+    .flatMap((s) => {
+      const known = planSteps(s.track).find(({ level, step }) => level === s.level && step.id === s.step);
+      return known ? [{ ...s, title: known.step.title }] : [];
+    })
+    .slice(0, limit);
+}
+
+/**
+ * The plan as this student should follow it. The steps they got questions
+ * wrong about come first and the rest after them, both in the plan's own order
+ * because a step often builds on the one before it. `review` holds the steps of
+ * lower levels they still made mistakes in. Every step has `test`: how its
+ * questions went in the level test, or null when it had none.
+ */
+export function personalPlan(track, level, topics) {
+  const steps = planSteps(track).map(({ level: of, step }) => {
+    const score = topics.find((t) => t.level === of && t.step === step.id);
+    return { ...step, level: of, test: score ? { wrong: score.wrong, total: score.total } : null };
+  });
+  const weak = (step) => step.test?.wrong > 0;
+  const own = steps.filter((s) => s.level === level);
+  return {
+    steps: [...own.filter(weak), ...own.filter((s) => !weak(s))],
+    review: steps.filter((s) => s.level !== level && withinLevel(s.level, level) && weak(s)),
+  };
+}
+
+// How many of the next steps the assistant gets the lesson links of.
+const NEXT_STEPS = 2;
+
+/** The plan and the weak topics as the assistant reads them, in one language. */
+export function planSnapshot({ track, level, topics, done, lang }) {
+  const { steps } = personalPlan(track, level, topics);
+  const next = steps.filter((s) => !done.includes(s.id)).slice(0, NEXT_STEPS);
+  return {
+    plan: {
+      title: getTrackContent(track).plans[level].title[lang],
+      steps: steps.map((s) => ({
+        title: s.title[lang],
+        done: done.includes(s.id),
+        lessons: next.includes(s) ? (s.lessons || []).map(({ title, url }) => ({ title, url })) : [],
+      })),
+    },
+    weakTopics: weakTopics(track, topics).map((t) => ({ title: t.title[lang], wrong: t.wrong, total: t.total })),
+  };
+}
+
+/**
+ * Where a student stands in the plan for their chosen track, in a few numbers.
  * @param {object} user                      needs chosenTrack and planDone
  * @param {Record<string, {level}>} levels   latest level result per track
  * @param {Array<{taskId, track, status}>} submissions

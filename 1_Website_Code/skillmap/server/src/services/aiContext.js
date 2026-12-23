@@ -1,9 +1,10 @@
 // What the assistant is told about the person it helps: their track, level,
-// plan steps and tasks, read from their account in the language they use.
+// plan, weak topics and tasks, read from their account in the language they use.
 import { getTrack, getTrackContent } from '../content/index.js';
 import * as results from '../db/results.js';
 import * as submissions from '../db/submissions.js';
 import * as planProgress from '../db/planProgress.js';
+import { planSnapshot } from './plan.js';
 
 export async function studentSnapshot(user, lang = 'ar') {
   const snapshot = { name: user.name, role: user.role };
@@ -17,12 +18,12 @@ export async function studentSnapshot(user, lang = 'ar') {
   if (!level) return snapshot;
 
   snapshot.level = { level: level.level, percent: level.percent };
-  const plan = content.plans[level.level];
-  const [done, subs] = await Promise.all([planProgress.doneSteps(user.id, trackId, level.level), submissions.forUser(user.id, { track: trackId })]);
-  snapshot.plan = {
-    title: plan.title[lang],
-    steps: plan.steps.map((s) => ({ title: s.title[lang], done: done.includes(s.id) })),
-  };
+  const [done, topics, subs] = await Promise.all([
+    planProgress.doneSteps(user.id, trackId, level.level),
+    results.topicScores(level.id),
+    submissions.forUser(user.id, { track: trackId }),
+  ]);
+  Object.assign(snapshot, planSnapshot({ track: trackId, level: level.level, topics, done, lang }));
   snapshot.tasks = content.tasks
     .filter((t) => t.level === level.level)
     .map((t) => {

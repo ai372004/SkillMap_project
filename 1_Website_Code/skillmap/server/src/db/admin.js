@@ -16,7 +16,7 @@ const countsBy = (rows, key) => Object.fromEntries(rows.map((r) => [r[key], r.n]
 
 /** Everything the overview tab shows, in a handful of queries. */
 export async function overview() {
-  const [students, recommended, chosen, levels, statuses, attempts] = await Promise.all([
+  const [students, recommended, chosen, levels, statuses, attempts, topics] = await Promise.all([
     // How many students reached each station of the journey, to show where they stop.
     query(`
       SELECT count(*)::int AS registered,
@@ -40,6 +40,14 @@ export async function overview() {
     query('SELECT status, count(*)::int AS n FROM submissions GROUP BY status'),
     query(`SELECT (SELECT count(*)::int FROM track_results) AS track_quizzes,
                   (SELECT count(*)::int FROM level_results) AS level_tests`),
+    // All the answers of the level tests, by the plan step their question belongs to.
+    query(`SELECT a.track_id AS track, a.topic_level AS level, a.topic_step AS step,
+                  count(*) FILTER (WHERE NOT a.is_correct)::int AS wrong, count(*)::int AS total
+           FROM level_test_answers a
+           JOIN level_results r ON r.id = a.result_id
+           JOIN users u ON u.id = r.user_id AND u.role = 'student'
+           WHERE a.topic_step IS NOT NULL
+           GROUP BY a.track_id, a.topic_level, a.topic_step`),
   ]);
   return {
     students: students.rows[0],
@@ -49,6 +57,7 @@ export async function overview() {
     statuses: countsBy(statuses.rows, 'status'),
     trackQuizzes: attempts.rows[0].track_quizzes,
     levelTests: attempts.rows[0].level_tests,
+    topics: topics.rows,
   };
 }
 

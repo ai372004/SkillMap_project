@@ -63,7 +63,7 @@
     "tools": [
       "Node.js",
       "Express",
-      "MongoDB",
+      "PostgreSQL",
       "SQL"
     ]
   },

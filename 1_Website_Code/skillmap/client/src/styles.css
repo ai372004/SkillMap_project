@@ -2754,67 +2754,168 @@ html[dir='ltr'] .password input {
   transform: scaleY(-1) rotate(90deg);
 }
 
-.step-check {
-  display: inline-flex;
+.steps-head__progress .steps-head__time {
+  font-size: var(--fs-1);
+  font-weight: 400;
+  color: var(--muted);
+}
+.plan-order {
+  margin: -6px 0 18px;
+}
+.line-steps__item .step-meta,
+.weak-topics li {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-block-start: 10px;
-  padding: 6px 12px 6px 8px;
-  padding-inline: 8px 12px;
+  gap: 4px 12px;
+}
+.line-steps__item .step-meta {
+  margin-block-end: 6px;
+  font-size: var(--fs-1);
+  color: var(--muted);
+}
+
+/* How a step's questions went in the level test. */
+.step-note {
+  padding: 1px 10px;
   border-radius: 999px;
-  border: 1px solid var(--rule);
-  background: var(--surface);
-  font-size: 0.92rem;
+  font-size: var(--fs-1);
   font-weight: 600;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition:
-    border-color 0.15s,
-    background 0.15s;
 }
-.step-check:hover {
-  border-color: var(--rule-strong);
+.step-note--weak {
+  background: var(--warn-bg);
+  color: var(--warn);
 }
-.step-check input {
-  appearance: none;
-  flex: none;
-  display: grid;
-  place-content: center;
-  inline-size: 22px;
-  block-size: 22px;
-  margin: 0;
-  border: 2px solid var(--control);
-  border-radius: 6px;
+.step-note--good {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.step-lessons {
+  margin-block: 12px 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
   background: var(--surface);
+}
+.step-lessons summary {
   cursor: pointer;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
+  font-size: var(--fs-2);
+  font-weight: 600;
 }
-.step-check input::before {
-  content: '';
-  inline-size: 12px;
-  block-size: 12px;
-  background: var(--on-track);
-  clip-path: polygon(14% 44%, 0 59%, 40% 100%, 100% 22%, 86% 8%, 39% 69%);
-  transform: scale(0);
-  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+.step-lessons ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
 }
-.step-check input:checked {
-  background: var(--track);
-  border-color: var(--track);
+.step-lessons li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 8px 0;
+  border-block-start: 1px solid var(--rule);
+  font-size: var(--fs-2);
 }
-.step-check input:checked::before {
-  transform: scale(1);
+.step-lessons a {
+  text-underline-offset: 3px;
 }
-.step-check input:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+.step-lessons__kind {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-1);
 }
-.is-done .step-check {
-  border-color: color-mix(in oklab, var(--track) 45%, var(--surface));
-  background: color-mix(in oklab, var(--track) 8%, var(--surface));
-  color: var(--ink);
+
+/* The question that finishes a step, and what replaces it once it is done. */
+.step-question {
+  margin-block-start: 12px;
+  padding: 16px;
+  border: 1px solid color-mix(in oklab, var(--track) 40%, var(--surface));
+  border-radius: var(--r);
+  background: color-mix(in oklab, var(--track) 5%, var(--surface));
+}
+.step-question fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.step-question legend {
+  margin-block-end: 12px;
+  padding: 0;
+  font-weight: 600;
+}
+.step-question legend:focus {
+  outline: none;
+}
+.step-question .options {
+  gap: 8px;
+}
+.step-question .option {
+  padding: 10px 12px;
+  background: var(--surface);
+  font-size: var(--fs-2);
+}
+.step-question .option.is-chosen {
+  background: color-mix(in srgb, var(--track) 7%, var(--surface));
+}
+.line-steps__item .step-question__wrong {
+  margin-block-start: 12px;
+  font-weight: 600;
+  color: var(--bad);
+}
+.step-question__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 14px;
+}
+.step-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  font-size: var(--fs-2);
+}
+.step-done p {
+  flex: 0 1 auto;
+}
+.step-done p:focus {
+  outline: none;
+}
+.step-done strong {
+  color: var(--ok);
+}
+
+/* Topics from lower levels, before the plan itself. */
+.plan-review {
+  margin-block-end: 28px;
+}
+.plan-review .line-steps {
+  --dot: 34px;
+  margin-block-start: 18px;
+}
+.plan-review .line-steps__dot {
+  border-width: 3px;
+}
+
+.weak-topics {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.weak-topics li {
+  padding: 10px 0;
+  border-block-end: 1px solid var(--rule);
+}
+.weak-topics__title {
+  flex: 1 1 14rem;
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .step-lessons li {
+    flex-direction: column;
+  }
 }
 
 .plan-finished {
@@ -3043,7 +3144,8 @@ html[dir='ltr'] .password input {
 }
 .funnel__row {
   display: grid;
-  grid-template-columns: minmax(150px, 220px) 1fr minmax(130px, auto);
+  /* The number's column has a set width, so every bar is drawn on the same scale. */
+  grid-template-columns: minmax(150px, 220px) 1fr 168px;
   align-items: center;
   gap: 14px;
 }
@@ -3087,6 +3189,18 @@ html[dir='ltr'] .password input {
   border-radius: 50%;
   background: var(--warn);
   vertical-align: middle;
+}
+.funnel__sub {
+  display: block;
+  font-size: var(--fs-1);
+  font-weight: 400;
+  color: var(--muted);
+}
+.funnel__row--topic {
+  grid-template-columns: minmax(180px, 300px) 1fr 210px;
+}
+.funnel__row--topic .funnel__count strong {
+  min-inline-size: 5ch;
 }
 .funnel__note {
   margin: 16px 0 0;
@@ -3148,7 +3262,8 @@ html[dir='ltr'] .password input {
   accent-color: var(--primary);
 }
 @media (max-width: 640px) {
-  .funnel__row {
+  .funnel__row,
+  .funnel__row--topic {
     grid-template-columns: 1fr auto;
     gap: 6px 12px;
   }
@@ -3631,17 +3746,21 @@ html[dir='ltr'] .password input {
   display: grid;
   gap: 0.9rem;
 }
-.editor-form h3 {
+.editor-form h3,
+.editor-form h4 {
   margin: 0;
+}
+.editor-form h4 {
+  margin-block-start: 0.6rem;
+  font-size: 1rem;
+}
+.editor-form .field--short input {
+  inline-size: 8rem;
 }
 .editor-form .field > span {
   display: block;
   margin-block-end: 0.3rem;
   font-weight: 600;
-}
-.editor-form--inline {
-  padding: 0.8rem 0;
-  border-block-end: 1px solid var(--rule);
 }
 .editor-form__actions {
   display: flex;
@@ -3690,6 +3809,13 @@ html[dir='ltr'] .password input {
   align-items: center;
   gap: 0.4rem;
   font-size: 0.9rem;
+}
+.editor-option__right input {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+  accent-color: var(--primary);
 }
 .editor-table td.has-error input {
   border-color: var(--danger, #b42318);

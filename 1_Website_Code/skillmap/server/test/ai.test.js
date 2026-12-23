@@ -36,6 +36,19 @@ describe('level test questions', () => {
     assert.deepEqual(out[0].q, { en: 'Question 1?', ar: 'سؤال 1؟' });
   });
 
+  test('a question is filed under the plan step it is about', () => {
+    const content = getTrackContent('frontend');
+    const topics = [1, 6, 99, 0, undefined].map((topic, i) => ({ ...question(i), topic }));
+    const out = checkQuestions({ questions: topics }, { difficulty: 'easy', count: 5, content });
+    // The topics are the steps of the three plans in order, four steps each.
+    assert.deepEqual(out.map((q) => q.topic), [{ level: 'beginner', step: 's1' }, { level: 'intermediate', step: 's2' }, null, null, null]);
+    const [spread] = spreadAnswers([out[1]]);
+    assert.deepEqual(spread.topic, { level: 'intermediate', step: 's2' });
+
+    const prompt = questionPrompt({ track: getTrack('frontend'), content, difficulty: 'easy', count: 5 });
+    assert.ok(prompt.includes(`6. (Intermediate) ${content.plans.intermediate.steps[1].title.en}`));
+  });
+
   test('incomplete batches are refused', () => {
     const five = () => [1, 2, 3, 4, 5].map((n) => question(n));
     const refuse = (questions) => assert.throws(() => checkQuestions({ questions }, { difficulty: 'easy', count: 5 }), AiError);
@@ -167,7 +180,14 @@ describe('assistant', () => {
         role: 'student',
         track: { id: 'frontend', name: 'Front-end' },
         level: { level: 'intermediate', percent: 64 },
-        plan: { title: 'Plan', steps: [{ title: 'Flexbox', done: true }, { title: 'React', done: false }] },
+        plan: {
+          title: 'Plan',
+          steps: [
+            { title: 'Flexbox', done: true, lessons: [] },
+            { title: 'React', done: false, lessons: [{ title: 'Quick start', url: 'https://react.dev/learn' }] },
+          ],
+        },
+        weakTopics: [{ title: 'React', wrong: 2, total: 3 }],
         tasks: [{ title: 'Landing page', status: 'needs_revision', feedback: 'Add alt text' }],
       },
       '/plan'

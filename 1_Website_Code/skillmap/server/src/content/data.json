@@ -2,7 +2,7 @@
   "track": "data",
   "levelTest": [
     {
-      "id": "da1", "difficulty": "easy",
+      "id": "da1", "difficulty": "easy", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "ما المتوسط الحسابي للأعداد 2، 4، 6، 8؟", "en": "What is the mean of 2, 4, 6, 8?" },
       "options": [
         { "id": "a", "text": { "ar": "4", "en": "4" } },
@@ -14,7 +14,7 @@
       "explain": { "ar": "المجموع 20 مقسومًا على 4 قيم = 5.", "en": "The sum 20 divided by 4 values = 5." }
     },
     {
-      "id": "da2", "difficulty": "easy",
+      "id": "da2", "difficulty": "easy", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "أي مكتبة Python هي الأشهر للتعامل مع الجداول (DataFrames)؟", "en": "Which Python library is best known for working with tables (DataFrames)?" },
       "options": [
         { "id": "a", "text": { "ar": "pandas", "en": "pandas" } },
@@ -26,7 +26,7 @@
       "explain": { "ar": "pandas توفر DataFrame لقراءة البيانات وتنظيفها وتحليلها.", "en": "pandas provides the DataFrame for reading, cleaning and analysing data." }
     },
     {
-      "id": "da3", "difficulty": "easy",
+      "id": "da3", "difficulty": "easy", "topic": { "level": "beginner", "step": "s3" },
       "q": { "ar": "أي رسم بياني هو الأنسب لعرض اتجاه قيمة عبر الزمن؟", "en": "Which chart is best for showing a trend over time?" },
       "options": [
         { "id": "a", "text": { "ar": "الرسم الدائري", "en": "Pie chart" } },
@@ -38,7 +38,7 @@
       "explain": { "ar": "الرسم الخطي يوضح الصعود والهبوط بين النقاط الزمنية المتتالية.", "en": "A line chart shows rises and falls across consecutive points in time." }
     },
     {
-      "id": "da4", "difficulty": "easy",
+      "id": "da4", "difficulty": "easy", "topic": { "level": "beginner", "step": "s2" },
       "q": { "ar": "ما ملف CSV؟", "en": "What is a CSV file?" },
       "options": [
         { "id": "a", "text": { "ar": "صيغة صور مضغوطة تُستخدم في التقارير", "en": "A compressed image format used in reports" } },
@@ -50,7 +50,7 @@
       "explain": { "ar": "CSV صيغة بسيطة يفتحها Excel وتقرؤها pandas بالدالة `read_csv`.", "en": "CSV is a simple format Excel opens and pandas reads with `read_csv`." }
     },
     {
-      "id": "da5", "difficulty": "easy",
+      "id": "da5", "difficulty": "easy", "topic": { "level": "intermediate", "step": "s2" },
       "q": { "ar": "ماذا يفعل الأمر `SELECT` في SQL؟", "en": "What does `SELECT` do in SQL?" },
       "options": [
         { "id": "a", "text": { "ar": "يحذف صفوفًا من جدول", "en": "Deletes rows from a table" } },
@@ -62,7 +62,7 @@
       "explain": { "ar": "مثال: `SELECT name, grade FROM students;`", "en": "Example: `SELECT name, grade FROM students;`" }
     },
     {
-      "id": "da6", "difficulty": "medium",
+      "id": "da6", "difficulty": "medium", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "ما الوسيط (Median) للقيم 1، 2، 3، 10، 20؟", "en": "What is the median of 1, 2, 3, 10, 20?" },
       "options": [
         { "id": "a", "text": { "ar": "7.2", "en": "7.2" } },
@@ -74,7 +74,7 @@
       "explain": { "ar": "الوسيط هو القيمة في المنتصف بعد الترتيب = 3، أما المتوسط فهو 7.2.", "en": "The median is the middle value after sorting = 3; the mean is 7.2." }
     },
     {
-      "id": "da7", "difficulty": "medium",
+      "id": "da7", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "ماذا يعرض `df.isnull().sum()` في pandas؟", "en": "What does `df.isnull().sum()` show in pandas?" },
       "options": [
         { "id": "a", "text": { "ar": "عدد القيم المفقودة في كل عمود", "en": "The number of missing values in each column" } },
@@ -86,7 +86,7 @@
       "explain": { "ar": "isnull تعطي True مكان كل قيمة مفقودة، و sum تعدّها لكل عمود.", "en": "isnull marks each missing value as True, and sum counts them per column." }
     },
     {
-      "id": "da8", "difficulty": "medium",
+      "id": "da8", "difficulty": "medium", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "ما القيمة الشاذة (Outlier)؟", "en": "What is an outlier?" },
       "options": [
         { "id": "a", "text": { "ar": "القيمة الأكثر تكرارًا في البيانات", "en": "The value that appears most often in the data" } },
@@ -98,7 +98,7 @@
       "explain": { "ar": "قد تكون خطأ إدخال أو حالة حقيقية نادرة، ولذلك نفحصها قبل حذفها.", "en": "It may be an entry error or a real rare case, so we check before removing it." }
     },
     {
-      "id": "da9", "difficulty": "medium",
+      "id": "da9", "difficulty": "medium", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "معامل ارتباط قيمته 0.9 بين متغيرين يعني:", "en": "A correlation of 0.9 between two variables means:" },
       "options": [
         { "id": "a", "text": { "ar": "أن أحدهما يسبب الآخر بالتأكيد", "en": "One definitely causes the other" } },
@@ -110,7 +110,7 @@
       "explain": { "ar": "الارتباط لا يعني السببية؛ قد يكون هناك عامل ثالث يؤثر في الاثنين.", "en": "Correlation is not causation; a third factor may affect both." }
     },
     {
-      "id": "da10", "difficulty": "medium",
+      "id": "da10", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s2" },
       "q": { "ar": "في SQL، أي جملة تجمع الصفوف لتطبيق دوال مثل COUNT عليها؟", "en": "In SQL, which clause groups rows so you can apply functions like COUNT?" },
       "options": [
         { "id": "a", "text": { "ar": "ORDER BY", "en": "ORDER BY" } },
@@ -122,7 +122,7 @@
       "explain": { "ar": "مثال: `SELECT city, COUNT(*) FROM students GROUP BY city;`", "en": "Example: `SELECT city, COUNT(*) FROM students GROUP BY city;`" }
     },
     {
-      "id": "da11", "difficulty": "hard",
+      "id": "da11", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s2" },
       "q": { "ar": "ما الفرق بين WHERE و HAVING في SQL؟", "en": "What is the difference between WHERE and HAVING in SQL?" },
       "options": [
         { "id": "a", "text": { "ar": "هما الشيء نفسه، و HAVING اسم أقدم فقط", "en": "They are the same; HAVING is just an older name" } },
@@ -134,7 +134,7 @@
       "explain": { "ar": "مثلًا `HAVING COUNT(*) > 10` لعرض المدن التي فيها أكثر من 10 طلاب.", "en": "For example `HAVING COUNT(*) > 10` shows only cities with more than 10 students." }
     },
     {
-      "id": "da12", "difficulty": "hard",
+      "id": "da12", "difficulty": "hard", "topic": { "level": "advanced", "step": "s2" },
       "q": { "ar": "ما المقصود بالإفراط في التعلم (Overfitting)؟", "en": "What is overfitting?" },
       "options": [
         { "id": "a", "text": { "ar": "النموذج يطابق بيانات التدريب أكثر من اللازم فيفشل مع البيانات الجديدة", "en": "The model fits the training data too closely and fails on new data" } },
@@ -146,7 +146,7 @@
       "explain": { "ar": "علامته: دقة عالية جدًا في التدريب ومنخفضة في الاختبار.", "en": "The sign: very high training accuracy but low test accuracy." }
     },
     {
-      "id": "da13", "difficulty": "hard",
+      "id": "da13", "difficulty": "hard", "topic": { "level": "advanced", "step": "s2" },
       "q": { "ar": "لماذا نقسّم البيانات إلى مجموعة تدريب ومجموعة اختبار؟", "en": "Why split data into training and test sets?" },
       "options": [
         { "id": "a", "text": { "ar": "لتسريع التدريب بإعطاء النموذج بيانات أقل لمعالجتها", "en": "To make training faster by giving the model less data to process" } },
@@ -158,7 +158,7 @@
       "explain": { "ar": "بيانات الاختبار تحاكي الواقع، فتخبرنا كيف سيعمل النموذج بعد نشره.", "en": "Test data mimics the real world, showing how the model will do once deployed." }
     },
     {
-      "id": "da14", "difficulty": "hard",
+      "id": "da14", "difficulty": "hard", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "أي مقياس يتأثر أقل بالقيم المتطرفة؟", "en": "Which measure is least affected by extreme values?" },
       "options": [
         { "id": "a", "text": { "ar": "المتوسط الحسابي", "en": "The mean" } },
@@ -170,7 +170,7 @@
       "explain": { "ar": "الوسيط يعتمد على ترتيب القيم لا على حجمها، لذلك يُستخدم مع الرواتب مثلًا.", "en": "The median depends on order, not size, which is why it is used for things like salaries." }
     },
     {
-      "id": "da15", "difficulty": "hard",
+      "id": "da15", "difficulty": "hard", "topic": { "level": "advanced", "step": "s3" },
       "q": { "ar": "بيانات فيها 95% «لا» و5% «نعم». نموذج يتوقع «لا» دائمًا يحقق دقة 95%. ماذا يوضح ذلك؟", "en": "A dataset is 95% \"No\" and 5% \"Yes\". A model that always predicts \"No\" gets 95% accuracy. What does this show?" },
       "options": [
         { "id": "a", "text": { "ar": "النموذج ممتاز وجاهز للاستخدام", "en": "The model is excellent and ready to use" } },
@@ -182,7 +182,7 @@
       "explain": { "ar": "النموذج لم يكتشف أي حالة «نعم»، فالـ Recall لهذه الفئة = 0. مقاييس Precision و Recall تكشف ذلك، أما الدقة فتخفيه.", "en": "The model never finds a \"Yes\", so recall for that class is 0. Precision and recall show this; accuracy hides it." }
     },
     {
-      "id": "da16", "difficulty": "easy",
+      "id": "da16", "difficulty": "easy", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "ما المنوال (Mode) في مجموعة بيانات؟", "en": "What is the mode of a dataset?" },
       "options": [
         { "id": "a", "text": { "ar": "القيمة الأكثر تكرارًا", "en": "The value that appears most often" } },
@@ -194,7 +194,7 @@
       "explain": { "ar": "في 2، 3، 3، 5 المنوال هو 3.", "en": "In 2, 3, 3, 5 the mode is 3." }
     },
     {
-      "id": "da17", "difficulty": "easy",
+      "id": "da17", "difficulty": "easy", "topic": { "level": "advanced", "step": "s1" },
       "q": { "ar": "أي برنامج يُستخدم لبناء لوحات معلومات تفاعلية من البيانات؟", "en": "Which tool is used to build interactive dashboards from data?" },
       "options": [
         { "id": "a", "text": { "ar": "Photoshop", "en": "Photoshop" } },
@@ -206,7 +206,7 @@
       "explain": { "ar": "Power BI وTableau من أشهر أدوات تصوير البيانات ولوحات المعلومات.", "en": "Power BI and Tableau are among the best-known tools for data visualisation and dashboards." }
     },
     {
-      "id": "da18", "difficulty": "easy",
+      "id": "da18", "difficulty": "easy", "topic": { "level": "beginner", "step": "s2" },
       "q": { "ar": "ما المقصود بتنظيف البيانات (Data Cleaning)؟", "en": "What is data cleaning?" },
       "options": [
         { "id": "a", "text": { "ar": "حذف كل البيانات القديمة", "en": "Deleting all old data" } },
@@ -218,7 +218,7 @@
       "explain": { "ar": "التحليل على بيانات غير نظيفة يعطي نتائج مضللة.", "en": "Analysis on unclean data gives misleading results." }
     },
     {
-      "id": "da19", "difficulty": "easy",
+      "id": "da19", "difficulty": "easy", "topic": { "level": "beginner", "step": "s3" },
       "q": { "ar": "أي نوع رسم مناسب لمقارنة قيم عدة فئات؟", "en": "Which chart suits comparing values across several categories?" },
       "options": [
         { "id": "a", "text": { "ar": "خط زمني", "en": "Line chart" } },
@@ -230,7 +230,7 @@
       "explain": { "ar": "الأعمدة تسهّل مقارنة الأطوال، مثل عدد الطلاب في كل مسار.", "en": "Bars make lengths easy to compare, such as the number of students in each track." }
     },
     {
-      "id": "da20", "difficulty": "easy",
+      "id": "da20", "difficulty": "easy", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "ماذا تفعل df.head() في pandas؟", "en": "What does df.head() do in pandas?" },
       "options": [
         { "id": "a", "text": { "ar": "تحذف أول صف", "en": "Deletes the first row" } },
@@ -242,7 +242,7 @@
       "explain": { "ar": "تُستخدم لإلقاء نظرة سريعة على البيانات بعد تحميلها.", "en": "It is used for a quick look at the data after loading it." }
     },
     {
-      "id": "da21", "difficulty": "medium",
+      "id": "da21", "difficulty": "medium", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "ما الانحراف المعياري (Standard Deviation)؟", "en": "What is the standard deviation?" },
       "options": [
         { "id": "a", "text": { "ar": "مقياس لمدى تشتت القيم حول المتوسط", "en": "A measure of how spread out values are around the mean" } },
@@ -254,7 +254,7 @@
       "explain": { "ar": "انحراف صغير يعني أن القيم قريبة من المتوسط، وكبير يعني أنها متباعدة.", "en": "A small deviation means values are close to the mean; a large one means they are spread out." }
     },
     {
-      "id": "da22", "difficulty": "medium",
+      "id": "da22", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "في pandas، ماذا تفعل df.groupby(\"track\")[\"score\"].mean()؟", "en": "In pandas, what does df.groupby(\"track\")[\"score\"].mean() do?" },
       "options": [
         { "id": "a", "text": { "ar": "تحذف عمود track", "en": "Deletes the track column" } },
@@ -266,7 +266,7 @@
       "explain": { "ar": "groupby تقسم الصفوف إلى مجموعات، ثم تُطبَّق الدالة على كل مجموعة.", "en": "groupby splits rows into groups, then the function is applied to each group." }
     },
     {
-      "id": "da23", "difficulty": "medium",
+      "id": "da23", "difficulty": "medium", "topic": { "level": "beginner", "step": "s3" },
       "q": { "ar": "ما الذي يعرضه المدرج التكراري (Histogram)؟", "en": "What does a histogram show?" },
       "options": [
         { "id": "a", "text": { "ar": "العلاقة بين متغيرين", "en": "The relationship between two variables" } },
@@ -278,7 +278,7 @@
       "explain": { "ar": "يوضح أين تتجمع القيم، وهل التوزيع متماثل أم مائل.", "en": "It shows where values cluster and whether the distribution is symmetric or skewed." }
     },
     {
-      "id": "da24", "difficulty": "medium",
+      "id": "da24", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s2" },
       "q": { "ar": "في SQL، ماذا يعيد COUNT(DISTINCT user_id)؟", "en": "In SQL, what does COUNT(DISTINCT user_id) return?" },
       "options": [
         { "id": "a", "text": { "ar": "مجموع أرقام المستخدمين", "en": "The sum of the user ids" } },
@@ -290,7 +290,7 @@
       "explain": { "ar": "DISTINCT يحذف التكرار قبل العد، فالطالب صاحب عدة محاولات يُعد مرة واحدة.", "en": "DISTINCT removes repeats before counting, so a student with several attempts counts once." }
     },
     {
-      "id": "da25", "difficulty": "medium",
+      "id": "da25", "difficulty": "medium", "topic": { "level": "advanced", "step": "s2" },
       "q": { "ar": "لماذا نوحّد مقياس البيانات (Normalization/Scaling) قبل بعض نماذج التعلم الآلي؟", "en": "Why scale data before some machine learning models?" },
       "options": [
         { "id": "a", "text": { "ar": "حتى لا يطغى متغير ذو أرقام كبيرة على متغير ذي أرقام صغيرة", "en": "So a variable with large numbers doesn't overpower one with small numbers" } },
@@ -302,7 +302,7 @@
       "explain": { "ar": "مثلًا الراتب بالآلاف والعمر بالعشرات، فنضعهما على مقياس متقارب.", "en": "For example, salary is in thousands and age in tens, so we put them on a similar scale." }
     },
     {
-      "id": "da26", "difficulty": "hard",
+      "id": "da26", "difficulty": "hard", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "ما الفرق بين الارتباط (Correlation) والسببية (Causation)؟", "en": "What is the difference between correlation and causation?" },
       "options": [
         { "id": "a", "text": { "ar": "لا فرق بينهما", "en": "There is no difference" } },
@@ -314,7 +314,7 @@
       "explain": { "ar": "قد يكون هناك عامل ثالث يؤثر في الاثنين، ولإثبات السببية نحتاج تجربة مضبوطة.", "en": "A third factor may affect both; proving causation needs a controlled experiment." }
     },
     {
-      "id": "da27", "difficulty": "hard",
+      "id": "da27", "difficulty": "hard", "topic": { "level": "advanced", "step": "s3" },
       "q": { "ar": "ما الدقة (Precision) في نموذج تصنيف؟", "en": "What is precision in a classification model?" },
       "options": [
         { "id": "a", "text": { "ar": "نسبة كل التوقعات الصحيحة من كل البيانات", "en": "The share of all correct predictions out of all data" } },
@@ -326,7 +326,7 @@
       "explain": { "ar": "وتكملها الاستدعاء (Recall): من بين كل «نعم» الحقيقية، كم نسبة ما اكتشفه النموذج.", "en": "Recall complements it: of all the real \"Yes\" cases, the share the model found." }
     },
     {
-      "id": "da28", "difficulty": "hard",
+      "id": "da28", "difficulty": "hard", "topic": { "level": "advanced", "step": "s2" },
       "q": { "ar": "لماذا يُستخدم التحقق المتقاطع (Cross-validation)؟", "en": "Why is cross-validation used?" },
       "options": [
         { "id": "a", "text": { "ar": "لتقييم النموذج على عدة تقسيمات للبيانات فتكون النتيجة أكثر ثباتًا", "en": "To evaluate the model on several splits of the data so the result is more reliable" } },
@@ -338,7 +338,7 @@
       "explain": { "ar": "بدل تقسيم واحد قد يكون محظوظًا، تُقسم البيانات إلى أجزاء ويُختبر النموذج على كل جزء.", "en": "Instead of one split that may be lucky, the data is divided into folds and the model is tested on each." }
     },
     {
-      "id": "da29", "difficulty": "hard",
+      "id": "da29", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s2" },
       "q": { "ar": "في SQL، ما الفرق بين LEFT JOIN وINNER JOIN؟", "en": "In SQL, what is the difference between LEFT JOIN and INNER JOIN?" },
       "options": [
         { "id": "a", "text": { "ar": "لا فرق بينهما", "en": "There is no difference" } },
@@ -350,7 +350,7 @@
       "explain": { "ar": "مثلًا LEFT JOIN يُظهر كل الطلاب حتى من لم يحل أي اختبار، بقيم فارغة لنتائجه.", "en": "For example, LEFT JOIN shows every student, even those with no test yet, with empty results." }
     },
     {
-      "id": "da30", "difficulty": "hard",
+      "id": "da30", "difficulty": "hard", "topic": { "level": "advanced", "step": "s2" },
       "q": { "ar": "ما المقصود بتسريب البيانات (Data Leakage) عند بناء نموذج؟", "en": "What is data leakage when building a model?" },
       "options": [
         { "id": "a", "text": { "ar": "سرقة البيانات من الخادم", "en": "Data being stolen from the server" } },
@@ -385,7 +385,7 @@
       "id": "da-t4", "level": "intermediate",
       "title": { "ar": "10 أسئلة عمل بـ SQL", "en": "Ten business questions in SQL" },
       "description": { "ar": "على قاعدة بيانات تجريبية (مثل Chinook أو Northwind)، اكتب استعلامات تجيب عن 10 أسئلة عمل باستخدام JOIN و GROUP BY و HAVING، مثل: أكثر 5 عملاء إنفاقًا.", "en": "On a sample database (such as Chinook or Northwind), write queries that answer 10 business questions using JOIN, GROUP BY and HAVING, such as the top 5 customers by spend." },
-      "deliverable": { "ar": "رابط ملف .sql على GitHub مع النتائج", "en": "A GitHub link to a .sql file with results" }
+      "deliverable": { "ar": "ملف .sql ترفعه هنا أو رابطه على GitHub، مع النتائج", "en": "A .sql file uploaded here or linked on GitHub, with the results" }
     },
     {
       "id": "da-t5", "level": "advanced",
@@ -405,30 +405,271 @@
       "title": { "ar": "خطة البداية في Data", "en": "Data starter plan" },
       "summary": { "ar": "ابدأ بالإحصاء الأساسي والجداول قبل البرمجة.", "en": "Start with basic statistics and spreadsheets before coding." },
       "steps": [
-        { "id": "s1", "title": { "ar": "الإحصاء الوصفي", "en": "Descriptive statistics" }, "details": { "ar": "المتوسط، الوسيط، المنوال، الانحراف المعياري، والتوزيعات.", "en": "Mean, median, mode, standard deviation and distributions." } },
-        { "id": "s2", "title": { "ar": "Excel أو Google Sheets", "en": "Excel or Google Sheets" }, "details": { "ar": "الدوال الأساسية، الجداول المحورية، والتنظيف. نفّذ المهمة الأولى.", "en": "Core functions, pivot tables and cleaning. Complete task 1." } },
-        { "id": "s3", "title": { "ar": "تصوير البيانات", "en": "Data visualisation" }, "details": { "ar": "متى تستخدم كل نوع رسم، وكيف تكتب عنوانًا يوضح النتيجة. نفّذ المهمة الثانية.", "en": "When to use each chart type and how to write a title that states the finding. Complete task 2." } },
-        { "id": "s4", "title": { "ar": "أساسيات Python", "en": "Python basics" }, "details": { "ar": "المتغيرات، القوائم، القواميس، الحلقات، والدوال.", "en": "Variables, lists, dictionaries, loops and functions." } }
+        {
+          "id": "s1", "hours": 8,
+          "title": { "ar": "الإحصاء الوصفي", "en": "Descriptive statistics" },
+          "details": { "ar": "المتوسط، الوسيط، المنوال، الانحراف المعياري، والتوزيعات.", "en": "Mean, median, mode, standard deviation and distributions." },
+          "lessons": [
+            { "title": "الإحصاء الوصفي لتحليل البيانات بتطبيق عملي", "url": "https://www.youtube.com/watch?v=fU2CvExlOGk", "lang": "ar", "type": "video" },
+            { "title": "Mean, median and mode (Khan Academy)", "url": "https://www.khanacademy.org/math/statistics-probability/summarizing-quantitative-data/mean-median-basics/v/mean-median-and-mode", "lang": "en", "type": "video" },
+            { "title": "Range, variance and standard deviation (Khan Academy)", "url": "https://www.khanacademy.org/math/statistics-probability/summarizing-quantitative-data/variance-standard-deviation-population/v/range-variance-and-standard-deviation-as-measures-of-dispersion", "lang": "en", "type": "video" }
+          ],
+          "check": {
+            "q": { "ar": "تسعة موظفين راتب كل منهم 5,000، والمدير راتبه 100,000. أي رقم يصف الراتب المعتاد؟", "en": "Nine employees earn 5,000 each and the manager earns 100,000. Which number describes the usual salary?" },
+            "options": [
+              { "id": "a", "text": { "ar": "المتوسط: 14,500", "en": "The mean: 14,500" } },
+              { "id": "b", "text": { "ar": "الوسيط: 5,000", "en": "The median: 5,000" } },
+              { "id": "c", "text": { "ar": "أعلى قيمة: 100,000", "en": "The highest value: 100,000" } },
+              { "id": "d", "text": { "ar": "المدى: 95,000", "en": "The range: 95,000" } }
+            ],
+            "answer": "b",
+            "explain": { "ar": "قيمة واحدة كبيرة رفعت المتوسط إلى 14,500 مع أن أحدًا لا يتقاضاه. الوسيط لا يتأثر بها، فيصف أغلب الموظفين.", "en": "One large value lifted the mean to 14,500, which nobody earns. The median is not affected by it, so it describes most employees." }
+          }
+        },
+        {
+          "id": "s2", "hours": 8,
+          "title": { "ar": "Excel أو Google Sheets", "en": "Excel or Google Sheets" },
+          "details": { "ar": "الدوال الأساسية، الجداول المحورية، والتنظيف. نفّذ المهمة الأولى.", "en": "Core functions, pivot tables and cleaning. Complete task 1." },
+          "lessons": [
+            { "title": "أفضل عشر طرق لتنظيف بياناتك (Microsoft)", "url": "https://support.microsoft.com/ar-sa/excel/top-ten-ways-to-clean-your-data", "lang": "ar", "type": "docs" },
+            { "title": "شرح Pivot Table للمبتدئين من الصفر", "url": "https://www.youtube.com/watch?v=LAU1Ptd3mUE", "lang": "ar", "type": "video" },
+            { "title": "Create a PivotTable to analyze worksheet data", "url": "https://support.microsoft.com/en-us/excel/get-started/create-a-pivottable-to-analyze-worksheet-data", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "جدول فيه 5,000 عملية بيع. ما أسرع طريقة لمعرفة إجمالي كل فرع؟", "en": "A sheet has 5,000 sales. What is the quickest way to get the total of each branch?" },
+            "options": [
+              { "id": "a", "text": { "ar": "تلوين صفوف كل فرع بلون مختلف ثم جمعها بالآلة الحاسبة", "en": "Colouring the rows of each branch, then adding them up with a calculator" } },
+              { "id": "b", "text": { "ar": "نسخ كل فرع إلى ملف جديد", "en": "Copying each branch into a new file" } },
+              { "id": "c", "text": { "ar": "ترتيب الصفوف حسب التاريخ", "en": "Sorting the rows by date" } },
+              { "id": "d", "text": { "ar": "جدول محوري: الفروع في الصفوف والمجموع في القيم", "en": "A pivot table: branches in the rows, the sum in the values" } }
+            ],
+            "answer": "d",
+            "explain": { "ar": "الجدول المحوري يجمّع الصفوف ويحسب المجموع أو المتوسط دون معادلات، ويتغير بتغيير مكان الحقل.", "en": "A pivot table groups the rows and works out the sum or the average without formulas, and moving a field changes the view." }
+          }
+        },
+        {
+          "id": "s3", "hours": 6,
+          "title": { "ar": "تصوير البيانات", "en": "Data visualisation" },
+          "details": { "ar": "متى تستخدم كل نوع رسم، وكيف تكتب عنوانًا يوضح النتيجة. نفّذ المهمة الثانية.", "en": "When to use each chart type and how to write a title that states the finding. Complete task 2." },
+          "lessons": [
+            { "title": "اختيار نوع المخطط البياني المناسب في برنامج Excel", "url": "https://academy.hsoub.com/apps/productivity/office/microsoft-excel/اختيار-نوع-المخطط-البياني-المناسب-في-برنامج-excel-r952/", "lang": "ar", "type": "article" },
+            { "title": "From Data to Viz", "url": "https://www.data-to-viz.com/", "lang": "en", "type": "article" },
+            { "title": "A friendly guide to choosing a chart type (Datawrapper)", "url": "https://www.datawrapper.de/blog/chart-types-guide", "lang": "en", "type": "article" }
+          ],
+          "check": {
+            "q": { "ar": "أي عنوان يوضح نتيجة رسم بياني عن المبيعات؟", "en": "Which title states the finding of a sales chart?" },
+            "options": [
+              { "id": "a", "text": { "ar": "المبيعات عبر الإنترنت تجاوزت مبيعات الفروع في مارس", "en": "Online sales passed branch sales in March" } },
+              { "id": "b", "text": { "ar": "رسم بياني للمبيعات الشهرية في كل الفروع خلال عام 2025", "en": "Chart of monthly sales in all branches during 2025" } },
+              { "id": "c", "text": { "ar": "بيانات المبيعات المستخرجة من النظام", "en": "Sales data exported from the system" } },
+              { "id": "d", "text": { "ar": "شكل 1: الإنترنت والفروع", "en": "Figure 1: online and branches" } }
+            ],
+            "answer": "a",
+            "explain": { "ar": "العنوان الجيد يقول ما يجب أن يراه القارئ، فيبحث عنه في الرسم ويجده. العناوين الأخرى تصف الملف لا النتيجة.", "en": "A good title says what the reader should see, so they look for it in the chart and find it. The others describe the file, not the finding." }
+          }
+        },
+        {
+          "id": "s4", "hours": 20,
+          "title": { "ar": "أساسيات Python", "en": "Python basics" },
+          "details": { "ar": "المتغيرات، القوائم، القواميس، الحلقات، والدوال.", "en": "Variables, lists, dictionaries, loops and functions." },
+          "lessons": [
+            { "title": "كورس Mastering Python بالعربي (Elzero)", "url": "https://elzero.org/category/courses/mastering-python/", "lang": "ar", "type": "course" },
+            { "title": "Python (Kaggle Learn)", "url": "https://www.kaggle.com/learn/python", "lang": "en", "type": "course" }
+          ],
+          "check": {
+            "q": { "ar": "`ages = {'Sara': 20, 'Omar': 22}`. كيف تقرأ عمر Omar؟", "en": "`ages = {'Sara': 20, 'Omar': 22}`. How do you read Omar's age?" },
+            "options": [
+              { "id": "a", "text": { "ar": "`ages[1]`", "en": "`ages[1]`" } },
+              { "id": "b", "text": { "ar": "`ages(Omar)`", "en": "`ages(Omar)`" } },
+              { "id": "c", "text": { "ar": "`ages['Omar']`", "en": "`ages['Omar']`" } },
+              { "id": "d", "text": { "ar": "`ages.first()`", "en": "`ages.first()`" } }
+            ],
+            "answer": "c",
+            "explain": { "ar": "القاموس يُقرأ بالمفتاح لا بالترتيب، والمفتاح هنا نص فنكتبه بين علامتي تنصيص.", "en": "A dictionary is read by its key, not by order, and the key here is text, so it goes in quotes." }
+          }
+        }
       ]
     },
     "intermediate": {
       "title": { "ar": "خطة المستوى المتوسط في Data", "en": "Data intermediate plan" },
       "summary": { "ar": "حلّل البيانات بالكود واستخرج نتائج تقنع صاحب القرار.", "en": "Analyse data with code and produce findings that convince decision-makers." },
       "steps": [
-        { "id": "s1", "title": { "ar": "pandas", "en": "pandas" }, "details": { "ar": "القراءة، التصفية، التجميع groupby، الدمج merge، ومعالجة القيم المفقودة. نفّذ المهمة الثالثة.", "en": "Reading, filtering, groupby, merge and missing values. Complete task 3." } },
-        { "id": "s2", "title": { "ar": "SQL", "en": "SQL" }, "details": { "ar": "JOIN و GROUP BY و HAVING والاستعلامات الفرعية. نفّذ المهمة الرابعة.", "en": "JOIN, GROUP BY, HAVING and subqueries. Complete task 4." } },
-        { "id": "s3", "title": { "ar": "الرسوم بالكود", "en": "Charts in code" }, "details": { "ar": "matplotlib و seaborn، مع عناوين ومحاور واضحة.", "en": "matplotlib and seaborn, with clear titles and axes." } },
-        { "id": "s4", "title": { "ar": "عرض النتائج", "en": "Presenting findings" }, "details": { "ar": "اكتب ملخصًا من 5 أسطر لكل تحليل: السؤال، الطريقة، النتيجة، التوصية.", "en": "Write a 5-line summary for each analysis: question, method, finding, recommendation." } }
+        {
+          "id": "s1", "hours": 12,
+          "title": { "ar": "pandas", "en": "pandas" },
+          "details": { "ar": "القراءة، التصفية، التجميع groupby، الدمج merge، ومعالجة القيم المفقودة. نفّذ المهمة الثالثة.", "en": "Reading, filtering, groupby, merge and missing values. Complete task 3." },
+          "lessons": [
+            { "title": "تعلم مكتبة Pandas في بايثون", "url": "https://www.youtube.com/watch?v=Ad9ejj0ZOKQ", "lang": "ar", "type": "video" },
+            { "title": "10 minutes to pandas", "url": "https://pandas.pydata.org/pandas-docs/stable/user_guide/10min.html", "lang": "en", "type": "docs" },
+            { "title": "Pandas (Kaggle Learn)", "url": "https://www.kaggle.com/learn/pandas", "lang": "en", "type": "course" }
+          ],
+          "check": {
+            "q": { "ar": "جدول `students` فيه (id, name)، وجدول `grades` فيه (student_id, score). كيف تضع الاسم بجانب كل درجة؟", "en": "A `students` table has (id, name) and a `grades` table has (student_id, score). How do you put the name next to each score?" },
+            "options": [
+              { "id": "a", "text": { "ar": "`grades.groupby('student_id')['score'].agg(['mean', 'max', 'min'])`", "en": "`grades.groupby('student_id')['score'].agg(['mean', 'max', 'min'])`" } },
+              { "id": "b", "text": { "ar": "`students.dropna()`", "en": "`students.dropna()`" } },
+              { "id": "c", "text": { "ar": "`grades.merge(students, left_on='student_id', right_on='id')`", "en": "`grades.merge(students, left_on='student_id', right_on='id')`" } },
+              { "id": "d", "text": { "ar": "`grades.head(10)`", "en": "`grades.head(10)`" } }
+            ],
+            "answer": "c",
+            "explain": { "ar": "الدالة `merge` تدمج جدولين على عمود مشترك، مثل JOIN في SQL، و `left_on` و `right_on` تحددان اسم العمود في كل جدول.", "en": "`merge` joins two tables on a shared column, like JOIN in SQL; `left_on` and `right_on` name the column in each table." }
+          }
+        },
+        {
+          "id": "s2", "hours": 12,
+          "title": { "ar": "SQL", "en": "SQL" },
+          "details": { "ar": "JOIN و GROUP BY و HAVING والاستعلامات الفرعية. نفّذ المهمة الرابعة.", "en": "JOIN, GROUP BY, HAVING and subqueries. Complete task 4." },
+          "lessons": [
+            { "title": "كيفية استخدام بنى الدمج (Joins) في SQL", "url": "https://academy.hsoub.com/programming/sql/كيفية-استخدام-بنى-الدمج-joins-في-لغة-الاستعلام-البنيوية-sql-r2403/", "lang": "ar", "type": "article" },
+            { "title": "تعلم أساسيات SQL", "url": "https://www.youtube.com/watch?v=N-WPYk417yE", "lang": "ar", "type": "video" },
+            { "title": "SQLBolt: Queries with aggregates", "url": "https://sqlbolt.com/lesson/select_queries_with_aggregates_pt_2", "lang": "en", "type": "course" },
+            { "title": "SQLBolt: Subqueries", "url": "https://sqlbolt.com/topic/subqueries", "lang": "en", "type": "course" }
+          ],
+          "check": {
+            "q": { "ar": "أي استعلام يعرض المنتجات التي سعرها أعلى من المتوسط؟", "en": "Which query lists the products whose price is above the average?" },
+            "options": [
+              { "id": "a", "text": { "ar": "`SELECT name FROM products WHERE price > (SELECT AVG(price) FROM products)`", "en": "`SELECT name FROM products WHERE price > (SELECT AVG(price) FROM products)`" } },
+              { "id": "b", "text": { "ar": "`SELECT name FROM products WHERE price > AVG(price)`", "en": "`SELECT name FROM products WHERE price > AVG(price)`" } },
+              { "id": "c", "text": { "ar": "`SELECT name, AVG(price) FROM products GROUP BY name ORDER BY AVG(price) DESC`", "en": "`SELECT name, AVG(price) FROM products GROUP BY name ORDER BY AVG(price) DESC`" } },
+              { "id": "d", "text": { "ar": "`SELECT name FROM products ORDER BY price DESC`", "en": "`SELECT name FROM products ORDER BY price DESC`" } }
+            ],
+            "answer": "a",
+            "explain": { "ar": "الاستعلام الفرعي يحسب المتوسط أولًا، ثم يقارن به كل صف. أما كتابة `AVG` داخل `WHERE` مباشرة فتعطي خطأ.", "en": "The subquery works out the average first, then each row is compared with it. Writing `AVG` straight inside `WHERE` gives an error." }
+          }
+        },
+        {
+          "id": "s3", "hours": 8,
+          "title": { "ar": "الرسوم بالكود", "en": "Charts in code" },
+          "details": { "ar": "matplotlib و seaborn، مع عناوين ومحاور واضحة.", "en": "matplotlib and seaborn, with clear titles and axes." },
+          "lessons": [
+            { "title": "شرح Matplotlib باحتراف", "url": "https://www.youtube.com/watch?v=KVcKP5zk_IU", "lang": "ar", "type": "video" },
+            { "title": "Matplotlib: Quick start guide", "url": "https://matplotlib.org/stable/users/explain/quick_start.html", "lang": "en", "type": "docs" },
+            { "title": "An introduction to seaborn", "url": "https://seaborn.pydata.org/tutorial/introduction.html", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "في matplotlib، كيف تكتب اسم المحور الرأسي؟", "en": "In matplotlib, how do you label the vertical axis?" },
+            "options": [
+              { "id": "a", "text": { "ar": "`ax.set_title('Sales')`", "en": "`ax.set_title('Sales')`" } },
+              { "id": "b", "text": { "ar": "`ax.set_xlabel('Sales')`", "en": "`ax.set_xlabel('Sales')`" } },
+              { "id": "c", "text": { "ar": "`ax.legend('Sales')`", "en": "`ax.legend('Sales')`" } },
+              { "id": "d", "text": { "ar": "`ax.set_ylabel('Sales')`", "en": "`ax.set_ylabel('Sales')`" } }
+            ],
+            "answer": "d",
+            "explain": { "ar": "الدالة `set_ylabel` للمحور الرأسي و `set_xlabel` للأفقي. والرسم بلا أسماء محاور لا يفهمه إلا من كتب الكود.", "en": "`set_ylabel` is for the vertical axis and `set_xlabel` for the horizontal one. A chart with no axis names makes sense only to the person who wrote the code." }
+          }
+        },
+        {
+          "id": "s4", "hours": 4,
+          "title": { "ar": "عرض النتائج", "en": "Presenting findings" },
+          "details": { "ar": "اكتب ملخصًا من 5 أسطر لكل تحليل: السؤال، الطريقة، النتيجة، التوصية.", "en": "Write a 5-line summary for each analysis: question, method, finding, recommendation." },
+          "lessons": [
+            { "title": "مهارة السرد القصصي للبيانات (Data Storytelling)", "url": "https://www.youtube.com/watch?v=Dp97dJw5-Bo", "lang": "ar", "type": "video" },
+            { "title": "Exploring data is different than explaining data", "url": "https://www.storytellingwithdata.com/blog/2021/8/16/exploring-data-is-different-than-explaining-data", "lang": "en", "type": "article" },
+            { "title": "Lead with the story", "url": "https://www.storytellingwithdata.com/blog/2014/07/lead-with-story", "lang": "en", "type": "article" }
+          ],
+          "check": {
+            "q": { "ar": "أمام المدير دقيقة واحدة لسماع نتيجة تحليلك. بماذا تبدأ؟", "en": "The manager has one minute to hear about your analysis. What do you start with?" },
+            "options": [
+              { "id": "a", "text": { "ar": "بالكود الذي نظفت به البيانات", "en": "The code I used to clean the data" } },
+              { "id": "b", "text": { "ar": "بالنتيجة الأهم وما أقترح فعله", "en": "The main finding and what I suggest doing" } },
+              { "id": "c", "text": { "ar": "بكل الرسوم التي جربتها بالترتيب", "en": "Every chart I tried, in order" } },
+              { "id": "d", "text": { "ar": "بأسماء المكتبات التي استخدمتها", "en": "The names of the libraries I used" } }
+            ],
+            "answer": "b",
+            "explain": { "ar": "صاحب القرار يحتاج أن يعرف ماذا وجدت وماذا يفعل. طريقة العمل تأتي بعد ذلك لمن يسأل عنها.", "en": "A decision-maker needs to know what you found and what to do. How you did it comes later, for those who ask." }
+          }
+        }
       ]
     },
     "advanced": {
       "title": { "ar": "خطة المستوى المتقدم في Data", "en": "Data advanced plan" },
       "summary": { "ar": "ادخل إلى لوحات البيانات وتعلم الآلة بمنهجية صحيحة.", "en": "Move into dashboards and machine learning with a sound method." },
       "steps": [
-        { "id": "s1", "title": { "ar": "لوحات البيانات", "en": "Dashboards" }, "details": { "ar": "Power BI أو Looker Studio أو Streamlit، ومؤشرات الأداء. نفّذ المهمة الخامسة.", "en": "Power BI, Looker Studio or Streamlit, and KPIs. Complete task 5." } },
-        { "id": "s2", "title": { "ar": "تعلم الآلة", "en": "Machine learning" }, "details": { "ar": "الانحدار، التصنيف، تقسيم البيانات، والتحقق المتقاطع. نفّذ المهمة السادسة.", "en": "Regression, classification, train/test splits and cross-validation. Complete task 6." } },
-        { "id": "s3", "title": { "ar": "مقاييس التقييم", "en": "Evaluation metrics" }, "details": { "ar": "Accuracy و Precision و Recall و F1 و RMSE، ومتى تستخدم كل واحد.", "en": "Accuracy, precision, recall, F1 and RMSE, and when to use each." } },
-        { "id": "s4", "title": { "ar": "معرض الأعمال", "en": "Portfolio" }, "details": { "ar": "انشر 3 مشروعات على GitHub و Kaggle، لكل منها README يشرح المشكلة والنتيجة.", "en": "Publish 3 projects on GitHub and Kaggle, each with a README explaining the problem and result." } }
+        {
+          "id": "s1", "hours": 12,
+          "title": { "ar": "لوحات البيانات", "en": "Dashboards" },
+          "details": { "ar": "Power BI أو Looker Studio أو Streamlit، ومؤشرات الأداء. نفّذ المهمة الخامسة.", "en": "Power BI, Looker Studio or Streamlit, and KPIs. Complete task 5." },
+          "lessons": [
+            { "title": "كورس Power BI بالعربي من الصفر إلى الاحتراف", "url": "https://www.youtube.com/playlist?list=PLX7gALGQvxQO7VibyE8dtSZ3nDDM_J3LE", "lang": "ar", "type": "course" },
+            { "title": "Tips for designing a great Power BI dashboard", "url": "https://learn.microsoft.com/en-us/power-bi/create-reports/service-dashboards-design-tips", "lang": "en", "type": "docs" },
+            { "title": "Create an app (Streamlit)", "url": "https://docs.streamlit.io/get-started/tutorials/create-an-app", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "أي مما يلي مؤشر أداء (KPI) مناسب لمتجر إلكتروني؟", "en": "Which of these is a good KPI for an online shop?" },
+            "options": [
+              { "id": "a", "text": { "ar": "نسبة الزوار الذين أكملوا طلبًا هذا الشهر", "en": "The share of visitors who completed an order this month" } },
+              { "id": "b", "text": { "ar": "لون زر الشراء في الصفحة الرئيسية وحجم الخط فيه", "en": "The colour of the buy button on the home page and its font size" } },
+              { "id": "c", "text": { "ar": "اسم قاعدة بيانات المتجر", "en": "The name of the shop's database" } },
+              { "id": "d", "text": { "ar": "عدد صفحات التقرير السنوي", "en": "The number of pages in the yearly report" } }
+            ],
+            "answer": "a",
+            "explain": { "ar": "مؤشر الأداء رقم يقيس هدفًا ويتغير مع الوقت، فيمكنك أن تقرر بناءً عليه. الباقي لا يقول شيئًا عن نجاح المتجر.", "en": "A KPI is a number that measures a goal and changes over time, so you can act on it. The rest say nothing about the shop's success." }
+          }
+        },
+        {
+          "id": "s2", "hours": 20,
+          "title": { "ar": "تعلم الآلة", "en": "Machine learning" },
+          "details": { "ar": "الانحدار، التصنيف، تقسيم البيانات، والتحقق المتقاطع. نفّذ المهمة السادسة.", "en": "Regression, classification, train/test splits and cross-validation. Complete task 6." },
+          "lessons": [
+            { "title": "خطوات تنفيذ مشروع تعلم الآلة في بايثون: الجزء الأول", "url": "https://academy.hsoub.com/programming/artificial-intelligence/خطوات-تنفيذ-مشروع-عن-تعلم-الآلة-في-بايثون-الجزء-الأول-r1357/", "lang": "ar", "type": "article" },
+            { "title": "scikit-learn: Getting Started", "url": "https://scikit-learn.org/stable/getting_started.html", "lang": "en", "type": "docs" },
+            { "title": "Cross-validation (scikit-learn)", "url": "https://scikit-learn.org/stable/modules/cross_validation.html", "lang": "en", "type": "docs" },
+            { "title": "Common pitfalls and recommended practices (scikit-learn)", "url": "https://scikit-learn.org/stable/common_pitfalls.html", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "تريد أن تتوقع سعر شقة بالجنيه. ما نوع المشكلة؟", "en": "You want to predict the price of a flat in pounds. What kind of problem is it?" },
+            "options": [
+              { "id": "a", "text": { "ar": "تصنيف (Classification)، لأن الشقق أنواع", "en": "Classification, because there are types of flats" } },
+              { "id": "b", "text": { "ar": "تجميع (Clustering)، لأن الشقق كثيرة", "en": "Clustering, because there are many flats" } },
+              { "id": "c", "text": { "ar": "انحدار (Regression)، لأن الناتج رقم", "en": "Regression, because the answer is a number" } },
+              { "id": "d", "text": { "ar": "تنظيف بيانات، لأن بعض الأسعار ناقصة", "en": "Data cleaning, because some prices are missing" } }
+            ],
+            "answer": "c",
+            "explain": { "ar": "نحدد النوع من شكل الناتج: رقم متصل يعني انحدارًا، وفئة مثل «نعم/لا» تعني تصنيفًا.", "en": "The form of the answer decides: a continuous number means regression, a category such as yes/no means classification." }
+          }
+        },
+        {
+          "id": "s3", "hours": 6,
+          "title": { "ar": "مقاييس التقييم", "en": "Evaluation metrics" },
+          "details": { "ar": "Accuracy و Precision و Recall و F1 و RMSE، ومتى تستخدم كل واحد.", "en": "Accuracy, precision, recall, F1 and RMSE, and when to use each." },
+          "lessons": [
+            { "title": "شرح Precision و Recall و F1 و Confusion Matrix بالعربي", "url": "https://www.youtube.com/watch?v=582fTjJd1pk", "lang": "ar", "type": "video" },
+            { "title": "Classification: Accuracy, recall, precision (Google)", "url": "https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall", "lang": "en", "type": "docs" },
+            { "title": "Linear regression: Loss (Google)", "url": "https://developers.google.com/machine-learning/crash-course/linear-regression/loss", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "نموذج يكشف مرضًا خطيرًا، وأسوأ خطأ أن يفوته مريض. أي مقياس تراقبه أولًا؟", "en": "A model detects a serious illness, and the worst mistake is to miss a sick person. Which metric do you watch first?" },
+            "options": [
+              { "id": "a", "text": { "ar": "Precision: كم مريضًا حقيقيًّا بين من قال إنهم مرضى", "en": "Precision: how many of those it called sick really were" } },
+              { "id": "b", "text": { "ar": "Recall: كم مريضًا اكتشف النموذج من كل المرضى", "en": "Recall: how many of all the sick people the model found" } },
+              { "id": "c", "text": { "ar": "RMSE: كم تبتعد الأرقام المتوقعة عن الحقيقة", "en": "RMSE: how far the predicted numbers are from the truth" } },
+              { "id": "d", "text": { "ar": "Accuracy: نسبة كل الإجابات الصحيحة", "en": "Accuracy: the share of all right answers" } }
+            ],
+            "answer": "b",
+            "explain": { "ar": "كل مريض يفوت النموذج يقلل الـ Recall. أما الـ Precision فتهمك أكثر عندما يكون الإنذار الخاطئ هو الأسوأ.", "en": "Every sick person the model misses lowers recall. Precision matters more when a false alarm is the worse mistake." }
+          }
+        },
+        {
+          "id": "s4", "hours": 10,
+          "title": { "ar": "معرض الأعمال", "en": "Portfolio" },
+          "details": { "ar": "انشر 3 مشروعات على GitHub و Kaggle، لكل منها README يشرح المشكلة والنتيجة.", "en": "Publish 3 projects on GitHub and Kaggle, each with a README explaining the problem and result." },
+          "lessons": [
+            { "title": "كيفية كتابة ملف README.md احترافي لمشاريع GitHub", "url": "https://www.youtube.com/watch?v=ATVJiw4JrUA", "lang": "ar", "type": "video" },
+            { "title": "Managing your profile README", "url": "https://docs.github.com/en/account-and-profile/how-tos/profile-customization/managing-your-profile-readme", "lang": "en", "type": "docs" },
+            { "title": "Using your GitHub profile to enhance your resume", "url": "https://docs.github.com/en/account-and-profile/tutorials/using-your-github-profile-to-enhance-your-resume", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "ماذا يشرح README مشروع بيانات أولًا؟", "en": "What should a data project's README explain first?" },
+            "options": [
+              { "id": "a", "text": { "ar": "رقم إصدار كل مكتبة استخدمتها", "en": "The version number of every library you used" } },
+              { "id": "b", "text": { "ar": "أطول دالة كتبتها في الـ Notebook وكيف تعمل", "en": "The longest function you wrote in the notebook, and how it works" } },
+              { "id": "c", "text": { "ar": "عدد الساعات التي عملتها", "en": "How many hours you worked" } },
+              { "id": "d", "text": { "ar": "السؤال، ومصدر البيانات، وما وجدته", "en": "The question, the data source, and what you found" } }
+            ],
+            "answer": "d",
+            "explain": { "ar": "من يقرأ المشروع يريد أن يعرف لماذا عملته وما نتيجته. التفاصيل التقنية تأتي بعدها لمن يريد تشغيله.", "en": "A reader wants to know why you did it and what came out. Technical details come after, for those who want to run it." }
+          }
+        }
       ]
     }
   },

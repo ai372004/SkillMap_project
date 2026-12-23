@@ -122,17 +122,13 @@ function toLevelResult(row, byDifficulty) {
 }
 
 // Right answers out of all, per difficulty, worked out from the stored answers
-// (bank questions in level_result_answers, AI questions in ai_questions).
+// (the view level_test_answers: bank questions and AI questions together).
 async function byDifficultyFor(ids) {
   const { rows } = await query(
     `SELECT result_id, difficulty,
             count(*) FILTER (WHERE is_correct)::int AS correct,
             count(*)::int AS total
-     FROM (
-       SELECT result_id, difficulty, is_correct FROM level_result_answers WHERE result_id = ANY($1) AND NOT voided
-       UNION ALL
-       SELECT result_id, difficulty, is_correct FROM ai_questions WHERE result_id = ANY($1) AND NOT voided
-     ) answers
+     FROM level_test_answers WHERE result_id = ANY($1)
      GROUP BY result_id, difficulty
      ORDER BY result_id, ${DIFFICULTY_ORDER}`,
     [ids]
@@ -230,6 +226,19 @@ export async function levelAttempt(userId, track, id) {
   return rows.length ? (await withDifficulty(rows))[0] : null;
 }
 
+/** How an attempt went in each topic: [{ level, step, wrong, total }] (see topicScores in services/plan.js). */
+export async function topicScores(resultId) {
+  const { rows } = await query(
+    `SELECT topic_level AS level, topic_step AS step,
+            count(*) FILTER (WHERE NOT is_correct)::int AS wrong,
+            count(*)::int AS total
+     FROM level_test_answers WHERE result_id = $1 AND topic_step IS NOT NULL
+     GROUP BY topic_level, topic_step`,
+    [resultId]
+  );
+  return rows;
+}
+
 const both = (row, name) => ({ ar: row[`${name}_ar`], en: row[`${name}_en`] });
 
 /**
@@ -237,7 +246,7 @@ const both = (row, name) => ({ ar: row[`${name}_ar`], en: row[`${name}_en`] });
  * ones and the explanations, so the review can be opened again later.
  */
 export async function attemptReview(resultId) {
-  const columns = (q, options) => `q.difficulty, ${q}.text_ar, ${q}.text_en, ${q}.correct_option, ${q}.explain_ar, ${q}.explain_en,
+  const columns = (q, options) => `q.difficulty, q.topic_level, q.topic_step, ${q}.text_ar, ${q}.text_en, ${q}.correct_option, ${q}.explain_ar, ${q}.explain_en,
     (SELECT json_agg(json_build_object('id', o.option_key, 'text', json_build_object('ar', o.text_ar, 'en', o.text_en)) ORDER BY o.position)
      FROM ${options} o WHERE o.question_id = q.id) AS options`;
   const { rows } = await query(
@@ -253,6 +262,8 @@ export async function attemptReview(resultId) {
   return rows.map((r) => ({
     id: r.id,
     difficulty: r.difficulty,
+    // The plan step the question belongs to, or null.
+    topic: r.topic_step ? { level: r.topic_level, step: r.topic_step } : null,
     q: both(r, 'text'),
     options: r.options || [],
     chosen: r.chosen,
@@ -278,11 +289,7 @@ export async function voidAnswer(db, resultId, questionId) {
   const byAi = await db.query(`UPDATE ai_questions SET voided = TRUE WHERE ${wrong} AND id = $2`, [resultId, questionId]);
   if (!inBank.rowCount && !byAi.rowCount) return null;
 
-  const { rows } = await db.query(
-    `SELECT difficulty, is_correct FROM level_result_answers WHERE result_id = $1 AND NOT voided
-     UNION ALL SELECT difficulty, is_correct FROM ai_questions WHERE result_id = $1 AND NOT voided`,
-    [resultId]
-  );
+  const { rows } = await db.query('SELECT difficulty, is_correct FROM level_test_answers WHERE result_id = $1', [resultId]);
   const points = (list) => list.reduce((sum, a) => sum + DIFFICULTY_WEIGHTS[a.difficulty], 0);
   const right = rows.filter((a) => a.is_correct);
   const max = points(rows);

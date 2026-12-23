@@ -6,7 +6,7 @@ import * as results from '../db/results.js';
 import * as submissions from '../db/submissions.js';
 import * as planProgress from '../db/planProgress.js';
 import * as reports from '../db/reports.js';
-import { findTask, getTrack, getTrackContent, isTrack, publicLevelTest } from '../content/index.js';
+import { findTask, getTrack, getTrackContent, isTrack, publicLevelTest, publicStep } from '../content/index.js';
 import { explainTrack, scoreLevelTest, scoreTrackQuiz } from '../services/scoring.js';
 import { nextLevelTest, prepareNextTest, submittedLevelTest } from '../services/levelTest.js';
 import { getAi } from '../services/ai.js';
@@ -16,7 +16,7 @@ import { env } from '../config/env.js';
 import { badRequest, notFound } from '../utils/httpError.js';
 import { parseId } from '../utils/ids.js';
 import { computeBadges } from '../services/badges.js';
-import { certificateStatus, planSummary } from '../services/plan.js';
+import { certificateStatus, personalPlan, planSummary, topicScores, weakTopics, withinLevel } from '../services/plan.js';
 import { createHmac } from 'node:crypto';
 
 const router = Router();
@@ -108,18 +108,18 @@ router.post('/tracks/:track/level-test/submit', async (req, res) => {
 });
 
 // The questions, answers and explanations of the latest attempt (or of the one
-// in ?attempt=), to go through again at any time, with what became of the
-// student's reports.
+// in ?attempt=), to go through again at any time, with the topics that need
+// work and what became of the student's reports.
 router.get('/me/level-results/:track/review', async (req, res) => {
   const { track } = req.params;
   assertTrack(track);
   const latest = await results.latestLevelResult(req.user.id, track);
-  if (!latest) return res.json({ result: null, latest: true, review: [], reports: {} });
+  if (!latest) return res.json({ result: null, latest: true, review: [], topics: [], reports: {} });
   const id = Number(req.query.attempt);
   const chosen = Number.isInteger(id) && id !== latest.id ? await results.levelAttempt(req.user.id, track, id) : null;
   const result = chosen ?? latest;
   const [review, mine] = await Promise.all([results.attemptReview(result.id), reports.questionReportsOf(result.id)]);
-  res.json({ result, latest: !chosen, review, reports: mine });
+  res.json({ result, latest: !chosen, review, topics: weakTopics(track, topicScores(review)), reports: mine });
 });
 
 // "This question is wrong": the supervisor looks at it (see moderation.routes.js).
@@ -236,23 +236,39 @@ async function currentPlan(req) {
   return { track, levelResult, content, plan, done };
 }
 
-// Steps in the plan's own order.
-const inPlanOrder = (plan, done) => plan.steps.map((s) => s.id).filter((id) => done.includes(id));
+// The student's ticks in a track: `done` holds the step ids of their level, in
+// the plan's own order; `reviewDone` the steps of lower levels, as "level:id".
+async function ticksOf(userId, track, level) {
+  const ticked = await planProgress.doneInTrack(userId, track);
+  return {
+    done: getTrackContent(track).plans[level].steps.map((s) => s.id).filter((id) => ticked.includes(`${level}:${id}`)),
+    reviewDone: ticked.filter((key) => !key.startsWith(`${level}:`)),
+  };
+}
 
+// The plan in the order that suits the student: the topics they got wrong in
+// the level test come first, and `review` holds the ones from lower levels.
 router.get('/me/plan', async (req, res) => {
   const current = await currentPlan(req);
   if (current.needs) return res.json({ needs: current.needs, track: current.track ? getTrack(current.track) : null });
-  const { track, levelResult, content, plan, done } = current;
-  const mine = await submissions.forUser(req.user.id, { track });
+  const { track, levelResult, content, plan } = current;
+  const { level } = levelResult;
+  const [mine, topics, ticks] = await Promise.all([
+    submissions.forUser(req.user.id, { track }),
+    results.topicScores(levelResult.id),
+    ticksOf(req.user.id, track, level),
+  ]);
   const byTask = Object.fromEntries(mine.map((s) => [s.taskId, s]));
+  const { steps, review } = personalPlan(track, level, topics);
 
   res.json({
     track: getTrack(track),
-    level: levelResult.level,
+    level,
     levelResult,
-    plan,
-    done: inPlanOrder(plan, done),
-    tasks: content.tasks.map((t) => ({ ...t, recommended: t.level === levelResult.level, submission: byTask[t.id] || null })),
+    plan: { ...plan, steps: steps.map(publicStep) },
+    review: review.map(publicStep),
+    ...ticks,
+    tasks: content.tasks.map((t) => ({ ...t, recommended: t.level === level, submission: byTask[t.id] || null })),
     resources: content.resources,
   });
 });
@@ -276,20 +292,33 @@ router.get('/me/certificate', async (req, res) => {
   res.json({ ...base, name: req.user.name, completedAt, code });
 });
 
-// Ticks a plan step on or off. Saved on the account, so it follows the student
-// to any device; each track and level keeps its own ticks.
+// Ticks a plan step on or off. A step is ticked by answering its check
+// question: the answer is checked here, and a wrong one is only reported (the
+// right one is never sent), so the student goes back to the lessons and tries
+// again. `level` names a lower level when the step comes from the review part.
+// Saved on the account, so it follows the student to any device; each track
+// and level keeps its own ticks.
 router.put('/me/plan/steps/:stepId', async (req, res) => {
-  const { done } = req.body || {};
+  const { done, answer } = req.body || {};
   if (typeof done !== 'boolean') throw badRequest('VALIDATION', 'done must be true or false');
   const current = await currentPlan(req);
   if (current.needs === 'track') throw badRequest('NO_TRACK', 'Take the track quiz or choose a track first');
   if (current.needs === 'level') throw badRequest('NO_LEVEL', 'Take the level test for this track first');
-  const { track, levelResult, plan } = current;
-  if (!plan.steps.some((s) => s.id === req.params.stepId)) throw notFound('UNKNOWN_STEP', 'Unknown plan step');
+  const { track, levelResult, content } = current;
+  const level = String(req.body.level ?? levelResult.level);
+  const step = withinLevel(level, levelResult.level) && content.plans[level].steps.find((s) => s.id === req.params.stepId);
+  if (!step) throw notFound('UNKNOWN_STEP', 'Unknown plan step');
 
-  await planProgress.setStep(req.user.id, track, levelResult.level, req.params.stepId, done);
-  const ticked = await planProgress.doneSteps(req.user.id, track, levelResult.level);
-  res.json({ done: inPlanOrder(plan, ticked) });
+  const ticks = () => ticksOf(req.user.id, track, levelResult.level);
+  const ticked = (await planProgress.doneSteps(req.user.id, track, level)).includes(step.id);
+  if (done && !ticked && step.check) {
+    if (!answer) throw badRequest('CHECK_NEEDED', 'Answer the check question to finish this step');
+    if (answer !== step.check.answer) {
+      return res.json({ correct: false, check: publicStep(step).check, ...(await ticks()) });
+    }
+  }
+  await planProgress.setStep(req.user.id, track, level, step.id, done);
+  res.json({ correct: true, explain: done ? (step.check?.explain ?? null) : null, ...(await ticks()) });
 });
 
 export default router;

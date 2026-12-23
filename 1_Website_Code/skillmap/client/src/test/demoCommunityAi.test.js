@@ -157,7 +157,9 @@ describe('Offline demo: AI with the visitor’s own key', () => {
       .filter(Boolean)
       .map((e) => JSON.parse(e.slice(6)));
     expect(events.map((e) => e.type)).toEqual(['start', 'text', 'text', 'done']);
+    // It knows the student's plan, the lessons of the next steps and their weak topics.
     expect(ai.state.calls[0].system[1].text).toMatch(/Track: /);
+    expect(ai.state.calls[0].system[1].text).toMatch(/ {4}- lesson: .+ <https:\/\/.+>/);
   });
 
   it('writes a new level test with the AI and reviews code', async () => {

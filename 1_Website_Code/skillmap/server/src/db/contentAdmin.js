@@ -1,5 +1,5 @@
 // The supervisor edits the track content (level questions, tasks, plan steps
-// and resources) from the dashboard. Each change is saved in one transaction,
+// with their lessons and check questions, and resources) from the dashboard. Each change is saved in one transaction,
 // then the content is read back into memory so the pages use it at once.
 import { query, transaction } from './pool.js';
 import { loadContentFromDb } from './content.js';
@@ -71,15 +71,17 @@ export async function saveQuestion(track, id, q) {
       id = await nextId(db, 'level_questions', track, /^([a-z]+)(\d+)$/, (p, n) => `${p}${n}`);
       const position = await nextPosition(db, 'level_questions', track);
       await db.query(
-        `INSERT INTO level_questions (id, track_id, position, difficulty, text_ar, text_en, correct_option, explain_ar, explain_en)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [id, track, position, q.difficulty, q.q.ar, q.q.en, q.answer, q.explain.ar, q.explain.en]
+        `INSERT INTO level_questions (id, track_id, position, difficulty, text_ar, text_en, correct_option,
+                                      explain_ar, explain_en, topic_level, topic_step)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [id, track, position, q.difficulty, q.q.ar, q.q.en, q.answer, q.explain.ar, q.explain.en, q.topic?.level, q.topic?.step]
       );
     } else {
       const { rowCount } = await db.query(
-        `UPDATE level_questions SET difficulty = $3, text_ar = $4, text_en = $5, correct_option = $6, explain_ar = $7, explain_en = $8
+        `UPDATE level_questions SET difficulty = $3, text_ar = $4, text_en = $5, correct_option = $6, explain_ar = $7, explain_en = $8,
+                                    topic_level = $9, topic_step = $10
          WHERE id = $1 AND track_id = $2`,
-        [id, track, q.difficulty, q.q.ar, q.q.en, q.answer, q.explain.ar, q.explain.en]
+        [id, track, q.difficulty, q.q.ar, q.q.en, q.answer, q.explain.ar, q.explain.en, q.topic?.level, q.topic?.step]
       );
       if (!rowCount) throw new HttpError(404, 'UNKNOWN_QUESTION', 'Question not found');
     }
@@ -156,14 +158,39 @@ export async function deleteTask(id) {
 
 // ---------- Plan steps and resources ----------
 
+/** Saves a step with its lessons (the whole list, in order) and its check question (null = none). */
 export async function saveStep(track, level, stepId, step) {
+  const key = [track, level, stepId];
   return edit(async (db) => {
     const { rowCount } = await db.query(
-      `UPDATE plan_steps SET title_ar = $4, title_en = $5, details_ar = $6, details_en = $7
+      `UPDATE plan_steps SET title_ar = $4, title_en = $5, details_ar = $6, details_en = $7, hours = $8
        WHERE track_id = $1 AND level = $2 AND step_id = $3`,
-      [track, level, stepId, step.title.ar, step.title.en, step.details.ar, step.details.en]
+      [...key, step.title.ar, step.title.en, step.details.ar, step.details.en, step.hours]
     );
     if (!rowCount) throw new HttpError(404, 'UNKNOWN_STEP', 'Plan step not found');
+
+    for (const table of ['step_lessons', 'step_checks']) {
+      await db.query(`DELETE FROM ${table} WHERE track_id = $1 AND level = $2 AND step_id = $3`, key);
+    }
+    for (const [i, l] of step.lessons.entries()) {
+      await db.query(
+        `INSERT INTO step_lessons (track_id, level, step_id, position, title, url, lang, type) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [...key, i + 1, l.title, l.url, l.lang, l.type]
+      );
+    }
+    const { check } = step;
+    if (!check) return;
+    await db.query(
+      `INSERT INTO step_checks (track_id, level, step_id, text_ar, text_en, correct_option, explain_ar, explain_en)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [...key, check.q.ar, check.q.en, check.answer, check.explain.ar, check.explain.en]
+    );
+    for (const [i, o] of check.options.entries()) {
+      await db.query(
+        `INSERT INTO step_check_options (track_id, level, step_id, option_key, position, text_ar, text_en) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [...key, o.id, i + 1, o.text.ar, o.text.en]
+      );
+    }
   });
 }
 

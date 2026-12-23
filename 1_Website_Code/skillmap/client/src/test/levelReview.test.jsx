@@ -57,6 +57,10 @@ describe('Level test review', () => {
           result: RESULT,
           latest: true,
           review: [question('q1'), question('q2', { voided: true }), question('q3', { chosen: 'b', isCorrect: true })],
+          topics: [
+            { level: 'beginner', step: 's2', title: text('SQL basics'), wrong: 1, total: 2 },
+            { level: 'advanced', step: 's1', title: text('Machine learning'), wrong: 1, total: 1 },
+          ],
           reports: { q2: { status: 'accepted', reply: 'Thank you' } },
         });
       if (u.endsWith('/me/question-reports')) {
@@ -95,6 +99,15 @@ describe('Level test review', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Open the latest result' }));
     expect(await screen.findByText('Question q1')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Retake the test' })).toBeInTheDocument();
+  });
+
+  it('shows the topics to work on, apart from the ones of a higher level', async () => {
+    show('/level-result/data');
+    const topics = await screen.findByRole('region', { name: 'Topics to work on' });
+    expect(topics).toHaveTextContent('SQL basics');
+    expect(topics).toHaveTextContent('Wrong on 1 of its 2 test questions');
+    expect(topics).toHaveTextContent('You will learn these at a higher level: Machine learning.');
+    expect(topics).toHaveTextContent('Your plan starts with these topics');
   });
 
   it('opens the answers again, takes a report and shows what became of it', async () => {

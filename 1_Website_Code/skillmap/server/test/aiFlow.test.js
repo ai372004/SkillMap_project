@@ -13,7 +13,8 @@ if (TEST_DB) process.env.DATABASE_URL = TEST_DB;
 
 const { createApp } = await import('../src/app.js');
 const { query, closePool } = await import('../src/db/pool.js');
-const { prepareDatabase } = await import('../src/db/setup.js');
+const { prepareDatabase, seed } = await import('../src/db/setup.js');
+const { readContentFiles } = await import('../src/content/files.js');
 const { AI_LIMITS, setAi } = await import('../src/services/ai.js');
 const { QUESTIONS_SCHEMA, REVIEW_SCHEMA } = await import('../src/ai/prompts.js');
 const content = await import('../src/content/index.js');
@@ -22,6 +23,9 @@ const { setRepositoryReader } = await import('../src/services/codeReview.js');
 const app = createApp();
 const right = (q) => q.options.find((o) => o.text.en.startsWith('x')).id;
 const wrong = (q) => q.options.find((o) => o.text.en.startsWith('w')).id;
+
+// The topic (a step number in the track's three plans) of each difficulty's questions.
+const TOPICS = { easy: 2, medium: 6, hard: 7 };
 
 // A stand-in for the model. It writes numbered questions whose right answer
 // is always the "x" option, reviews code with a set score, and chats in
@@ -55,6 +59,7 @@ function fakeAi() {
             correct: 1,
             explain_en: 'Because.',
             explain_ar: 'لأن.',
+            topic: TOPICS[difficulty],
           };
         }),
       };
@@ -152,6 +157,13 @@ describe('AI features', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, ()
     const progress = await request(app).get('/api/me/progress').set(auth()).expect(200);
     assert.deepEqual(progress.body.levelResults.frontend.byDifficulty.hard, { correct: 0, total: 5 });
 
+    // All five hard questions were about step 3 of the intermediate plan: it comes first.
+    const plan = await request(app).get('/api/me/plan').set(auth()).expect(200);
+    assert.deepEqual(plan.body.plan.steps.map((s) => s.id), ['s3', 's1', 's2', 's4']);
+    assert.deepEqual(plan.body.plan.steps[0].test, { wrong: 5, total: 5 });
+    assert.deepEqual(plan.body.plan.steps[2].test, { wrong: 0, total: 5 });
+    assert.deepEqual(plan.body.review, []);
+
     // A week later the next attempt is a new test that avoids the old questions.
     await query("UPDATE level_results SET created_at = now() - interval '8 days'");
     const second = await request(app).get('/api/tracks/frontend/level-test').set(auth()).expect(200);
@@ -160,6 +172,22 @@ describe('AI features', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, ()
     assert.ok(second.body.questions.every((q) => !firstIds.has(q.id)));
     assert.match(ai.calls.json.at(-1).prompt, /do not repeat or rephrase them/);
     assert.match(ai.calls.json.at(-1).prompt, /AI \w+ question 1\?/);
+  });
+
+  test('a step that leaves the content takes its topic off the AI questions, which stay', async () => {
+    const files = readContentFiles();
+    const { frontend } = files.byTrack;
+    frontend.plans.intermediate.steps = frontend.plans.intermediate.steps.filter((s) => s.id !== 's3');
+    await assert.rejects(seed(files), /its topic is not a step/, 'a bank question still points to it');
+    for (const q of frontend.levelTest) if (q.topic?.level === 'intermediate' && q.topic.step === 's3') q.topic = null;
+
+    const count = async (where) => (await query(`SELECT count(*)::int AS n FROM ai_questions WHERE ${where}`)).rows[0].n;
+    const before = await count('TRUE');
+    assert.ok((await count("topic_level = 'intermediate' AND topic_step = 's3'")) > 0);
+    await seed(files);
+    assert.equal(await count('topic_step IS NULL'), before / 3, 'only the hard questions lost their topic');
+    assert.equal(await count('TRUE'), before);
+    await seed(); // the files' content again
   });
 
   test('if the AI fails, the attempt uses the question bank', async () => {
@@ -195,6 +223,7 @@ describe('AI features', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, ()
     assert.match(system[1].text, /Track: Front-end/);
     assert.match(system[1].text, /Level: Advanced \(100%/);
     assert.match(system[1].text, /page: \/plan/);
+    assert.match(system[1].text, /- lesson: .+ <https:\/\//);
     assert.deepEqual(messages, [{ role: 'user', content: 'What should I learn next?' }]);
 
     await request(app).post('/api/ai/chat').set(auth()).send({ messages: [{ role: 'assistant', content: 'hi' }] }).expect(400);

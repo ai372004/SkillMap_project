@@ -3,9 +3,10 @@ SET client_min_messages = warning;
 -- skillmap database (PostgreSQL 14 or newer)
 --
 -- Five groups of tables:
---   1. Content: tracks, questions, options, tasks, plans and resources.
---      Filled from the JSON files in src/content by the seed step, so each
---      track team can still edit its own file and see the change on the site.
+--   1. Content: tracks, questions, options, tasks, resources, and the plans
+--      with their steps, lessons and check questions. Filled from the JSON
+--      files in src/content by the seed step, so each track team can still
+--      edit its own file and see the change on the site.
 --   2. Platform data: students, supervisors, quiz and test attempts, task
 --      submissions and plan progress. Written by the app.
 --   3. Community: posts, technologies, likes, comments and uploaded files.
@@ -84,7 +85,8 @@ CREATE TABLE IF NOT EXISTS quiz_option_points (
   FOREIGN KEY (question_id, option_key) REFERENCES quiz_options (question_id, option_key) ON DELETE CASCADE
 );
 
--- Level test: 15 questions per track, 5 easy, 5 medium and 5 hard.
+-- The level test's question bank: 30 questions per track, 10 easy, 10 medium
+-- and 10 hard. An attempt that uses the bank draws 15 of them.
 CREATE TABLE IF NOT EXISTS level_questions (
   id             VARCHAR(20) PRIMARY KEY,              -- fe1, be1, ux1, da1 ...
   track_id       VARCHAR(20) NOT NULL REFERENCES tracks (id) ON DELETE CASCADE,
@@ -143,6 +145,58 @@ CREATE TABLE IF NOT EXISTS plan_steps (
   PRIMARY KEY (track_id, level, step_id),
   FOREIGN KEY (track_id, level) REFERENCES plans (track_id, level) ON DELETE CASCADE
 );
+-- About how many hours the step takes (0 = not said). Added after the first
+-- release, so older databases get the column here.
+ALTER TABLE plan_steps ADD COLUMN IF NOT EXISTS hours SMALLINT NOT NULL DEFAULT 0 CHECK (hours >= 0);
+
+-- The lessons of each step: a few direct links (article, video, docs page...).
+CREATE TABLE IF NOT EXISTS step_lessons (
+  track_id VARCHAR(20) NOT NULL,
+  level    VARCHAR(20) NOT NULL,
+  step_id  VARCHAR(20) NOT NULL,
+  position SMALLINT    NOT NULL,
+  title    TEXT        NOT NULL,
+  url      TEXT        NOT NULL,
+  lang     VARCHAR(2)  NOT NULL CHECK (lang IN ('ar', 'en')),
+  type     VARCHAR(20) NOT NULL,
+  PRIMARY KEY (track_id, level, step_id, position),
+  FOREIGN KEY (track_id, level, step_id) REFERENCES plan_steps (track_id, level, step_id) ON DELETE CASCADE
+);
+
+-- One check question per step: the student answers it to tick the step.
+CREATE TABLE IF NOT EXISTS step_checks (
+  track_id       VARCHAR(20) NOT NULL,
+  level          VARCHAR(20) NOT NULL,
+  step_id        VARCHAR(20) NOT NULL,
+  text_ar        TEXT        NOT NULL,
+  text_en        TEXT        NOT NULL,
+  correct_option VARCHAR(4)  NOT NULL,                 -- never sent to the browser
+  explain_ar     TEXT        NOT NULL,
+  explain_en     TEXT        NOT NULL,
+  PRIMARY KEY (track_id, level, step_id),
+  FOREIGN KEY (track_id, level, step_id) REFERENCES plan_steps (track_id, level, step_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS step_check_options (
+  track_id   VARCHAR(20) NOT NULL,
+  level      VARCHAR(20) NOT NULL,
+  step_id    VARCHAR(20) NOT NULL,
+  option_key VARCHAR(4)  NOT NULL,
+  position   SMALLINT    NOT NULL,
+  text_ar    TEXT        NOT NULL,
+  text_en    TEXT        NOT NULL,
+  PRIMARY KEY (track_id, level, step_id, option_key),
+  FOREIGN KEY (track_id, level, step_id) REFERENCES step_checks (track_id, level, step_id) ON DELETE CASCADE
+);
+
+-- The plan step each bank question belongs to, so a wrong answer points the
+-- student to the lessons that explain it (empty when it belongs to none).
+ALTER TABLE level_questions
+  ADD COLUMN IF NOT EXISTS topic_level VARCHAR(20),
+  ADD COLUMN IF NOT EXISTS topic_step  VARCHAR(20),
+  DROP CONSTRAINT IF EXISTS level_questions_topic_fkey,
+  ADD CONSTRAINT level_questions_topic_fkey
+    FOREIGN KEY (track_id, topic_level, topic_step) REFERENCES plan_steps (track_id, level, step_id);
 
 -- Learning resources for each track (links to docs, courses and videos).
 CREATE TABLE IF NOT EXISTS resources (
@@ -408,6 +462,14 @@ CREATE TABLE IF NOT EXISTS ai_questions (
 CREATE INDEX IF NOT EXISTS ai_questions_result_idx ON ai_questions (result_id) WHERE result_id IS NOT NULL;
 -- See level_result_answers.voided.
 ALTER TABLE ai_questions ADD COLUMN IF NOT EXISTS voided BOOLEAN NOT NULL DEFAULT FALSE;
+-- The plan step the question is about, chosen by the AI from the track's list
+-- (see level_questions.topic_level).
+ALTER TABLE ai_questions
+  ADD COLUMN IF NOT EXISTS topic_level VARCHAR(20),
+  ADD COLUMN IF NOT EXISTS topic_step  VARCHAR(20),
+  DROP CONSTRAINT IF EXISTS ai_questions_topic_fkey,
+  ADD CONSTRAINT ai_questions_topic_fkey
+    FOREIGN KEY (track_id, topic_level, topic_step) REFERENCES plan_steps (track_id, level, step_id);
 
 CREATE TABLE IF NOT EXISTS ai_question_options (
   question_id VARCHAR(20) NOT NULL REFERENCES ai_questions (id) ON DELETE CASCADE,
@@ -529,6 +591,17 @@ CREATE OR REPLACE VIEW latest_level_results AS
 SELECT DISTINCT ON (user_id, track_id) *
 FROM level_results
 ORDER BY user_id, track_id, created_at DESC, id DESC;
+
+-- Every answer that counts in a level test, whichever way its question came
+-- (the bank or the AI), with the plan step the question belongs to.
+CREATE OR REPLACE VIEW level_test_answers AS
+SELECT a.result_id, q.track_id, a.difficulty, a.is_correct, q.topic_level, q.topic_step
+FROM level_result_answers a JOIN level_questions q ON q.id = a.question_id
+WHERE NOT a.voided
+UNION ALL
+SELECT q.result_id, q.track_id, q.difficulty, q.is_correct, q.topic_level, q.topic_step
+FROM ai_questions q
+WHERE q.result_id IS NOT NULL AND NOT q.voided;
 
 -- Keeps updated_at current on every UPDATE.
 CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $$

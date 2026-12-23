@@ -61,6 +61,36 @@ export function TrackChart({ tracks, chosen, recommended }) {
   );
 }
 
+/** The topics students get wrong most in the level tests, as the share of wrong answers. */
+export function HardTopics({ tracks, topics }) {
+  const { t, pick } = useLang();
+  return (
+    <ol className="funnel__list">
+      {topics.map((topic) => {
+        const share = Math.round((topic.wrong / topic.total) * 100);
+        const track = tracks.find((tr) => tr.id === topic.track);
+        return (
+          <li key={`${topic.track}:${topic.level}:${topic.step}`} className="funnel__row funnel__row--topic">
+            <span className="funnel__name">
+              {pick(topic.title)}
+              <span className="funnel__sub">
+                {[pick(track?.name), t(`levels.${topic.level}`)].join(t('common.listSeparator'))}
+              </span>
+            </span>
+            <span className="funnel__bar" aria-hidden="true">
+              <span className="funnel__fill" style={{ inlineSize: `${share}%` }} />
+            </span>
+            <span className="funnel__count">
+              <strong>{t('common.percent', { n: share })}</strong>
+              <span className="funnel__pct">{t('admin.hardTopics.wrong', { n: topic.wrong, total: topic.total })}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 const LEVEL_IDS = ['beginner', 'intermediate', 'advanced'];
 
 /** Each track's students split by their latest level, on one shared scale. */

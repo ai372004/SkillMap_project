@@ -1,14 +1,14 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useAsync } from '../hooks.js';
-import { ErrorState, FormError, Loading } from '../components/States.jsx';
+import { ErrorState, Loading } from '../components/States.jsx';
 import EmptyState from '../components/EmptyState.jsx';
-import { LevelBadge, Rich, StatusPill } from '../components/Bits.jsx';
+import PlanStep, { CheckIcon } from '../components/PlanStep.jsx';
+import { LevelBadge, StatusPill } from '../components/Bits.jsx';
 
-// A small ring that fills as plan steps are ticked off.
+// A small ring that fills as plan steps are finished.
 function ProgressRing({ done, total }) {
   const r = 24;
   const length = 2 * Math.PI * r;
@@ -31,42 +31,44 @@ function ProgressRing({ done, total }) {
   );
 }
 
-function CheckIcon() {
+// The steps of lower levels the student still got questions wrong about.
+function ReviewSteps({ steps, done, onSave }) {
+  const { t } = useLang();
+  const current = steps.find((step) => !done.has(`${step.level}:${step.id}`));
   return (
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
-      <path d="M3.5 8.5l3 3 6-7" />
-    </svg>
+    <section className="panel plan-review" aria-labelledby="plan-review-title">
+      <h2 id="plan-review-title" className="panel__title">
+        {t('plan.reviewTitle')}
+      </h2>
+      <p className="muted">{t('plan.reviewLead')}</p>
+      <ol className="line-steps">
+        {steps.map((step) => (
+          <PlanStep
+            key={`${step.level}:${step.id}`}
+            step={step}
+            marker="↺"
+            showLevel
+            done={done.has(`${step.level}:${step.id}`)}
+            current={step === current}
+            onSave={(...change) => onSave(step, ...change)}
+          />
+        ))}
+      </ol>
+    </section>
   );
 }
 
 export default function Plan() {
-  const { t, pick } = useLang();
+  const { t, tn, pick } = useLang();
   const { user } = useAuth();
   const plan = useAsync(() => api('/me/plan'), [user.chosenTrack]);
-  const [saving, setSaving] = useState({});
-  const [saveError, setSaveError] = useState(null);
 
-  // Ticks a step at once and saves it in the background; if saving fails the
-  // tick is undone and the reason shown. A step can't be toggled again until
-  // its last change is saved, so requests never overtake each other.
-  const toggle = async (stepId, nextDone) => {
-    if (saving[stepId]) return;
-    const apply = (on) =>
-      plan.setData((d) => ({
-        ...d,
-        done: on ? [...new Set([...d.done, stepId])] : d.done.filter((id) => id !== stepId),
-      }));
-    apply(nextDone);
-    setSaveError(null);
-    setSaving((s) => ({ ...s, [stepId]: true }));
-    try {
-      await api(`/me/plan/steps/${stepId}`, { method: 'PUT', body: { done: nextDone } });
-    } catch (err) {
-      apply(!nextDone);
-      setSaveError(err);
-    } finally {
-      setSaving((s) => ({ ...s, [stepId]: false }));
-    }
+  // Finishes a step (with the answer to its check question) or takes that back,
+  // then shows what the server says is done.
+  const save = async (step, done, answer) => {
+    const d = await api(`/me/plan/steps/${step.id}`, { method: 'PUT', body: { done, answer, level: step.level } });
+    plan.setData((p) => ({ ...p, done: d.done, reviewDone: d.reviewDone }));
+    return d;
   };
 
   if (plan.loading) return <Loading />;
@@ -86,11 +88,13 @@ export default function Plan() {
   }
   if (plan.error) return <ErrorState error={plan.error} onRetry={plan.reload} />;
 
-  const { track, level, plan: p, tasks, resources } = plan.data;
+  const { track, level, plan: p, review, tasks, resources } = plan.data;
   const levelTasks = tasks.filter((task) => task.recommended);
-  const done = new Set(plan.data.done || []);
-  const doneCount = p.steps.filter((step) => done.has(step.id)).length;
-  const finished = doneCount === p.steps.length;
+  const done = new Set(plan.data.done);
+  const left = p.steps.filter((step) => !done.has(step.id));
+  const doneCount = p.steps.length - left.length;
+  const hoursLeft = left.reduce((sum, step) => sum + step.hours, 0);
+  const finished = left.length === 0;
   const approvedCount = levelTasks.filter((task) => task.submission?.status === 'approved').length;
   // The server checks the same rule before showing the certificate.
   const earned = finished && approvedCount === levelTasks.length;
@@ -109,47 +113,40 @@ export default function Plan() {
       </header>
 
       <div className="plan-layout">
-        <section aria-labelledby="steps-title">
-          <div className="steps-head">
-            <h2 id="steps-title" className="section__title section__title--sm">
-              {t('plan.steps')}
-            </h2>
-            <div className="steps-head__progress">
-              <ProgressRing done={doneCount} total={p.steps.length} />
-              <p role="status" aria-live="polite">
-                {t('plan.progress', { n: doneCount, total: p.steps.length })}
-              </p>
-            </div>
-          </div>
-          <FormError error={saveError} />
-          <ol className="line-steps">
-            {p.steps.map((step, i) => {
-              const isDone = done.has(step.id);
-              return (
-                <li key={step.id} className={`line-steps__item${isDone ? ' is-done' : ''}`}>
-                  <span className="line-steps__dot" aria-hidden="true">
-                    {isDone ? <CheckIcon /> : i + 1}
-                  </span>
-                  <h3>{pick(step.title)}</h3>
-                  <p>
-                    <Rich text={pick(step.details)} />
+        <div>
+          {review.length > 0 && <ReviewSteps steps={review} done={new Set(plan.data.reviewDone)} onSave={save} />}
+
+          <section aria-labelledby="steps-title">
+            <div className="steps-head">
+              <h2 id="steps-title" className="section__title section__title--sm">
+                {t('plan.steps')}
+              </h2>
+              <div className="steps-head__progress">
+                <ProgressRing done={doneCount} total={p.steps.length} />
+                <div>
+                  <p role="status" aria-live="polite">
+                    {t('plan.progress', { n: doneCount, total: p.steps.length })}
                   </p>
-                  <label className="step-check">
-                    <input
-                      type="checkbox"
-                      checked={isDone}
-                      onChange={(e) => toggle(step.id, e.target.checked)}
-                      aria-busy={saving[step.id] || undefined}
-                    />
-                    <span>
-                      {t('plan.markDone')}
-                      <span className="sr-only">: {pick(step.title)}</span>
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-          </ol>
+                  {hoursLeft > 0 && (
+                    <p className="steps-head__time">{t('plan.timeLeft', { time: tn('plan.hours', hoursLeft) })}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+            {p.steps.some((step) => step.test?.wrong) && <p className="muted plan-order">{t('plan.ordered')}</p>}
+            <ol className="line-steps">
+              {p.steps.map((step, i) => (
+                <PlanStep
+                  key={step.id}
+                  step={step}
+                  marker={i + 1}
+                  done={done.has(step.id)}
+                  current={step === left[0]}
+                  onSave={(...change) => save(step, ...change)}
+                />
+              ))}
+            </ol>
+          </section>
 
           {finished && (
             <div className="plan-finished">
@@ -172,7 +169,7 @@ export default function Plan() {
               </div>
             </div>
           )}
-        </section>
+        </div>
 
         <aside className="plan-side">
           <section className="panel cert-panel" aria-labelledby="cert-title">

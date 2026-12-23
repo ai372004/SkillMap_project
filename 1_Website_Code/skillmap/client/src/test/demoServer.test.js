@@ -1,6 +1,7 @@
 // The offline demo's in-browser API (demo/server.js) must answer like the real server.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { handle, resetDemo } from '../../demo/server.js';
+import { getTrackContent } from '../../demo/content.js';
 import { DEMO_ADMIN, DEMO_STUDENT } from '../../demo/seed.js';
 
 async function call(method, path, { body, token } = {}) {
@@ -68,9 +69,25 @@ describe('Offline demo API', () => {
     expect(locked.status).toBe(429);
     expect(locked.data.error.code).toBe('RETAKE_TOO_SOON');
 
+    // The plan starts from the mistakes in the test, and a step is finished by
+    // answering its check question.
     const plan = await call('GET', '/me/plan', { token });
-    const step = plan.data.plan.steps[0].id;
-    expect((await call('PUT', `/me/plan/steps/${step}`, { token, body: { done: true } })).data.done).toEqual([step]);
+    const [first] = plan.data.plan.steps;
+    expect(first.check.answer).toBeUndefined();
+    const { check } = getTrackContent(track).plans[plan.data.level].steps.find((s) => s.id === first.id);
+    const finish = (answer) => call('PUT', `/me/plan/steps/${first.id}`, { token, body: { done: true, answer } });
+    expect((await finish()).data.error.code).toBe('CHECK_NEEDED');
+    expect((await finish(check.options.find((o) => o.id !== check.answer).id)).data).toMatchObject({
+      correct: false,
+      done: [],
+    });
+    expect((await finish(check.answer)).data).toMatchObject({
+      correct: true,
+      explain: check.explain,
+      done: [first.id],
+    });
+    const review = await call('GET', `/me/level-results/${track}/review`, { token });
+    expect(review.data.topics.length).toBeGreaterThan(0);
 
     const task = plan.data.tasks.find((t) => t.recommended);
     expect(
@@ -84,6 +101,11 @@ describe('Offline demo API', () => {
     // Students can't open supervisor pages; the supervisor sees the new work and can export it.
     expect((await call('GET', '/admin/stats', { token })).status).toBe(403);
     const admin = (await call('POST', '/auth/login', { body: DEMO_ADMIN })).data.token;
+    const { hardTopics } = (await call('GET', '/admin/stats', { token: admin })).data;
+    expect(hardTopics.length).toBeGreaterThan(0);
+    expect(hardTopics[0].wrong / hardTopics[0].total).toBeGreaterThanOrEqual(
+      hardTopics.at(-1).wrong / hardTopics.at(-1).total
+    );
     const pending = await call('GET', '/admin/submissions?status=pending', { token: admin });
     expect(pending.data.submissions.some((s) => s.user.email === 'mona@example.com')).toBe(true);
     const csv = await call('GET', '/admin/export.csv?lang=en', { token: admin });

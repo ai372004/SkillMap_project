@@ -13,6 +13,7 @@ import {
   getTrackContent,
   isTrack,
   publicLevelTest,
+  publicStep,
   publicTrackQuiz,
 } from './content.js';
 import {
@@ -24,7 +25,16 @@ import {
   ScoringError,
 } from '../../server/src/services/scoring.js';
 import { computeBadges } from '../../server/src/services/badges.js';
-import { certificateStatus, planSummary } from '../../server/src/services/plan.js';
+import {
+  certificateStatus,
+  hardestTopics,
+  personalPlan,
+  planSnapshot,
+  planSummary,
+  topicScores,
+  weakTopics,
+  withinLevel,
+} from '../../server/src/services/plan.js';
 import { toCsv } from '../../server/src/utils/csv.js';
 import { writeLevelTest } from '../../server/src/ai/levelTest.js';
 import {
@@ -42,7 +52,7 @@ import { parseGithubUrl, readGithubCode } from '../../server/src/services/github
 import { HttpError, badRequest, conflict, notFound, unauthorized } from '../../server/src/utils/httpError.js';
 import { emptyExtras, seedCommunity, seedDemo } from './seed.js';
 import { demoAi, demoKey, onAiCall, setDemoKey } from './ai.js';
-import { addOversightRoutes, notify } from './oversight.js';
+import { addOversightRoutes, notify, reviewOf } from './oversight.js';
 
 const VARIANT = [import.meta.env.VITE_DEMO_TRACKS, import.meta.env.VITE_DEMO_GUEST && 'guest']
   .filter(Boolean)
@@ -202,9 +212,35 @@ function currentPlan(db, user, query) {
   if (!levelResult) return { needs: 'level', track };
   const content = getTrackContent(track);
   const plan = content.plans[levelResult.level];
-  const prefix = `${track}:${levelResult.level}:`;
-  const done = (user.planDone || []).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
-  return { track, levelResult, content, plan, prefix, done };
+  return { track, levelResult, content, plan, done: doneSteps(user, track, levelResult.level) };
+}
+
+// The ids of the steps a student finished in one plan.
+function doneSteps(user, track, level) {
+  const prefix = `${track}:${level}:`;
+  return (user.planDone || []).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
+}
+
+// The ticks as the plan page gets them: their own level in the plan's order,
+// and the steps of lower levels as "level:id".
+function ticksOf(user, track, level) {
+  const done = doneSteps(user, track, level);
+  return {
+    done: getTrackContent(track)
+      .plans[level].steps.map((s) => s.id)
+      .filter((id) => done.includes(id)),
+    reviewDone: (user.planDone || [])
+      .filter((k) => k.startsWith(`${track}:`) && !k.startsWith(`${track}:${level}:`))
+      .map((k) => k.slice(track.length + 1)),
+  };
+}
+
+// How the latest attempt in a track went in each topic (a topic is a plan step).
+function latestTopics(db, userId, track) {
+  const latest = mine(db.levelResults, userId)
+    .filter((r) => r.track === track)
+    .sort(byNewest('createdAt'))[0];
+  return latest ? topicScores(reviewOf(latest)) : [];
 }
 
 // ---------- routes ----------
@@ -562,13 +598,9 @@ function snapshotFor(db, user, lang) {
   const level = latestLevels(db, user.id)[trackId];
   if (!level) return snapshot;
   snapshot.level = { level: level.level, percent: level.percent };
-  const plan = content.plans[level.level];
-  const prefix = `${trackId}:${level.level}:`;
-  const done = (user.planDone || []).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
-  snapshot.plan = {
-    title: plan.title[lang],
-    steps: plan.steps.map((step) => ({ title: step.title[lang], done: done.includes(step.id) })),
-  };
+  const topics = latestTopics(db, user.id, trackId);
+  const done = doneSteps(user, trackId, level.level);
+  Object.assign(snapshot, planSnapshot({ track: trackId, level: level.level, topics, done, lang }));
   const subs = mine(db.submissions, user.id);
   snapshot.tasks = content.tasks
     .filter((t) => t.level === level.level)
@@ -772,7 +804,8 @@ route(
   ({ db, user, query }) => {
     const current = currentPlan(db, user, query);
     if (current.needs) return { needs: current.needs, track: current.track ? getTrack(current.track) : null };
-    const { track, levelResult, content, plan, done } = current;
+    const { track, levelResult, content, plan } = current;
+    const { steps, review } = personalPlan(track, levelResult.level, latestTopics(db, user.id, track));
     const byTask = Object.fromEntries(
       mine(db.submissions, user.id)
         .filter((s) => s.track === track)
@@ -782,8 +815,9 @@ route(
       track: getTrack(track),
       level: levelResult.level,
       levelResult,
-      plan,
-      done: plan.steps.map((s) => s.id).filter((id) => done.includes(id)),
+      plan: { ...plan, steps: steps.map(publicStep) },
+      review: review.map(publicStep),
+      ...ticksOf(user, track, levelResult.level),
       tasks: content.tasks.map((t) => ({
         ...t,
         recommended: t.level === levelResult.level,
@@ -819,6 +853,7 @@ route(
   'user'
 );
 
+// Same rule as the real server: the right answer to the check question finishes a step.
 route(
   'PUT',
   '/me/plan/steps/:stepId',
@@ -827,13 +862,20 @@ route(
     const current = currentPlan(db, user, query);
     if (current.needs === 'track') throw badRequest('NO_TRACK', 'Take the track quiz or choose a track first');
     if (current.needs === 'level') throw badRequest('NO_LEVEL', 'Take the level test for this track first');
-    const { plan, prefix } = current;
-    if (!plan.steps.some((s) => s.id === params.stepId)) throw notFound('UNKNOWN_STEP', 'Unknown plan step');
-    const key = prefix + params.stepId;
+    const { track, levelResult, content } = current;
+    const level = String(body.level ?? levelResult.level);
+    const step =
+      withinLevel(level, levelResult.level) && content.plans[level].steps.find((s) => s.id === params.stepId);
+    if (!step) throw notFound('UNKNOWN_STEP', 'Unknown plan step');
+    const key = `${track}:${level}:${step.id}`;
+    const ticks = () => ticksOf(user, track, levelResult.level);
+    if (body.done && step.check && !user.planDone?.includes(key)) {
+      if (!body.answer) throw badRequest('CHECK_NEEDED', 'Answer the check question to finish this step');
+      if (body.answer !== step.check.answer) return { correct: false, check: publicStep(step).check, ...ticks() };
+    }
     user.planDone = (user.planDone || []).filter((k) => k !== key);
     if (body.done) user.planDone.push(key);
-    const ids = user.planDone.filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
-    return { done: plan.steps.map((s) => s.id).filter((id) => ids.includes(id)) };
+    return { correct: true, explain: body.done ? (step.check?.explain ?? null) : null, ...ticks() };
   },
   'user'
 );
@@ -1322,6 +1364,13 @@ route(
       recommended,
       chosen,
       levelsByTrack,
+      hardTopics: hardestTopics(
+        TRACK_IDS.flatMap((track) =>
+          topicScores(
+            db.levelResults.filter((r) => r.track === track && ids.has(r.user)).flatMap((r) => reviewOf(r))
+          ).map((score) => ({ track, ...score }))
+        )
+      ),
       submissions: { total: db.submissions.length, ...byStatus },
       funnel: {
         registered: students.length,
@@ -1425,6 +1474,7 @@ route(
       levelResults: levels,
       submissions,
       plan: planSummary(student, latestLevels(db, student.id), submissions),
+      weakTopics: weakTopics(student.chosenTrack, latestTopics(db, student.id, student.chosenTrack)),
     };
   },
   'admin'

@@ -33,6 +33,11 @@ export function findTask(taskId) {
   return null;
 }
 
+export function planSteps(trackId) {
+  const plans = getTrackContent(trackId)?.plans || {};
+  return Object.entries(plans).flatMap(([level, plan]) => plan.steps.map((step) => ({ level, step })));
+}
+
 function shuffle(list) {
   const copy = [...list];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -51,6 +56,11 @@ export function publicTrackQuiz() {
       options: shuffle(q.options.map(({ id, text }) => ({ id, text }))),
     })),
   };
+}
+
+export function publicStep(step) {
+  if (!step.check) return step;
+  return { ...step, check: { q: step.check.q, options: shuffle(step.check.options) } };
 }
 
 export function publicLevelTest(trackId, questions) {

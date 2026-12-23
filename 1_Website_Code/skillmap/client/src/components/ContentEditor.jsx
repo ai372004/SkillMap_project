@@ -6,8 +6,9 @@ import { ErrorState, FormError, Loading } from './States.jsx';
 import { LevelBadge } from './Bits.jsx';
 
 // The supervisor's content editor: level test questions, tasks, plan steps
-// and resources of each track. Every save goes to the database, and the
-// server answers with the track's updated content, shown right away.
+// (with their lessons and check questions) and resources of each track. Every
+// save goes to the database, and the server answers with the track's updated
+// content, shown right away.
 const SECTIONS = ['questions', 'tasks', 'steps', 'resources'];
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
 const LEVEL_IDS = ['beginner', 'intermediate', 'advanced'];
@@ -74,17 +75,176 @@ function FormButtons({ busy, onCancel }) {
   );
 }
 
-// ---------- Level questions ----------
-
-const emptyQuestion = (difficulty = 'easy') => ({
-  difficulty,
+// A question, its four options with the right one marked, and the explanation.
+// `prefix` is what the server puts before the names of fields it refuses.
+const emptyChoices = () => ({
   q: blank(),
   options: OPTION_KEYS.map((id) => ({ id, text: blank() })),
   answer: 'a',
   explain: blank(),
 });
 
-function QuestionForm({ track, question, onSaved, onCancel }) {
+function Choices({ value, onChange, errors, prefix = '' }) {
+  const { t } = useLang();
+  const set = (patch) => onChange({ ...value, ...patch });
+  return (
+    <>
+      <Pair
+        label={t('admin.content.question')}
+        name={`${prefix}q`}
+        value={value.q}
+        onChange={(q) => set({ q })}
+        area
+        errors={errors}
+      />
+      {value.options.map((o, i) => (
+        <div key={o.id} className="editor-option">
+          <label className="editor-option__right">
+            <input type="radio" name="answer" checked={value.answer === o.id} onChange={() => set({ answer: o.id })} />
+            {t('admin.content.correct')}
+          </label>
+          <Pair
+            label={t('admin.content.option', { key: o.id.toUpperCase() })}
+            name={`${prefix}options.${o.id}`}
+            value={o.text}
+            onChange={(text) => set({ options: value.options.map((x, j) => (j === i ? { ...x, text } : x)) })}
+            errors={errors}
+          />
+        </div>
+      ))}
+      <Pair
+        label={t('admin.content.explain')}
+        name={`${prefix}explain`}
+        value={value.explain}
+        onChange={(explain) => set({ explain })}
+        area
+        errors={errors}
+      />
+    </>
+  );
+}
+
+// An ordered list of links (resources, or the lessons of a step) as a table.
+function Links({ name, rows, types, onChange, addLabel, errors }) {
+  const { t } = useLang();
+  const set = (i, patch) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const bad = (i, f) => errors.includes(`${name}.${i}.${f}`);
+  return (
+    <>
+      <div className="table-wrap">
+        <table className="table editor-table">
+          <thead>
+            <tr>
+              <th scope="col">{t('admin.content.resTitle')}</th>
+              <th scope="col">{t('admin.content.resUrl')}</th>
+              <th scope="col">{t('admin.content.resLang')}</th>
+              <th scope="col">{t('admin.content.resType')}</th>
+              <th scope="col">
+                <span className="sr-only">{t('admin.content.delete')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i}>
+                <td className={bad(i, 'title') ? 'has-error' : ''}>
+                  <input
+                    aria-label={t('admin.content.resTitle')}
+                    value={r.title}
+                    onChange={(e) => set(i, { title: e.target.value })}
+                  />
+                </td>
+                <td className={bad(i, 'url') ? 'has-error' : ''}>
+                  <input
+                    dir="ltr"
+                    aria-label={t('admin.content.resUrl')}
+                    value={r.url}
+                    onChange={(e) => set(i, { url: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <select
+                    aria-label={t('admin.content.resLang')}
+                    value={r.lang}
+                    onChange={(e) => set(i, { lang: e.target.value })}
+                  >
+                    <option value="ar">{t('admin.content.lang.ar')}</option>
+                    <option value="en">{t('admin.content.lang.en')}</option>
+                  </select>
+                </td>
+                <td>
+                  <select
+                    aria-label={t('admin.content.resType')}
+                    value={r.type}
+                    onChange={(e) => set(i, { type: e.target.value })}
+                  >
+                    {types.map((type) => (
+                      <option key={type} value={type}>
+                        {t(`common.linkTypes.${type}`)}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--small"
+                    onClick={() => onChange(rows.filter((_, j) => j !== i))}
+                  >
+                    {t('admin.content.delete')}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <button
+          type="button"
+          className="btn btn--ghost btn--small"
+          onClick={() => onChange([...rows, { title: '', url: 'https://', lang: 'en', type: types[0] }])}
+        >
+          {addLabel}
+        </button>
+      </div>
+    </>
+  );
+}
+
+// ---------- Level questions ----------
+
+const emptyQuestion = () => ({ difficulty: 'easy', topic: null, ...emptyChoices() });
+
+// The plan step a question belongs to. In the list its value is "level:step".
+function TopicSelect({ plans, value, onChange }) {
+  const { t, pick } = useLang();
+  return (
+    <label className="field">
+      <span>{t('admin.content.topic')}</span>
+      <select
+        value={value ? `${value.level}:${value.step}` : ''}
+        onChange={(e) => {
+          const [level, step] = e.target.value.split(':');
+          onChange(step ? { level, step } : null);
+        }}
+      >
+        <option value="">{t('admin.content.noTopic')}</option>
+        {LEVEL_IDS.map((level) => (
+          <optgroup key={level} label={t(`levels.${level}`)}>
+            {plans[level]?.steps.map((step) => (
+              <option key={step.id} value={`${level}:${step.id}`}>
+                {pick(step.title)}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function QuestionForm({ track, plans, question, onSaved, onCancel }) {
   const { t } = useLang();
   const [form, setForm] = useState(() => (question ? structuredClone(question) : emptyQuestion()));
   const save = useSave(onSaved);
@@ -107,37 +267,8 @@ function QuestionForm({ track, question, onSaved, onCancel }) {
           ))}
         </select>
       </label>
-      <Pair
-        label={t('admin.content.question')}
-        name="q"
-        value={form.q}
-        onChange={(q) => set({ q })}
-        area
-        errors={save.fields}
-      />
-      {form.options.map((o, i) => (
-        <div key={o.id} className="editor-option">
-          <label className="editor-option__right">
-            <input type="radio" name="answer" checked={form.answer === o.id} onChange={() => set({ answer: o.id })} />
-            {t('admin.content.correct')}
-          </label>
-          <Pair
-            label={t('admin.content.option', { key: o.id.toUpperCase() })}
-            name={`options.${o.id}`}
-            value={o.text}
-            onChange={(text) => set({ options: form.options.map((x, j) => (j === i ? { ...x, text } : x)) })}
-            errors={save.fields}
-          />
-        </div>
-      ))}
-      <Pair
-        label={t('admin.content.explain')}
-        name="explain"
-        value={form.explain}
-        onChange={(explain) => set({ explain })}
-        area
-        errors={save.fields}
-      />
+      <TopicSelect plans={plans} value={form.topic} onChange={(topic) => set({ topic })} />
+      <Choices value={form} onChange={setForm} errors={save.fields} />
       <FormError error={save.error} />
       <FormButtons busy={save.busy} onCancel={onCancel} />
     </form>
@@ -157,6 +288,7 @@ function Questions({ data, onSaved }) {
     return (
       <QuestionForm
         track={data.track.id}
+        plans={data.plans}
         question={editing === 'new' ? null : editing}
         onSaved={onSaved}
         onCancel={() => setEditing(null)}
@@ -351,31 +483,65 @@ function Tasks({ data, onSaved }) {
 
 // ---------- Plan steps ----------
 
-function StepForm({ track, level, step, onSaved, onCancel }) {
-  const { t } = useLang();
-  const [form, setForm] = useState(() => ({ title: { ...step.title }, details: { ...step.details } }));
+function StepForm({ track, level, step, types, onSaved, onCancel }) {
+  const { t, pick } = useLang();
+  const [form, setForm] = useState(() => structuredClone(step));
   const save = useSave(onSaved);
+  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const submit = async (e) => {
     e.preventDefault();
     if (await save.run(`/admin/content/${track}/plans/${level}/steps/${step.id}`, 'PUT', form)) onCancel();
   };
   return (
-    <form className="editor-form editor-form--inline" onSubmit={submit} noValidate>
+    <form className="editor-form" onSubmit={submit} noValidate>
+      <h3>{t('admin.content.editStep', { title: pick(step.title) })}</h3>
       <Pair
         label={t('admin.content.title')}
         name="title"
         value={form.title}
-        onChange={(title) => setForm((f) => ({ ...f, title }))}
+        onChange={(title) => set({ title })}
         errors={save.fields}
       />
       <Pair
         label={t('admin.content.details')}
         name="details"
         value={form.details}
-        onChange={(details) => setForm((f) => ({ ...f, details }))}
+        onChange={(details) => set({ details })}
         area
         errors={save.fields}
       />
+      <label className={`field field--short${save.fields.includes('hours') ? ' has-error' : ''}`}>
+        <span>{t('admin.content.hours')}</span>
+        <input
+          type="number"
+          min="0"
+          max="200"
+          value={form.hours}
+          aria-invalid={save.fields.includes('hours')}
+          onChange={(e) => set({ hours: e.target.value })}
+        />
+      </label>
+      <h4>{t('admin.content.lessons')}</h4>
+      <Links
+        name="lessons"
+        rows={form.lessons}
+        types={types}
+        onChange={(lessons) => set({ lessons })}
+        addLabel={t('admin.content.addLesson')}
+        errors={save.fields}
+      />
+      <h4>{t('admin.content.checkQuestion')}</h4>
+      <label className="editor-option__right">
+        <input
+          type="checkbox"
+          checked={!!form.check}
+          onChange={(e) => set({ check: e.target.checked ? (step.check ?? emptyChoices()) : null })}
+        />
+        {t('admin.content.hasCheck')}
+      </label>
+      {form.check && (
+        <Choices value={form.check} onChange={(check) => set({ check })} errors={save.fields} prefix="check." />
+      )}
       <FormError error={save.error} />
       <FormButtons busy={save.busy} onCancel={onCancel} />
     </form>
@@ -383,8 +549,20 @@ function StepForm({ track, level, step, onSaved, onCancel }) {
 }
 
 function Steps({ data, onSaved }) {
-  const { t, pick } = useLang();
-  const [editing, setEditing] = useState(null); // "level:stepId"
+  const { t, tn, pick } = useLang();
+  const [editing, setEditing] = useState(null); // { level, step }
+  if (editing) {
+    return (
+      <StepForm
+        track={data.track.id}
+        level={editing.level}
+        step={editing.step}
+        types={data.resourceTypes}
+        onSaved={onSaved}
+        onCancel={() => setEditing(null)}
+      />
+    );
+  }
   return (
     <>
       <p className="muted">{t('admin.content.stepsLead')}</p>
@@ -394,37 +572,29 @@ function Steps({ data, onSaved }) {
             <LevelBadge level={level} /> {pick(data.plans[level].title)}
           </h3>
           <ol className="editor-list">
-            {data.plans[level].steps.map((step) =>
-              editing === `${level}:${step.id}` ? (
-                <li key={step.id}>
-                  <StepForm
-                    track={data.track.id}
-                    level={level}
-                    step={step}
-                    onSaved={onSaved}
-                    onCancel={() => setEditing(null)}
-                  />
-                </li>
-              ) : (
-                <li key={step.id} className="editor-row">
-                  <div className="editor-row__main">
-                    <p>
-                      <strong>{pick(step.title)}</strong>
-                    </p>
-                    <p className="muted">{pick(step.details)}</p>
-                  </div>
-                  <div className="editor-row__actions">
-                    <button
-                      type="button"
-                      className="btn btn--ghost btn--small"
-                      onClick={() => setEditing(`${level}:${step.id}`)}
-                    >
-                      {t('admin.content.edit')}
-                    </button>
-                  </div>
-                </li>
-              )
-            )}
+            {data.plans[level].steps.map((step) => (
+              <li key={step.id} className="editor-row">
+                <div className="editor-row__main">
+                  <p>
+                    <strong>{pick(step.title)}</strong>
+                  </p>
+                  <p className="muted">{pick(step.details)}</p>
+                  {step.hours > 0 && <span className="muted">{tn('plan.hours', step.hours)}</span>}
+                  <span className="muted">{t('admin.content.lessonsCount', { n: step.lessons.length })}</span>
+                  {!step.check && <span className="quiet-chip">{t('admin.content.noCheck')}</span>}
+                </div>
+                <div className="editor-row__actions">
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--small"
+                    onClick={() => setEditing({ level, step })}
+                  >
+                    {t('admin.content.edit')}
+                    <span className="sr-only">: {pick(step.title)}</span>
+                  </button>
+                </div>
+              </li>
+            ))}
           </ol>
         </section>
       ))}
@@ -442,11 +612,6 @@ function Resources({ data, onSaved }) {
     onSaved(res);
     setSaved(true);
   });
-  const set = (i, patch) => {
-    setSaved(false);
-    setRows((list) => list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  };
-  const bad = (i, f) => save.fields.includes(`resources.${i}.${f}`);
   return (
     <form
       onSubmit={(e) => {
@@ -456,85 +621,18 @@ function Resources({ data, onSaved }) {
       noValidate
     >
       <p className="muted">{t('admin.content.resourcesLead')}</p>
-      <div className="table-wrap">
-        <table className="table editor-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('admin.content.resTitle')}</th>
-              <th scope="col">{t('admin.content.resUrl')}</th>
-              <th scope="col">{t('admin.content.resLang')}</th>
-              <th scope="col">{t('admin.content.resType')}</th>
-              <th scope="col">
-                <span className="sr-only">{t('admin.content.delete')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i}>
-                <td className={bad(i, 'title') ? 'has-error' : ''}>
-                  <input
-                    aria-label={t('admin.content.resTitle')}
-                    value={r.title}
-                    onChange={(e) => set(i, { title: e.target.value })}
-                  />
-                </td>
-                <td className={bad(i, 'url') ? 'has-error' : ''}>
-                  <input
-                    dir="ltr"
-                    aria-label={t('admin.content.resUrl')}
-                    value={r.url}
-                    onChange={(e) => set(i, { url: e.target.value })}
-                  />
-                </td>
-                <td>
-                  <select
-                    aria-label={t('admin.content.resLang')}
-                    value={r.lang}
-                    onChange={(e) => set(i, { lang: e.target.value })}
-                  >
-                    <option value="ar">{t('admin.content.lang.ar')}</option>
-                    <option value="en">{t('admin.content.lang.en')}</option>
-                  </select>
-                </td>
-                <td>
-                  <select
-                    aria-label={t('admin.content.resType')}
-                    value={r.type}
-                    onChange={(e) => set(i, { type: e.target.value })}
-                  >
-                    {data.resourceTypes.map((type) => (
-                      <option key={type} value={type}>
-                        {t(`admin.content.types.${type}`)}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--small"
-                    onClick={() => {
-                      setSaved(false);
-                      setRows((list) => list.filter((_, j) => j !== i));
-                    }}
-                  >
-                    {t('admin.content.delete')}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Links
+        name="resources"
+        rows={rows}
+        types={data.resourceTypes}
+        onChange={(list) => {
+          setSaved(false);
+          setRows(list);
+        }}
+        addLabel={t('admin.content.addResource')}
+        errors={save.fields}
+      />
       <div className="editor-form__actions">
-        <button
-          type="button"
-          className="btn btn--ghost btn--small"
-          onClick={() => setRows((list) => [...list, { title: '', url: 'https://', lang: 'en', type: 'docs' }])}
-        >
-          {t('admin.content.addResource')}
-        </button>
         <button type="submit" className="btn btn--primary btn--small" disabled={save.busy}>
           {t('admin.content.saveResources')}
         </button>

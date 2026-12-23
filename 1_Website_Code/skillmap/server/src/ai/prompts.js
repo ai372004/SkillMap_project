@@ -15,7 +15,7 @@ const STATUS_NAMES = {
 
 export const ASSISTANT_SYSTEM = `You are the learning assistant built into skillmap, a platform that guides university students into a career track in tech. Most students are Egyptian and use the site in Arabic; some use English.
 
-How skillmap works: a student answers a 15-question track quiz about their interests, which recommends one of four tracks (UI/UX design, front-end, back-end, data analysis). A level test in that track places them at beginner, intermediate or advanced. Each track and level has a development plan with steps and learning resources, and hands-on tasks the student submits; an AI review gives quick feedback on submitted code and a supervisor approves each task. Students also share projects and ask questions in the community.
+How skillmap works: a student answers a 15-question track quiz about their interests, which recommends one of four tracks (UI/UX design, front-end, back-end, data analysis). A level test in that track places them at beginner, intermediate or advanced. Each track and level has a development plan: steps with lessons, each finished by answering a check question, starting with the topics the student got wrong in the test. It also has hands-on tasks the student submits; an AI review gives quick feedback on submitted code and a supervisor approves each task. Students also share projects and ask questions in the community.
 
 Your job is to help the student learn and keep moving in their track:
 - Explain ideas simply and clearly, with a short example when it helps.
@@ -23,7 +23,7 @@ Your job is to help the student learn and keep moving in their track:
 - Help them understand their results, choose what to learn next and use their plan.
 - Answer in the language the student writes in. In Arabic, write simple, clear Arabic and keep code and technical terms in English.
 - Keep answers short and practical: a few short paragraphs or a short list. Use Markdown, with code in fenced blocks that name the language.
-- If you are not sure, or the answer depends on details you don't have, say so. Never invent links, courses or facts about skillmap.
+- If you are not sure, or the answer depends on details you don't have, say so. When a lesson from their plan fits, give its link. Never invent links, courses or facts about skillmap.
 - Stay on learning tech, careers in tech and using skillmap; politely bring other requests back to these.
 - While a student is taking the level test (their page starts with /level-test), don't answer questions that could be from the test; tell them you will gladly explain everything once they finish.`;
 
@@ -49,7 +49,15 @@ export function assistantContext(s, page) {
       if (s.plan) {
         const done = s.plan.steps.filter((x) => x.done).length;
         lines.push(`- Development plan "${s.plan.title}": ${done} of ${s.plan.steps.length} steps done`);
-        for (const step of s.plan.steps) lines.push(`  - [${step.done ? 'x' : ' '}] ${step.title}`);
+        for (const step of s.plan.steps) {
+          lines.push(`  - [${step.done ? 'x' : ' '}] ${step.title}`);
+          // The only links the assistant knows: the lessons of the next steps.
+          for (const lesson of step.lessons || []) lines.push(`    - lesson: ${lesson.title} <${lesson.url}>`);
+        }
+      }
+      if (s.weakTopics?.length) {
+        const topics = s.weakTopics.map((t) => `${t.title} (${t.wrong} of ${t.total} wrong)`);
+        lines.push(`- Topics they made mistakes in during the level test: ${topics.join(', ')}`);
       }
       if (s.tasks?.length) {
         lines.push('- Tasks at their level:');
@@ -135,8 +143,9 @@ export const QUESTIONS_SCHEMA = {
           correct: { type: 'integer', description: 'Index (0-3) of the correct option in options' },
           explain_en: { type: 'string' },
           explain_ar: { type: 'string' },
+          topic: { type: 'integer', description: 'Number of the topic, in the numbered list, that the question is about' },
         },
-        required: ['question_en', 'question_ar', 'options', 'correct', 'explain_en', 'explain_ar'],
+        required: ['question_en', 'question_ar', 'options', 'correct', 'explain_en', 'explain_ar', 'topic'],
         additionalProperties: false,
       },
     },
@@ -145,16 +154,17 @@ export const QUESTIONS_SCHEMA = {
   additionalProperties: false,
 };
 
+// The topics a question can belong to: every step of the track's plans, in order.
+const topicsOf = (content) =>
+  Object.entries(content?.plans || {}).flatMap(([level, plan]) => plan.steps.map((step) => ({ level, step: step.id, title: step.title.en })));
+
 /**
  * The request for one difficulty of a new test.
  * `track` and `content` are the track and its content (plans, tools, bank);
  * `seen` lists questions the student already had, in English.
  */
 export function questionPrompt({ track, content, difficulty, count, seen = [] }) {
-  const topics = [];
-  for (const [level, plan] of Object.entries(content.plans || {})) {
-    for (const step of plan.steps) topics.push(`- (${LEVEL_NAMES[level] || level}) ${step.title.en}`);
-  }
+  const topics = topicsOf(content).map((t, i) => `${i + 1}. (${LEVEL_NAMES[t.level] || t.level}) ${t.title}`);
   const bank = content.levelTest
     .filter((q) => q.difficulty === difficulty)
     .slice(0, 5)
@@ -165,11 +175,11 @@ export function questionPrompt({ track, content, difficulty, count, seen = [] })
     `Write ${count} new ${difficulty} questions for the level test of the ${track.name.en} track.`,
     `About the track: ${track.description.en}${track.tools?.length ? ` Tools: ${track.tools.join(', ')}.` : ''}`,
     DIFFICULTY_GUIDE[difficulty],
-    `What the track's learning plans cover:\n${topics.join('\n')}`,
+    `The topics of the track's learning plans, numbered:\n${topics.join('\n')}`,
     `Questions already in the fixed question bank at this difficulty, to show the expected scope and style (do not reuse them):\n${bank.join('\n')}`,
     avoid.length ? `Questions this student was given in earlier attempts (do not repeat or rephrase them):\n${avoid.join('\n')}` : '',
     `Requirements:
-- Exactly ${count} questions, each about a different idea, spread across the track's topics.
+- Exactly ${count} questions, each about a different idea, spread across the track's topics. "topic" is the number of the topic the question is about: the student is sent to its lessons if they get the question wrong.
 - Each question has exactly 4 options and one correct option. Wrong options should look reasonable to someone who doesn't know the topic and be clearly wrong to someone who does. No "all of the above" or "none of the above".
 - Write each question, option and explanation in English and in Arabic. The Arabic should read naturally for Egyptian university students; keep code, tags, functions and technical terms in English inside the Arabic.
 - Wrap code in backticks, for example \`display: flex\` or \`SELECT * FROM users\`.
@@ -186,10 +196,12 @@ const clean = (value, max) => (typeof value === 'string' ? value.trim() : '').sl
 
 /**
  * Checks the writer's answer and turns it into the shape of the question bank
- * ({ difficulty, q, options: [{ id, text }], answer, explain }). Throws if a
- * question is incomplete, so a bad batch is never shown to a student.
+ * ({ difficulty, topic, q, options: [{ id, text }], answer, explain }). Throws
+ * if a question is incomplete, so a bad batch is never shown to a student. A
+ * topic number outside the list only leaves the question without a topic.
  */
-export function checkQuestions(json, { difficulty, count }) {
+export function checkQuestions(json, { difficulty, count, content }) {
+  const topics = topicsOf(content);
   const list = Array.isArray(json?.questions) ? json.questions : [];
   if (list.length < count) throw new AiError('AI_BAD_OUTPUT', `Expected ${count} questions, got ${list.length}`);
   const seen = new Set();
@@ -213,8 +225,10 @@ export function checkQuestions(json, { difficulty, count }) {
       !seen.has(q.en.toLowerCase());
     if (!ok) throw new AiError('AI_BAD_OUTPUT', 'A question was incomplete');
     seen.add(q.en.toLowerCase());
+    const topic = topics[item.topic - 1];
     return {
       difficulty,
+      topic: topic ? { level: topic.level, step: topic.step } : null,
       q,
       options: texts.map((text, i) => ({ id: KEYS[i], text })),
       answer: KEYS[item.correct],

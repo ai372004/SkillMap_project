@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLang } from '../i18n/LanguageContext.jsx';
-import { Rich, latinProps } from './Bits.jsx';
+import { Rich } from './Bits.jsx';
+import Option from './Option.jsx';
 import { clearProgress, loadProgress, saveProgress } from '../quizProgress.js';
 
 const AUTO_ADVANCE_MS = 450;
@@ -219,34 +220,19 @@ export default function QuestionRunner({
             </legend>
             <div className="options">
               {question.options.map((o) => (
-                <label
+                <Option
                   key={o.id}
-                  className={`option${chosen === o.id ? ' is-chosen' : ''}`}
+                  name={question.id}
+                  option={o}
+                  chosen={chosen === o.id}
+                  onChoose={choose}
                   onPointerDown={() => {
                     pointerChoice.current = true;
                   }}
-                >
-                  <input
-                    type="radio"
-                    name={question.id}
-                    value={o.id}
-                    checked={chosen === o.id}
-                    onChange={() => choose(o.id)}
-                    onKeyDown={() => {
-                      pointerChoice.current = false;
-                    }}
-                  />
-                  <span className="option__mark" aria-hidden="true">
-                    <svg viewBox="0 0 16 16" width="12" height="12" focusable="false">
-                      <path d="M3.5 8.5l3 3 6-7" />
-                    </svg>
-                  </span>
-                  <span className="option__text">
-                    <span {...latinProps(pick(o.text))}>
-                      <Rich text={pick(o.text)} />
-                    </span>
-                  </span>
-                </label>
+                  onKeyDown={() => {
+                    pointerChoice.current = false;
+                  }}
+                />
               ))}
             </div>
           </fieldset>

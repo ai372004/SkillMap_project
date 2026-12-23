@@ -74,6 +74,48 @@ function QuestionReport({ resultId, questionId, report, onReported }) {
   );
 }
 
+// The topics the student got wrong, each a step of the plans. The ones of their
+// level and below are where their plan starts; the rest come in later levels.
+const LEVEL_ORDER = ['beginner', 'intermediate', 'advanced'];
+
+function WeakTopics({ topics, level, toPlan }) {
+  const { t, pick } = useLang();
+  const isLater = (topic) => LEVEL_ORDER.indexOf(topic.level) > LEVEL_ORDER.indexOf(level);
+  const now = topics.filter((topic) => !isLater(topic));
+  const later = topics.filter(isLater);
+  if (!topics.length) return null;
+  return (
+    <section aria-labelledby="topics-title">
+      <h2 id="topics-title" className="section__title section__title--sm">
+        {t('levelResult.topics')}
+      </h2>
+      {now.length > 0 && (
+        <>
+          {toPlan && <p className="muted">{t('levelResult.topicsLead')}</p>}
+          <ul className="weak-topics">
+            {now.map((topic) => (
+              <li key={`${topic.level}:${topic.step}`}>
+                <span className="weak-topics__title">{pick(topic.title)}</span>
+                <LevelBadge level={topic.level} />
+                <span className="step-note step-note--weak">
+                  {t('plan.testWrong', { n: topic.wrong, total: topic.total })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {later.length > 0 && (
+        <p className="muted">
+          {t('levelResult.topicsLater', {
+            list: later.map((topic) => pick(topic.title)).join(t('common.listSeparator')),
+          })}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function LevelResult() {
   const { track: trackId } = useParams();
   const { t, pick, formatDate } = useLang();
@@ -168,6 +210,8 @@ export default function LevelResult() {
           </dl>
         </section>
       )}
+
+      <WeakTopics topics={saved.data?.topics ?? []} level={result.level} toPlan={!isEarlier && isChosen} />
 
       {!isEarlier && (
         <div className="page-actions">

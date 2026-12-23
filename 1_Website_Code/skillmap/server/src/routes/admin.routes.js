@@ -14,7 +14,7 @@ import { getAi } from '../services/ai.js';
 import { costOf } from '../ai/anthropic.js';
 import { TRACK_IDS, TRACKS, isTrack } from '../content/index.js';
 import { computeBadges } from '../services/badges.js';
-import { planSummary } from '../services/plan.js';
+import { hardestTopics, planSummary, weakTopics } from '../services/plan.js';
 import { toCsv } from '../utils/csv.js';
 import { parseId } from '../utils/ids.js';
 import { pageInfo, paging } from '../utils/paging.js';
@@ -48,6 +48,7 @@ router.get('/stats', async (_req, res) => {
     recommended: { ...zeroByTrack(), ...s.recommended },
     chosen: { ...zeroByTrack(), ...s.chosen },
     levelsByTrack,
+    hardTopics: hardestTopics(s.topics),
     submissions: { total: Object.values(byStatus).reduce((a, b) => a + b, 0), ...byStatus },
     funnel: {
       registered: s.students.registered,
@@ -90,6 +91,7 @@ router.get('/students/:id', async (req, res) => {
   ]);
   const latestByTrack = {};
   for (const r of levelResults) latestByTrack[r.track] ??= r;
+  const current = latestByTrack[student.chosenTrack];
 
   res.json({
     student,
@@ -97,6 +99,8 @@ router.get('/students/:id', async (req, res) => {
     levelResults,
     submissions: subs,
     plan: planSummary({ chosenTrack: student.chosenTrack, planDone }, latestByTrack, subs),
+    // What they got wrong in their latest level test, to talk about with them.
+    weakTopics: current ? weakTopics(current.track, await results.topicScores(current.id)) : [],
   });
 });
 

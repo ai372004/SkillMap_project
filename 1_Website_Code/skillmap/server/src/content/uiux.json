@@ -2,7 +2,7 @@
   "track": "uiux",
   "levelTest": [
     {
-      "id": "ux1", "difficulty": "easy",
+      "id": "ux1", "difficulty": "easy", "topic": { "level": "beginner", "step": "s3" },
       "q": { "ar": "إلى ماذا يشير الاختصار UX؟", "en": "What does \"UX\" stand for?" },
       "options": [
         { "id": "a", "text": { "ar": "User Extension", "en": "User Extension" } },
@@ -14,7 +14,7 @@
       "explain": { "ar": "UX هي تجربة المستخدم: كل ما يشعر به المستخدم أثناء استخدام المنتج.", "en": "UX is User Experience: everything a person feels while using a product." }
     },
     {
-      "id": "ux2", "difficulty": "easy",
+      "id": "ux2", "difficulty": "easy", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "أي أداة تُستخدم أساسًا لتصميم الواجهات والنماذج الأولية؟", "en": "Which tool is mainly used to design interfaces and prototypes?" },
       "options": [
         { "id": "a", "text": { "ar": "MySQL", "en": "MySQL" } },
@@ -26,7 +26,7 @@
       "explain": { "ar": "Figma أداة تصميم واجهات ونماذج أولية تعمل في المتصفح وتدعم العمل الجماعي.", "en": "Figma is a browser-based interface design and prototyping tool built for teamwork." }
     },
     {
-      "id": "ux3", "difficulty": "easy",
+      "id": "ux3", "difficulty": "easy", "topic": { "level": "beginner", "step": "s4" },
       "q": { "ar": "ما المقصود بالـ Wireframe؟", "en": "What is a wireframe?" },
       "options": [
         { "id": "a", "text": { "ar": "مخطط مبسّط للشاشة يوضح الهيكل وترتيب العناصر", "en": "A simple screen layout showing structure and element placement" } },
@@ -38,7 +38,7 @@
       "explain": { "ar": "الـ Wireframe نسخة منخفضة الدقة تركز على الهيكل قبل الألوان والتفاصيل.", "en": "A wireframe is a low-fidelity version that focuses on structure before colours and details." }
     },
     {
-      "id": "ux4", "difficulty": "easy",
+      "id": "ux4", "difficulty": "easy", "topic": { "level": "beginner", "step": "s2" },
       "q": { "ar": "لماذا يستخدم المصممون المساحات البيضاء (Whitespace)؟", "en": "Why do designers use whitespace?" },
       "options": [
         { "id": "a", "text": { "ar": "لتقليل حجم الملف وجعل الصفحة تُحمَّل أسرع", "en": "To reduce the file size and make pages load faster" } },
@@ -50,7 +50,7 @@
       "explain": { "ar": "المسافات تفصل العناصر وتريح العين وتبرز المحتوى المهم.", "en": "Space separates elements, rests the eye and highlights what matters." }
     },
     {
-      "id": "ux5", "difficulty": "easy",
+      "id": "ux5", "difficulty": "easy", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "ما الـ Persona في تجربة المستخدم؟", "en": "What is a persona in UX?" },
       "options": [
         { "id": "a", "text": { "ar": "الملف الشخصي للمصمم الذي يوقّع به الملفات النهائية", "en": "The designer's own profile, used to sign the final files" } },
@@ -62,7 +62,7 @@
       "explain": { "ar": "الـ Persona تساعد الفريق على تذكر احتياجات المستخدم الحقيقي وأهدافه.", "en": "A persona keeps the team focused on real users' needs and goals." }
     },
     {
-      "id": "ux6", "difficulty": "medium",
+      "id": "ux6", "difficulty": "medium", "topic": { "level": "beginner", "step": "s3" },
       "q": { "ar": "أي قانون يقول إن المستخدمين يفضلون أن يعمل موقعك مثل المواقع التي اعتادوا عليها؟", "en": "Which law says users prefer your site to work like the sites they already know?" },
       "options": [
         { "id": "a", "text": { "ar": "قانون فيتس (Fitts)", "en": "Fitts's Law" } },
@@ -74,7 +74,7 @@
       "explain": { "ar": "قانون جاكوب: المستخدم يقضي معظم وقته في مواقع أخرى، فيتوقع أن يعمل موقعك بالطريقة نفسها.", "en": "Jakob's Law: users spend most of their time on other sites, so they expect yours to work the same way." }
     },
     {
-      "id": "ux7", "difficulty": "medium",
+      "id": "ux7", "difficulty": "medium", "topic": { "level": "beginner", "step": "s3" },
       "q": { "ar": "ماذا يقترح قانون فيتس (Fitts's Law)؟", "en": "What does Fitts's Law suggest?" },
       "options": [
         { "id": "a", "text": { "ar": "أن تكون الأزرار المهمة كبيرة وسهلة الوصول", "en": "Important buttons should be large and easy to reach" } },
@@ -86,7 +86,7 @@
       "explain": { "ar": "زمن الوصول لهدف يعتمد على حجمه وبُعده، فالهدف الأكبر والأقرب أسرع.", "en": "Time to reach a target depends on its size and distance, so bigger and closer is faster." }
     },
     {
-      "id": "ux8", "difficulty": "medium",
+      "id": "ux8", "difficulty": "medium", "topic": { "level": "advanced", "step": "s1" },
       "q": { "ar": "ما الهدف الأساسي من اختبار قابلية الاستخدام (Usability Testing)؟", "en": "What is the main goal of usability testing?" },
       "options": [
         { "id": "a", "text": { "ar": "تشغيل الكود لاكتشاف الأخطاء البرمجية قبل الإطلاق", "en": "Running the code to find bugs before release" } },
@@ -98,7 +98,7 @@
       "explain": { "ar": "مشاهدة المستخدم وهو يحاول تكشف مواضع الحيرة التي لا يراها المصمم.", "en": "Watching users try things reveals confusion the designer cannot see." }
     },
     {
-      "id": "ux9", "difficulty": "medium",
+      "id": "ux9", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s4" },
       "q": { "ar": "ما الحد الأدنى لنسبة التباين للنص العادي حسب معيار WCAG AA؟", "en": "What is the minimum contrast ratio for normal text under WCAG AA?" },
       "options": [
         { "id": "a", "text": { "ar": "2:1", "en": "2:1" } },
@@ -110,7 +110,7 @@
       "explain": { "ar": "4.5:1 للنص العادي، و3:1 للنص الكبير، و7:1 لمستوى AAA.", "en": "4.5:1 for normal text, 3:1 for large text, and 7:1 for level AAA." }
     },
     {
-      "id": "ux10", "difficulty": "medium",
+      "id": "ux10", "difficulty": "medium", "topic": { "level": "advanced", "step": "s2" },
       "q": { "ar": "ما نظام التصميم (Design System)؟", "en": "What is a design system?" },
       "options": [
         { "id": "a", "text": { "ar": "برنامج يشغّل أدوات التصميم على الحاسوب", "en": "A program that runs design tools on the computer" } },
@@ -122,7 +122,7 @@
       "explain": { "ar": "يوحّد شكل المنتج ويسرّع العمل لأن الفريق يعيد استخدام نفس المكونات.", "en": "It keeps a product consistent and speeds up work because the team reuses the same parts." }
     },
     {
-      "id": "ux11", "difficulty": "hard",
+      "id": "ux11", "difficulty": "hard", "topic": { "level": "beginner", "step": "s3" },
       "q": { "ar": "ماذا ينص قانون هيك (Hick's Law)؟", "en": "What does Hick's Law state?" },
       "options": [
         { "id": "a", "text": { "ar": "زمن اتخاذ القرار يزيد بزيادة عدد الخيارات وتعقيدها", "en": "Decision time increases with the number and complexity of choices" } },
@@ -134,7 +134,7 @@
       "explain": { "ar": "لذلك نقلل الخيارات أو نقسمها إلى خطوات حتى لا يتردد المستخدم.", "en": "That is why we reduce choices or split them into steps so users don't hesitate." }
     },
     {
-      "id": "ux12", "difficulty": "hard",
+      "id": "ux12", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "ما ترتيب المراحل الأربع في نموذج الماسة المزدوجة (Double Diamond)؟", "en": "What is the order of the four phases in the Double Diamond model?" },
       "options": [
         { "id": "a", "text": { "ar": "Design، Develop، Debug، Deploy", "en": "Design, Develop, Debug, Deploy" } },
@@ -146,7 +146,7 @@
       "explain": { "ar": "الماسة الأولى لفهم المشكلة (اكتشاف ثم تحديد)، والثانية لحلها (تطوير ثم تسليم).", "en": "The first diamond understands the problem (discover, define), the second solves it (develop, deliver)." }
     },
     {
-      "id": "ux13", "difficulty": "hard",
+      "id": "ux13", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s2" },
       "q": { "ar": "فيمَ يُستخدم أسلوب فرز البطاقات (Card Sorting) أساسًا؟", "en": "What is card sorting mainly used for?" },
       "options": [
         { "id": "a", "text": { "ar": "اختيار لوحة ألوان تناسب هوية العلامة", "en": "Choosing a colour palette that matches the brand" } },
@@ -158,7 +158,7 @@
       "explain": { "ar": "يرتب المستخدمون المواضيع في مجموعات، فنعرف كيف يتوقعون تنظيم المحتوى.", "en": "Users group topics themselves, showing how they expect content to be organised." }
     },
     {
-      "id": "ux14", "difficulty": "hard",
+      "id": "ux14", "difficulty": "hard", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "ما فائدة خاصية Auto Layout في Figma؟", "en": "What is the benefit of Auto Layout in Figma?" },
       "options": [
         { "id": "a", "text": { "ar": "تولّد لوحة ألوان كاملة من لون واحد للعلامة", "en": "It generates a full colour palette from one brand colour" } },
@@ -170,7 +170,7 @@
       "explain": { "ar": "مثلًا الزر يكبر تلقائيًا مع طول النص، وهي قريبة من فكرة Flexbox في CSS.", "en": "For example a button grows with its label; it is close to how Flexbox works in CSS." }
     },
     {
-      "id": "ux15", "difficulty": "hard",
+      "id": "ux15", "difficulty": "hard", "topic": { "level": "advanced", "step": "s1" },
       "q": { "ar": "ما الفرق بين التقييم الاستدلالي (Heuristic Evaluation) واختبار قابلية الاستخدام؟", "en": "What is the difference between a heuristic evaluation and a usability test?" },
       "options": [
         { "id": "a", "text": { "ar": "يجريه خبراء وفق مبادئ معروفة، واختبار قابلية الاستخدام يشارك فيه مستخدمون حقيقيون", "en": "Experts check against known principles; a usability test uses real users" } },
@@ -182,7 +182,7 @@
       "explain": { "ar": "الأول سريع ورخيص، والثاني يكشف مشكلات لا يتوقعها الخبراء. الأفضل استخدامهما معًا.", "en": "The first is quick and cheap; the second finds problems experts don't expect. Use both." }
     },
     {
-      "id": "ux16", "difficulty": "easy",
+      "id": "ux16", "difficulty": "easy", "topic": { "level": "beginner", "step": "s2" },
       "q": { "ar": "ما معنى الاختصار UI؟", "en": "What does \"UI\" stand for?" },
       "options": [
         { "id": "a", "text": { "ar": "User Interface", "en": "User Interface" } },
@@ -194,7 +194,7 @@
       "explain": { "ar": "UI هي واجهة المستخدم: الشاشات والأزرار والعناصر التي يتعامل معها المستخدم.", "en": "UI is the user interface: the screens, buttons and elements the user interacts with." }
     },
     {
-      "id": "ux17", "difficulty": "easy",
+      "id": "ux17", "difficulty": "easy", "topic": { "level": "beginner", "step": "s4" },
       "q": { "ar": "ما الفرق بين النموذج منخفض الدقة (Low-fidelity) والنموذج عالي الدقة (High-fidelity)؟", "en": "What is the difference between a low-fidelity and a high-fidelity prototype?" },
       "options": [
         { "id": "a", "text": { "ar": "منخفض الدقة يُصنع بالكود، وعالي الدقة يُرسم باليد", "en": "Low-fidelity is built in code; high-fidelity is drawn by hand" } },
@@ -206,7 +206,7 @@
       "explain": { "ar": "النموذج منخفض الدقة سريع وبسيط لاختبار الفكرة، والعالي الدقة يشبه المنتج النهائي في الألوان والتفاصيل.", "en": "A low-fidelity prototype is quick and simple for testing the idea; a high-fidelity one looks like the final product." }
     },
     {
-      "id": "ux18", "difficulty": "easy",
+      "id": "ux18", "difficulty": "easy", "topic": { "level": "beginner", "step": "s4" },
       "q": { "ar": "ماذا يعني أن يكون التصميم متجاوبًا (Responsive)؟", "en": "What does it mean for a design to be responsive?" },
       "options": [
         { "id": "a", "text": { "ar": "أن يرد على رسائل المستخدمين بسرعة", "en": "It replies to users' messages quickly" } },
@@ -218,7 +218,7 @@
       "explain": { "ar": "التصميم المتجاوب يعيد ترتيب العناصر ليعمل جيدًا على الهاتف والجهاز اللوحي والحاسوب.", "en": "A responsive design rearranges its elements to work well on phones, tablets and computers." }
     },
     {
-      "id": "ux19", "difficulty": "easy",
+      "id": "ux19", "difficulty": "easy", "topic": { "level": "beginner", "step": "s2" },
       "q": { "ar": "لماذا نستخدم الأيقونات في الواجهات؟", "en": "Why do we use icons in interfaces?" },
       "options": [
         { "id": "a", "text": { "ar": "لتقليل عدد الصفحات في التطبيق", "en": "To reduce the number of pages in the app" } },
@@ -230,7 +230,7 @@
       "explain": { "ar": "الأيقونة المألوفة تساعد المستخدم على فهم الوظيفة بنظرة، ويُفضَّل أن تصاحبها كلمة عند الشك.", "en": "A familiar icon helps users grasp a function at a glance; pairing it with a label helps when in doubt." }
     },
     {
-      "id": "ux20", "difficulty": "easy",
+      "id": "ux20", "difficulty": "easy", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "ما الغرض من رحلة المستخدم (User Journey Map)؟", "en": "What is a user journey map for?" },
       "options": [
         { "id": "a", "text": { "ar": "توضيح خطوات المستخدم وأفكاره ومشاعره أثناء استخدام المنتج", "en": "Showing the user's steps, thoughts and feelings while using the product" } },
@@ -242,7 +242,7 @@
       "explain": { "ar": "خريطة الرحلة تكشف نقاط الألم والفرص في كل مرحلة يمر بها المستخدم.", "en": "A journey map reveals pain points and opportunities at each stage the user goes through." }
     },
     {
-      "id": "ux21", "difficulty": "medium",
+      "id": "ux21", "difficulty": "medium", "topic": { "level": "beginner", "step": "s2" },
       "q": { "ar": "ما المقصود بالتسلسل البصري (Visual Hierarchy)؟", "en": "What is visual hierarchy?" },
       "options": [
         { "id": "a", "text": { "ar": "ترتيب الشاشات في التطبيق من الأولى إلى الأخيرة", "en": "The order of screens in the app from first to last" } },
@@ -254,7 +254,7 @@
       "explain": { "ar": "التسلسل البصري يوجّه عين المستخدم إلى الأهم أولًا، مثل العنوان الكبير ثم الزر الرئيسي.", "en": "Visual hierarchy guides the eye to what matters most first, like a large heading and then the main button." }
     },
     {
-      "id": "ux22", "difficulty": "medium",
+      "id": "ux22", "difficulty": "medium", "topic": { "level": "advanced", "step": "s1" },
       "q": { "ar": "متى يكون الاختبار A/B مفيدًا؟", "en": "When is an A/B test useful?" },
       "options": [
         { "id": "a", "text": { "ar": "عند البحث عن أخطاء في الكود", "en": "When looking for bugs in the code" } },
@@ -266,7 +266,7 @@
       "explain": { "ar": "في اختبار A/B يرى كل جزء من المستخدمين نسخة، وتُقارن النتائج بالأرقام مثل نسبة الضغط على الزر.", "en": "In an A/B test each group of users sees one version, and the results are compared with numbers such as click rate." }
     },
     {
-      "id": "ux23", "difficulty": "medium",
+      "id": "ux23", "difficulty": "medium", "topic": { "level": "beginner", "step": "s2" },
       "q": { "ar": "ما مبدأ التقارب (Proximity) في مبادئ Gestalt؟", "en": "What is the proximity principle in Gestalt?" },
       "options": [
         { "id": "a", "text": { "ar": "العناصر ذات اللون نفسه تبدو مختلفة", "en": "Elements with the same colour look different" } },
@@ -278,7 +278,7 @@
       "explain": { "ar": "لذلك نضع عنوان الخانة قريبًا منها، ونترك مسافة أكبر بين المجموعات المختلفة.", "en": "That is why a field's label sits close to it, with more space between different groups." }
     },
     {
-      "id": "ux24", "difficulty": "medium",
+      "id": "ux24", "difficulty": "medium", "topic": { "level": "beginner", "step": "s1" },
       "q": { "ar": "ما فائدة المكونات (Components) في Figma؟", "en": "What is the benefit of components in Figma?" },
       "options": [
         { "id": "a", "text": { "ar": "تعديل العنصر مرة واحدة فيتغير في كل مكان استُخدم فيه", "en": "Editing an element once updates it everywhere it is used" } },
@@ -290,7 +290,7 @@
       "explain": { "ar": "المكون الرئيسي يحفظ الشكل، وكل نسخة منه تتحدث عند تعديله، فيبقى التصميم متسقًا.", "en": "The main component holds the design and every instance updates when it changes, keeping the design consistent." }
     },
     {
-      "id": "ux25", "difficulty": "medium",
+      "id": "ux25", "difficulty": "medium", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "في أي مرحلة تُجرى مقابلات المستخدمين عادة؟", "en": "At which stage are user interviews usually done?" },
       "options": [
         { "id": "a", "text": { "ar": "بعد إطلاق المنتج فقط", "en": "Only after the product launches" } },
@@ -302,7 +302,7 @@
       "explain": { "ar": "المقابلات المبكرة تكشف احتياجات المستخدمين الحقيقية قبل إنفاق الوقت على التصميم.", "en": "Early interviews reveal real user needs before time is spent on design." }
     },
     {
-      "id": "ux26", "difficulty": "hard",
+      "id": "ux26", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s1" },
       "q": { "ar": "ما الفرق بين البحث الكمي والبحث النوعي في UX؟", "en": "What is the difference between quantitative and qualitative UX research?" },
       "options": [
         { "id": "a", "text": { "ar": "الكمي بالمقابلات، والنوعي بالاستبيانات فقط", "en": "Quantitative uses interviews; qualitative uses surveys only" } },
@@ -314,7 +314,7 @@
       "explain": { "ar": "الأرقام تكشف أين المشكلة وحجمها، والمقابلات والملاحظة تشرح سببها، والأفضل الجمع بينهما.", "en": "Numbers show where a problem is and how big; interviews and observation explain why. Combining both is best." }
     },
     {
-      "id": "ux27", "difficulty": "hard",
+      "id": "ux27", "difficulty": "hard", "topic": { "level": "advanced", "step": "s1" },
       "q": { "ar": "ما الذي يقيسه مقياس سهولة الاستخدام SUS؟", "en": "What does the System Usability Scale (SUS) measure?" },
       "options": [
         { "id": "a", "text": { "ar": "سرعة تحميل الصفحات", "en": "How fast pages load" } },
@@ -326,7 +326,7 @@
       "explain": { "ar": "SUS استبيان قصير معروف، ونتيجة حوالي 68 تعتبر متوسطة.", "en": "SUS is a short, well-known questionnaire; a score around 68 is considered average." }
     },
     {
-      "id": "ux28", "difficulty": "hard",
+      "id": "ux28", "difficulty": "hard", "topic": { "level": "beginner", "step": "s3" },
       "q": { "ar": "ما المقصود بالأنماط المظلمة (Dark Patterns) في التصميم؟", "en": "What are dark patterns?" },
       "options": [
         { "id": "a", "text": { "ar": "تصميمات تخدع المستخدم ليفعل شيئًا لم يقصده، مثل صعوبة إلغاء الاشتراك", "en": "Designs that trick users into doing something they didn't intend, like making it hard to cancel" } },
@@ -338,7 +338,7 @@
       "explain": { "ar": "الأنماط المظلمة تضر ثقة المستخدم وقد تخالف القانون، والمصمم الجيد يتجنبها.", "en": "Dark patterns damage user trust and can break the law; a good designer avoids them." }
     },
     {
-      "id": "ux29", "difficulty": "hard",
+      "id": "ux29", "difficulty": "hard", "topic": { "level": "intermediate", "step": "s4" },
       "q": { "ar": "ما الهدف من «المعيار 1.4.1: استخدام اللون» في WCAG؟", "en": "What is the goal of WCAG criterion 1.4.1 \"Use of Color\"?" },
       "options": [
         { "id": "a", "text": { "ar": "أن يستخدم كل موقع لونين فقط", "en": "Every site should use only two colours" } },
@@ -350,7 +350,7 @@
       "explain": { "ar": "بعض المستخدمين لا يميزون الألوان، فنضيف نصًا أو أيقونة بجانب اللون.", "en": "Some users cannot tell colours apart, so we add text or an icon alongside the colour." }
     },
     {
-      "id": "ux30", "difficulty": "hard",
+      "id": "ux30", "difficulty": "hard", "topic": { "level": "advanced", "step": "s1" },
       "q": { "ar": "ما فائدة اختبار «ضربة الخمس ثوانٍ» (Five-second test)؟", "en": "What is a five-second test for?" },
       "options": [
         { "id": "a", "text": { "ar": "قياس سرعة كتابة المستخدم", "en": "Measuring how fast users type" } },
@@ -405,30 +405,274 @@
       "title": { "ar": "خطة البداية في UI/UX", "en": "UI/UX starter plan" },
       "summary": { "ar": "هدفك الآن فهم أساسيات التصميم وإتقان Figma في الاستخدام اليومي.", "en": "Your goal now is to understand design basics and get comfortable with Figma." },
       "steps": [
-        { "id": "s1", "title": { "ar": "تعلّم Figma من الصفر", "en": "Learn Figma from scratch" }, "details": { "ar": "الإطارات، الأشكال، النصوص، المكونات، و Auto Layout. أعد رسم 3 شاشات من تطبيقات تستخدمها كما هي.", "en": "Frames, shapes, text, components and Auto Layout. Recreate 3 screens from apps you use exactly as they are." } },
-        { "id": "s2", "title": { "ar": "أساسيات التصميم البصري", "en": "Visual design basics" }, "details": { "ar": "التسلسل البصري، المحاذاة، المسافات، الألوان، والخطوط. طبّقها في المهمة الثانية.", "en": "Visual hierarchy, alignment, spacing, colour and type. Apply them in task 2." } },
-        { "id": "s3", "title": { "ar": "قوانين تجربة المستخدم", "en": "Laws of UX" }, "details": { "ar": "اقرأ قوانين Jakob و Fitts و Hick، واكتب مثالًا لكل قانون من تطبيق حقيقي.", "en": "Read Jakob's, Fitts's and Hick's laws and write one real-app example for each." } },
-        { "id": "s4", "title": { "ar": "نفّذ مهام المستوى المبتدئ", "en": "Complete the beginner tasks" }, "details": { "ar": "سلّم المهمتين الأولى والثانية، ثم أعد اختبار المستوى بعد الانتهاء.", "en": "Submit tasks 1 and 2, then retake the level test when you are done." } }
+        {
+          "id": "s1", "hours": 8,
+          "title": { "ar": "تعلّم Figma من الصفر", "en": "Learn Figma from scratch" },
+          "details": { "ar": "الإطارات، الأشكال، النصوص، المكونات، و Auto Layout. أعد رسم 3 شاشات من تطبيقات تستخدمها كما هي.", "en": "Frames, shapes, text, components and Auto Layout. Recreate 3 screens from apps you use exactly as they are." },
+          "lessons": [
+            { "title": "كورس Figma من الصفر للاحتراف", "url": "https://www.youtube.com/playlist?list=PLGysiwa8aQ3FkfO2Ot9AfAQYu3XG3rYs7", "lang": "ar", "type": "course" },
+            { "title": "Figma Design for beginners", "url": "https://help.figma.com/hc/en-us/sections/30880632542743-Figma-Design-for-beginners", "lang": "en", "type": "course" },
+            { "title": "Guide to auto layout in Figma", "url": "https://help.figma.com/hc/en-us/articles/360040451373-Guide-to-auto-layout-in-Figma", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "ما الفرق الأساسي بين الإطار (Frame) والمجموعة (Group) في Figma؟", "en": "In Figma, what is the main difference between a frame and a group?" },
+            "options": [
+              { "id": "a", "text": { "ar": "الإطار للصور والرسومات فقط، والمجموعة للنصوص فقط ولا تقبل غيرها", "en": "A frame is only for images and photos; a group is only for text and nothing else" } },
+              { "id": "b", "text": { "ar": "الإطار له مقاسه ويقبل Auto Layout، والمجموعة مقاسها من محتواها", "en": "A frame has its own size and accepts Auto Layout; a group is sized by its content" } },
+              { "id": "c", "text": { "ar": "الإطار للطباعة، والمجموعة لشاشات الهاتف", "en": "A frame is for print; a group is for phone screens" } },
+              { "id": "d", "text": { "ar": "لا فرق بينهما، فهما اسمان للشيء نفسه", "en": "There is no difference; they are two names for one thing" } }
+            ],
+            "answer": "b",
+            "explain": { "ar": "الإطار حاوية لها مقاسها، لذلك تُبنى به الشاشات والبطاقات. أما المجموعة فتجمع الطبقات فقط ويتغير مقاسها معها.", "en": "A frame is a container with its own size, so screens and cards are built with it. A group only collects layers, and its size changes with them." }
+          }
+        },
+        {
+          "id": "s2", "hours": 6,
+          "title": { "ar": "أساسيات التصميم البصري", "en": "Visual design basics" },
+          "details": { "ar": "التسلسل البصري، المحاذاة، المسافات، الألوان، والخطوط. طبّقها في المهمة الثانية.", "en": "Visual hierarchy, alignment, spacing, colour and type. Apply them in task 2." },
+          "lessons": [
+            { "title": "أساسيات التصميم المرئي", "url": "https://academy.hsoub.com/design/general/أساسيات-التصميم-المرئي-r708/", "lang": "ar", "type": "article" },
+            { "title": "التسلسل المرئي (Visual Hierarchy)", "url": "https://academy.hsoub.com/design/user-interface/التسلسل-المرئي-visual-hierarchy-تنظيم-المحتوى-ليوافق-حركات-العين-الفطرية-r786/", "lang": "ar", "type": "article" },
+            { "title": "5 Principles of Visual Design in UX", "url": "https://www.nngroup.com/articles/principles-visual-design/", "lang": "en", "type": "article" }
+          ],
+          "check": {
+            "q": { "ar": "صفحة فيها عنوان وخمس فقرات وزر «سجّل الآن»، وكلها بالحجم واللون نفسيهما. ما أول شيء تغيّره لتعرف العين من أين تبدأ؟", "en": "A page has a title, five paragraphs and a \"Register\" button, all in the same size and colour. What do you change first so the eye knows where to start?" },
+            "options": [
+              { "id": "a", "text": { "ar": "أضع إطارًا حول كل فقرة من الفقرات الخمس", "en": "Put a border around each of the five paragraphs to separate them" } },
+              { "id": "b", "text": { "ar": "أكتب النص كله بخط عريض", "en": "Set all the text in bold" } },
+              { "id": "c", "text": { "ar": "أختار خطًا مختلفًا لكل فقرة", "en": "Pick a different font for each paragraph" } },
+              { "id": "d", "text": { "ar": "أكبّر العنوان وأعطي الزر لونًا مميزًا", "en": "Make the title larger and give the button a clear colour" } }
+            ],
+            "answer": "d",
+            "explain": { "ar": "التسلسل البصري يأتي من الاختلاف: عندما يتميز العنصر المهم بحجمه أو لونه تراه العين أولًا. وإذا تميز كل شيء فلن يتميز شيء.", "en": "Visual hierarchy comes from difference: when the important element stands out in size or colour, the eye sees it first. If everything stands out, nothing does." }
+          }
+        },
+        {
+          "id": "s3", "hours": 4,
+          "title": { "ar": "قوانين تجربة المستخدم", "en": "Laws of UX" },
+          "details": { "ar": "اقرأ قوانين Jakob و Fitts و Hick، واكتب مثالًا لكل قانون من تطبيق حقيقي.", "en": "Read Jakob's, Fitts's and Hick's laws and write one real-app example for each." },
+          "lessons": [
+            { "title": "Jakob's Law", "url": "https://lawsofux.com/jakobs-law/", "lang": "en", "type": "article" },
+            { "title": "Fitts's Law", "url": "https://lawsofux.com/fittss-law/", "lang": "en", "type": "article" },
+            { "title": "Hick's Law", "url": "https://lawsofux.com/hicks-law/", "lang": "en", "type": "article" },
+            { "title": "الدليل الشامل لتصميم تجربة المستخدم UX", "url": "https://academy.hsoub.com/design/user-experience/الدليل-الشامل-لتصميم-تجربة-المستخدم-ux-r813/", "lang": "ar", "type": "article" }
+          ],
+          "check": {
+            "q": { "ar": "تطبيق مطعم يعرض 60 طبقًا في قائمة واحدة، فيتأخر الناس في الاختيار. أي قانون يفسر ذلك، وما الحل؟", "en": "A restaurant app shows 60 dishes in one list, and people take long to choose. Which law explains it, and what is the fix?" },
+            "options": [
+              { "id": "a", "text": { "ar": "قانون Hick: أقسّم الأطباق إلى أقسام وأبرز عددًا قليلًا منها", "en": "Hick's Law: split the dishes into sections and highlight a few" } },
+              { "id": "b", "text": { "ar": "قانون Fitts: أكبّر صورة كل طبق في القائمة", "en": "Fitts's Law: make every dish photo in the list larger" } },
+              { "id": "c", "text": { "ar": "قانون Jakob: أغيّر ترتيب الأطباق كل يوم", "en": "Jakob's Law: change the order of the dishes every day" } },
+              { "id": "d", "text": { "ar": "قانون Hick: أضيف أطباقًا أكثر ليجد كل شخص ما يريد", "en": "Hick's Law: add more dishes so everyone finds something" } }
+            ],
+            "answer": "a",
+            "explain": { "ar": "يقول قانون Hick إن وقت القرار يزيد بزيادة الاختيارات، فتقسيمها وإبراز القليل منها يجعل الاختيار أسرع.", "en": "Hick's Law says decision time grows with the number of choices, so grouping them and highlighting a few makes choosing faster." }
+          }
+        },
+        {
+          "id": "s4", "hours": 6,
+          "title": { "ar": "من الفكرة إلى المخطط (Wireframe)", "en": "From idea to wireframe" },
+          "details": { "ar": "ارسم مخططًا بسيطًا لكل شاشة قبل الألوان، واعرف الفرق بين النموذج منخفض الدقة وعالي الدقة، وكيف تتكيف الشاشة مع الهاتف. ثم نفّذ المهمتين الأولى والثانية.", "en": "Sketch a simple wireframe of each screen before any colour, learn the difference between low and high fidelity, and see how a screen adapts to a phone. Then complete tasks 1 and 2." },
+          "lessons": [
+            { "title": "إنشاء مخطط هيكلي لصفحة الهبوط (Landing Page Wireframe)", "url": "https://academy.hsoub.com/design/user-interface/إنشاء-مخطط-هيكلي-لصفحة-الهبوط-landing-page-wireframe-r747/", "lang": "ar", "type": "article" },
+            { "title": "How to Draw a Wireframe (Even if You Can't Draw)", "url": "https://www.nngroup.com/articles/draw-wireframe-even-if-you-cant-draw/", "lang": "en", "type": "article" },
+            { "title": "UX Prototypes: Low Fidelity vs. High Fidelity", "url": "https://www.nngroup.com/articles/ux-prototype-hi-lo-fidelity/", "lang": "en", "type": "article" },
+            { "title": "Responsive web design", "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Responsive_Design", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "تريد أن يتفق فريقك على أماكن العناصر في الشاشة قبل أن يضيع وقت في الألوان. ماذا تعرض عليهم؟", "en": "You want your team to agree on where things go on a screen before anyone spends time on colours. What do you show them?" },
+            "options": [
+              { "id": "a", "text": { "ar": "التصميم النهائي عالي الدقة بكل ألوانه وصوره", "en": "The final high-fidelity design with all its colours and images" } },
+              { "id": "b", "text": { "ar": "قائمة بالخطوط التي تفضّلها", "en": "A list of the fonts you like" } },
+              { "id": "c", "text": { "ar": "مخططًا بسيطًا: مربعات وأسماء بلا ألوان", "en": "A simple wireframe: boxes and labels with no colours" } },
+              { "id": "d", "text": { "ar": "الصفحة نفسها مكتوبة بـ HTML و CSS", "en": "The page itself, already written in HTML and CSS" } }
+            ],
+            "answer": "c",
+            "explain": { "ar": "المخطط البسيط يُرسم في دقائق، ويجعل النقاش عن الترتيب والمحتوى لا عن الذوق، وتعديله سهل وسريع.", "en": "A simple wireframe takes minutes, keeps the discussion on order and content rather than taste, and is quick to change." }
+          }
+        }
       ]
     },
     "intermediate": {
       "title": { "ar": "خطة المستوى المتوسط في UI/UX", "en": "UI/UX intermediate plan" },
-      "summary": { "ar": "انتقل من الرسم إلى عملية تصميم كاملة تبدأ بفهم المستخدم.", "en": "Move from drawing screens to a full design process that starts with the user." } ,
+      "summary": { "ar": "انتقل من الرسم إلى عملية تصميم كاملة تبدأ بفهم المستخدم.", "en": "Move from drawing screens to a full design process that starts with the user." },
       "steps": [
-        { "id": "s1", "title": { "ar": "البحث مع المستخدمين", "en": "User research" }, "details": { "ar": "تعلّم كتابة أسئلة مقابلة محايدة، وكيف تلخّص النتائج في Persona ورحلة مستخدم.", "en": "Learn to write neutral interview questions and summarise findings into a persona and journey map." } },
-        { "id": "s2", "title": { "ar": "بنية المعلومات", "en": "Information architecture" }, "details": { "ar": "خرائط الموقع (Sitemaps)، ومخططات تدفق المستخدم (User Flows)، وفرز البطاقات.", "en": "Sitemaps, user flows and card sorting." } },
-        { "id": "s3", "title": { "ar": "النماذج التفاعلية", "en": "Interactive prototypes" }, "details": { "ar": "اربط الشاشات في Figma مع الانتقالات و Smart Animate، ونفّذ المهمة الرابعة.", "en": "Link screens in Figma with transitions and Smart Animate, and complete task 4." } },
-        { "id": "s4", "title": { "ar": "إمكانية الوصول", "en": "Accessibility" }, "details": { "ar": "راجع معايير WCAG الأساسية: التباين، حجم الأهداف، والنص البديل.", "en": "Review core WCAG criteria: contrast, target size and alternative text." } }
+        {
+          "id": "s1", "hours": 8,
+          "title": { "ar": "البحث مع المستخدمين", "en": "User research" },
+          "details": { "ar": "تعلّم كتابة أسئلة مقابلة محايدة، وكيف تلخّص النتائج في Persona ورحلة مستخدم.", "en": "Learn to write neutral interview questions and summarise findings into a persona and journey map." },
+          "lessons": [
+            { "title": "فهم ودراسة المستخدمين في مجال تجربة المستخدم", "url": "https://academy.hsoub.com/design/user-experience/فهم-ودراسة-المستخدمين-في-مجال-تجربة-المستخدم-r235/", "lang": "ar", "type": "article" },
+            { "title": "User Interviews 101", "url": "https://www.nngroup.com/articles/user-interviews/", "lang": "en", "type": "article" },
+            { "title": "Journey Mapping 101", "url": "https://www.nngroup.com/articles/journey-mapping-101/", "lang": "en", "type": "article" }
+          ],
+          "check": {
+            "q": { "ar": "أي سؤال مقابلة محايد ولا يوجّه الإجابة؟", "en": "Which interview question is neutral and does not lead the answer?" },
+            "options": [
+              { "id": "a", "text": { "ar": "ألا ترى أن صفحة الحجز الجديدة سهلة؟", "en": "Don't you find our new booking page easy?" } },
+              { "id": "b", "text": { "ar": "كم سيعجبك التطبيق أكثر لو كان الزر أخضر؟", "en": "How much more would you like the app if the button were green?" } },
+              { "id": "c", "text": { "ar": "احكِ لي عن آخر مرة حجزت فيها موعدًا عبر الإنترنت.", "en": "Tell me about the last time you booked an appointment online." } },
+              { "id": "d", "text": { "ar": "لماذا تكره حجز المواعيد بالهاتف؟", "en": "Why do you hate booking appointments by phone?" } }
+            ],
+            "answer": "c",
+            "explain": { "ar": "السؤال الجيد يطلب قصة حدثت فعلًا ويترك الإجابة للمستخدم. الأسئلة الأخرى تفترض رأيًا وتدفعه إليه.", "en": "A good question asks for something that really happened and leaves the answer to the user. The others assume an opinion and push the user towards it." }
+          }
+        },
+        {
+          "id": "s2", "hours": 6,
+          "title": { "ar": "بنية المعلومات", "en": "Information architecture" },
+          "details": { "ar": "خرائط الموقع (Sitemaps)، ومخططات تدفق المستخدم (User Flows)، وفرز البطاقات.", "en": "Sitemaps, user flows and card sorting." },
+          "lessons": [
+            { "title": "التصميم للهواتف: هندسة المعلومات", "url": "https://academy.hsoub.com/design/user-experience/التصميم-للهواتف-هندسة-المعلومات-r434/", "lang": "ar", "type": "article" },
+            { "title": "Card Sorting", "url": "https://www.nngroup.com/articles/card-sorting-definition/", "lang": "en", "type": "article" },
+            { "title": "Tree Testing", "url": "https://www.nngroup.com/articles/tree-testing/", "lang": "en", "type": "article" },
+            { "title": "User Journeys vs. User Flows", "url": "https://www.nngroup.com/articles/user-journeys-vs-user-flows/", "lang": "en", "type": "article" }
+          ],
+          "check": {
+            "q": { "ar": "أنهيت خريطة الموقع وتريد أن تعرف هل يصل الناس فيها إلى «سياسة الاسترجاع» قبل أن تصمم أي شاشة. ماذا تستخدم؟", "en": "You finished the sitemap and want to know whether people can find \"Refund policy\" in it before you design any screen. What do you use?" },
+            "options": [
+              { "id": "a", "text": { "ar": "اختبار الشجرة (Tree Testing) على أسماء القوائم", "en": "Tree testing, using the menu names only" } },
+              { "id": "b", "text": { "ar": "اختبار A/B بين لونين مختلفين لزر الصفحة", "en": "An A/B test between two colours for the page button" } },
+              { "id": "c", "text": { "ar": "دليل أسلوب فيه الخطوط والألوان", "en": "A style guide with the fonts and colours" } },
+              { "id": "d", "text": { "ar": "نموذجًا عالي الدقة لكل صفحات الموقع بألوانها النهائية", "en": "A high-fidelity prototype of every page in its final colours" } }
+            ],
+            "answer": "a",
+            "explain": { "ar": "اختبار الشجرة يعرض أسماء الأقسام بلا تصميم، فيكشف هل الترتيب والتسمية مفهومان. وفرز البطاقات يأتي قبله، لتعرف كيف يجمّع الناس المحتوى.", "en": "Tree testing shows the section names with no design, so it reveals whether the order and the names make sense. Card sorting comes before it, to learn how people group the content." }
+          }
+        },
+        {
+          "id": "s3", "hours": 8,
+          "title": { "ar": "النماذج التفاعلية", "en": "Interactive prototypes" },
+          "details": { "ar": "اربط الشاشات في Figma مع الانتقالات و Smart Animate، ونفّذ المهمة الرابعة.", "en": "Link screens in Figma with transitions and Smart Animate, and complete task 4." },
+          "lessons": [
+            { "title": "Guide to prototyping in Figma", "url": "https://help.figma.com/hc/en-us/articles/360040314193-Guide-to-prototyping-in-Figma", "lang": "en", "type": "docs" },
+            { "title": "Smart animate layers between frames", "url": "https://help.figma.com/hc/en-us/articles/360039818874-Smart-animate-layers-between-frames", "lang": "en", "type": "docs" },
+            { "title": "كورس Figma بالتطبيق العملي", "url": "https://www.youtube.com/playlist?list=PL_kUZz_5GV58APr1xRJNP4zRZ1uNk4Ke1", "lang": "ar", "type": "course" }
+          ],
+          "check": {
+            "q": { "ar": "تريد أن تتحرك بطاقة بسلاسة من إطار إلى الإطار التالي باستخدام Smart Animate. ما الذي يحتاجه Figma ليعرف أنها البطاقة نفسها؟", "en": "You want a card to move smoothly from one frame to the next with Smart Animate. What does Figma need to know it is the same card?" },
+            "options": [
+              { "id": "a", "text": { "ar": "أن تُحفظ البطاقة أولًا كصورة PNG", "en": "The card is first saved as a PNG image" } },
+              { "id": "b", "text": { "ar": "أن يكون كل إطار في ملف منفصل", "en": "Each frame is in a separate file" } },
+              { "id": "c", "text": { "ar": "أن تُدمج البطاقة مع الخلفية", "en": "The card is merged with the background" } },
+              { "id": "d", "text": { "ar": "أن تحمل طبقتها الاسم نفسه في الإطارين", "en": "Its layer has the same name in both frames" } }
+            ],
+            "answer": "d",
+            "explain": { "ar": "يطابق Smart Animate الطبقات بأسمائها ومكانها في قائمة الطبقات، ثم يحرّك الفرق في الموضع والحجم واللون.", "en": "Smart Animate matches layers by their names and their place in the layer list, then animates the difference in position, size and colour." }
+          }
+        },
+        {
+          "id": "s4", "hours": 4,
+          "title": { "ar": "إمكانية الوصول", "en": "Accessibility" },
+          "details": { "ar": "راجع معايير WCAG الأساسية: التباين، حجم الأهداف، والنص البديل.", "en": "Review core WCAG criteria: contrast, target size and alternative text." },
+          "lessons": [
+            { "title": "أفضل 15 ممارسة لسهولة الوصول إلى موقع الويب", "url": "https://academy.hsoub.com/design/user-experience/أفضل-15-ممارسة-لسهولة-الوصول-إلى-موقع-الويب-r860/", "lang": "ar", "type": "article" },
+            { "title": "Easy Checks: A First Review of Web Accessibility", "url": "https://www.w3.org/WAI/test-evaluate/preliminary/", "lang": "en", "type": "docs" },
+            { "title": "Evaluating Contrast and Color Use (WebAIM)", "url": "https://webaim.org/articles/contrast/evaluating", "lang": "en", "type": "article" }
+          ],
+          "check": {
+            "q": { "ar": "تقرير فيه صورة رسم بياني للمبيعات. أي نص بديل (alt) يفيد من لا يرى الصورة؟", "en": "A report has an image of a sales chart. Which alternative text helps someone who cannot see the image?" },
+            "options": [
+              { "id": "a", "text": { "ar": "chart-final-version-2.png", "en": "chart-final-version-2.png" } },
+              { "id": "b", "text": { "ar": "رسم أعمدة: تضاعفت المبيعات بين يناير ويونيو", "en": "Bar chart: sales doubled between January and June" } },
+              { "id": "c", "text": { "ar": "صورة رسم بياني ملوّن موجودة في الصفحة الثالثة من التقرير", "en": "Image of a colourful chart found on page three of the report" } },
+              { "id": "d", "text": { "ar": "لا شيء، فالرسم واضح للجميع", "en": "Nothing, because the chart is clear to everyone" } }
+            ],
+            "answer": "b",
+            "explain": { "ar": "النص البديل ينقل المعنى الذي تقوله الصورة، لا اسم الملف ولا مجرد أنها صورة.", "en": "Alternative text carries what the image says, not its file name or the fact that it is an image." }
+          }
+        }
       ]
     },
     "advanced": {
       "title": { "ar": "خطة المستوى المتقدم في UI/UX", "en": "UI/UX advanced plan" },
       "summary": { "ar": "ركّز على الاختبار والتحسين وبناء معرض أعمال يقنع جهات التوظيف.", "en": "Focus on testing, iteration and a portfolio that convinces employers." },
       "steps": [
-        { "id": "s1", "title": { "ar": "اختبار قابلية الاستخدام", "en": "Usability testing" }, "details": { "ar": "خطط لاختبار، نفّذه مع مستخدمين، وحوّل الملاحظات إلى تعديلات (المهمة الخامسة).", "en": "Plan a test, run it with users and turn findings into changes (task 5)." } },
-        { "id": "s2", "title": { "ar": "أنظمة التصميم", "en": "Design systems" }, "details": { "ar": "المكونات، الـ Variants، الـ Tokens، والتوثيق. نفّذ المهمة السادسة.", "en": "Components, variants, tokens and documentation. Complete task 6." } },
-        { "id": "s3", "title": { "ar": "التعاون مع المطورين", "en": "Working with developers" }, "details": { "ar": "تعلّم أساسيات HTML و CSS لتفهم حدود التنفيذ، واستخدم وضع Dev Mode لتسليم التصميم.", "en": "Learn HTML and CSS basics to understand build limits, and use Dev Mode for handoff." } },
-        { "id": "s4", "title": { "ar": "معرض الأعمال", "en": "Portfolio" }, "details": { "ar": "اكتب دراستي حالة على الأقل تعرض المشكلة والبحث والحل والنتيجة.", "en": "Write at least two case studies showing the problem, research, solution and outcome." } }
+        {
+          "id": "s1", "hours": 10,
+          "title": { "ar": "اختبار قابلية الاستخدام", "en": "Usability testing" },
+          "details": { "ar": "خطط لاختبار، نفّذه مع مستخدمين، وحوّل الملاحظات إلى تعديلات (المهمة الخامسة).", "en": "Plan a test, run it with users and turn findings into changes (task 5)." },
+          "lessons": [
+            { "title": "كيفية اختبار تصميم تجربة المستخدم UX", "url": "https://academy.hsoub.com/design/user-experience/كيفية-اختبار-تصميم-تجربة-المستخدم-ux-r839/", "lang": "ar", "type": "article" },
+            { "title": "Usability Testing 101", "url": "https://www.nngroup.com/articles/usability-testing-101/", "lang": "en", "type": "article" },
+            { "title": "Why You Only Need to Test with 5 Users", "url": "https://www.nngroup.com/articles/why-you-only-need-to-test-with-5-users/", "lang": "en", "type": "article" },
+            { "title": "Beyond NPS: SUS, NASA-TLX, and the Single Ease Question", "url": "https://www.nngroup.com/articles/measuring-perceived-usability/", "lang": "en", "type": "article" }
+          ],
+          "check": {
+            "q": { "ar": "أثناء اختبار قابلية الاستخدام توقف المستخدم وسألك: «أين أضغط الآن؟». ما أفضل رد؟", "en": "During a usability test the user stops and asks: \"Where do I press now?\" What is the best reply?" },
+            "options": [
+              { "id": "a", "text": { "ar": "«أين تتوقع أن تجده؟»، ثم أراقب ما يفعله", "en": "\"Where would you expect to find it?\", then watch what they do" } },
+              { "id": "b", "text": { "ar": "أشير إلى الزر الصحيح لينتهي بسرعة", "en": "Point to the right button so they finish quickly" } },
+              { "id": "c", "text": { "ar": "أنهي الاختبار لأن المهمة فشلت", "en": "End the test because the task has failed" } },
+              { "id": "d", "text": { "ar": "أشرح له لماذا صممت الشاشة هكذا ثم أكمل الاختبار", "en": "Explain why you designed the screen this way, then carry on with the test" } }
+            ],
+            "answer": "a",
+            "explain": { "ar": "مكان التوقف هو المعلومة التي تبحث عنها. لو ساعدته ضاعت، ولو سألته عرفت ما كان يتوقعه.", "en": "The place where they stop is the information you are looking for. Help them and you lose it; ask them and you learn what they expected." }
+          }
+        },
+        {
+          "id": "s2", "hours": 12,
+          "title": { "ar": "أنظمة التصميم", "en": "Design systems" },
+          "details": { "ar": "المكونات، الـ Variants، الـ Tokens، والتوثيق. نفّذ المهمة السادسة.", "en": "Components, variants, tokens and documentation. Complete task 6." },
+          "lessons": [
+            { "title": "كيف تستفيد من أنظمة التصميم لتسريع عملية تصميم المنتجات", "url": "https://academy.hsoub.com/design/user-interface/كيف-تستفيد-من-أنظمة-التصميم-لتسريع-عملية-تصميم-المنتجات-r819/", "lang": "ar", "type": "article" },
+            { "title": "Introduction to design systems", "url": "https://help.figma.com/hc/en-us/sections/14548397990423-Introduction-to-design-systems", "lang": "en", "type": "course" },
+            { "title": "Guide to variables in Figma", "url": "https://help.figma.com/hc/en-us/articles/15339657135383-Guide-to-variables-in-Figma", "lang": "en", "type": "docs" }
+          ],
+          "check": {
+            "q": { "ar": "ما الـ Design Token في نظام التصميم؟", "en": "What is a design token in a design system?" },
+            "options": [
+              { "id": "a", "text": { "ar": "أيقونة متحركة تظهر للمستخدم أثناء تحميل الصفحة وتختفي بعدها", "en": "An animated icon that the user sees while the page loads and then goes away" } },
+              { "id": "b", "text": { "ar": "كلمة سر تفتح بها ملف Figma", "en": "A password that opens the Figma file" } },
+              { "id": "c", "text": { "ar": "اسم لقيمة تصميم، مثل color-primary للون الأساسي", "en": "A name for a design value, such as color-primary for the main colour" } },
+              { "id": "d", "text": { "ar": "نسخة من المكوّن في صفحة أخرى من الملف", "en": "A copy of a component on another page of the file" } }
+            ],
+            "answer": "c",
+            "explain": { "ar": "عندما تتغير قيمة color-primary في مكان واحد يتغير اللون في كل مكوّن يستخدمها، في التصميم وفي الكود.", "en": "Change the value of color-primary in one place and every component that uses it changes, in the design and in the code." }
+          }
+        },
+        {
+          "id": "s3", "hours": 8,
+          "title": { "ar": "التعاون مع المطورين", "en": "Working with developers" },
+          "details": { "ar": "تعلّم أساسيات HTML و CSS لتفهم حدود التنفيذ، واستخدم وضع Dev Mode لتسليم التصميم.", "en": "Learn HTML and CSS basics to understand build limits, and use Dev Mode for handoff." },
+          "lessons": [
+            { "title": "Guide to Dev Mode", "url": "https://help.figma.com/hc/en-us/articles/15023124644247-Guide-to-Dev-Mode", "lang": "en", "type": "docs" },
+            { "title": "Optimize design files for developer handoff", "url": "https://help.figma.com/hc/en-us/articles/360040521453-Optimize-design-files-for-developer-handoff", "lang": "en", "type": "docs" },
+            { "title": "كورس HTML بالعربي (Elzero)", "url": "https://elzero.org/category/course/html-course/", "lang": "ar", "type": "course" }
+          ],
+          "check": {
+            "q": { "ar": "ستسلّم نموذج تسجيل دخول إلى مطور. أي ملف يجعل التنفيذ واضحًا؟", "en": "You are handing a login form to a developer. Which file makes the work clear?" },
+            "options": [
+              { "id": "a", "text": { "ar": "صورة واحدة بجودة عالية للنموذج وهو فارغ مع شعار الشركة", "en": "One high-quality picture of the empty form, with the company logo on it" } },
+              { "id": "b", "text": { "ar": "كل حالات النموذج (فارغ، خطأ، تحميل) مع المسافات", "en": "Every state of the form (empty, error, loading), with the spacing" } },
+              { "id": "c", "text": { "ar": "رسالة فيها أسماء الألوان من الذاكرة", "en": "A message with the colour names from memory" } },
+              { "id": "d", "text": { "ar": "رابط معرض أعمالك ليفهم أسلوبك في التصميم", "en": "A link to your portfolio so they understand your design style" } }
+            ],
+            "answer": "b",
+            "explain": { "ar": "المطور يبني كل الحالات، فإذا لم تصممها سيخمّنها. الحالات والمسافات والسلوك هي ما يسأل عنه دائمًا.", "en": "The developer builds every state, so any state you leave out will be guessed. States, spacing and behaviour are what they always ask about." }
+          }
+        },
+        {
+          "id": "s4", "hours": 12,
+          "title": { "ar": "معرض الأعمال", "en": "Portfolio" },
+          "details": { "ar": "اكتب دراستي حالة على الأقل تعرض المشكلة والبحث والحل والنتيجة.", "en": "Write at least two case studies showing the problem, research, solution and outcome." },
+          "lessons": [
+            { "title": "Creating a UX Design Portfolio Case Study", "url": "https://www.nngroup.com/videos/ux-design-portfolio-case-study/", "lang": "en", "type": "video" },
+            { "title": "5 Steps to Creating a UX-Design Portfolio", "url": "https://www.nngroup.com/articles/ux-design-portfolios/", "lang": "en", "type": "article" },
+            { "title": "مخرجات تصميمية يجب على كل مصمم تجربة مستخدم أن يتقنها", "url": "https://academy.hsoub.com/design/user-experience/مخرجات-تصميمية-يجب-على-كل-مصمم-تجربة-مستخدم-أن-يتقنها-r699/", "lang": "ar", "type": "article" }
+          ],
+          "check": {
+            "q": { "ar": "ما الذي يجعل دراسة الحالة مقنعة لجهة التوظيف؟", "en": "What makes a case study convincing to an employer?" },
+            "options": [
+              { "id": "a", "text": { "ar": "أكبر عدد من الشاشات النهائية الجميلة بلا أي تعليق عليها", "en": "As many beautiful final screens as possible, with no comment on them" } },
+              { "id": "b", "text": { "ar": "قائمة بكل البرامج التي تعرفها", "en": "A list of every program you know" } },
+              { "id": "c", "text": { "ar": "فقرة طويلة عن حبك للتصميم", "en": "A long paragraph about your love of design" } },
+              { "id": "d", "text": { "ar": "المشكلة، وما قاله المستخدمون، وسبب الحل، والنتيجة", "en": "The problem, what users told you, why this solution, and the result" } }
+            ],
+            "answer": "d",
+            "explain": { "ar": "الشاشات الجميلة كثيرة. ما يميزك هو طريقة تفكيرك: كيف فهمت المشكلة، وكيف وصلت إلى الحل، وماذا تغير بعده.", "en": "Beautiful screens are everywhere. What sets you apart is how you think: how you understood the problem, how you reached the solution and what changed afterwards." }
+          }
+        }
       ]
     }
   },

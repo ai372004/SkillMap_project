@@ -1,10 +1,11 @@
 // The supervisor edits each track's content from the dashboard: level test
-// questions, tasks, plan steps and learning resources. Everything sent is
-// checked here; the database rules (keys and constraints) check it again.
+// questions, tasks, plan steps (with their lessons and check questions) and
+// learning resources. Everything sent is checked here; the database rules
+// (keys and constraints) check it again.
 import { Router } from 'express';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import * as contentAdmin from '../db/contentAdmin.js';
-import { getTrack, getTrackContent, isTrack } from '../content/index.js';
+import { getTrack, getTrackContent, isTrack, planSteps } from '../content/index.js';
 import { badRequest, notFound } from '../utils/httpError.js';
 
 const router = Router();
@@ -14,6 +15,8 @@ const DIFFICULTIES = ['easy', 'medium', 'hard'];
 const LEVEL_IDS = ['beginner', 'intermediate', 'advanced'];
 const OPTION_KEYS = ['a', 'b', 'c', 'd'];
 const RESOURCE_TYPES = ['docs', 'course', 'video', 'article', 'roadmap'];
+const MAX_LESSONS = 8;
+const MAX_HOURS = 200;
 
 function trackOf(req) {
   if (!isTrack(req.params.track)) throw notFound('UNKNOWN_TRACK', 'Unknown track');
@@ -33,16 +36,31 @@ function check(fields) {
   if (fields.length) throw badRequest('VALIDATION', 'Please fill in every field in both languages', { fields });
 }
 
-function readQuestion(body) {
+// A question with four options, the right one and its explanation. `prefix`
+// goes before the names of the fields that need correcting.
+function readChoices(body, fields, prefix = '') {
+  const q = bilingual(body?.q, `${prefix}q`, 500, fields);
+  const given = Array.isArray(body?.options) ? body.options : [];
+  const options = OPTION_KEYS.map((key, i) => ({ id: key, text: bilingual(given[i]?.text, `${prefix}options.${key}`, 300, fields) }));
+  const answer = OPTION_KEYS.includes(body?.answer) ? body.answer : (fields.push(`${prefix}answer`), null);
+  const explain = bilingual(body?.explain, `${prefix}explain`, 500, fields);
+  return { q, options, answer, explain };
+}
+
+// The plan step a question belongs to: one of the track's own steps, or none.
+function readTopic(topic, track, fields) {
+  if (!topic) return null;
+  const known = planSteps(track).some(({ level, step }) => level === topic.level && step.id === topic.step);
+  if (!known) fields.push('topic');
+  return { level: topic.level, step: topic.step };
+}
+
+function readQuestion(body, track) {
   const fields = [];
   const difficulty = DIFFICULTIES.includes(body?.difficulty) ? body.difficulty : (fields.push('difficulty'), null);
-  const q = bilingual(body?.q, 'q', 500, fields);
-  const given = Array.isArray(body?.options) ? body.options : [];
-  const options = OPTION_KEYS.map((key, i) => ({ id: key, text: bilingual(given[i]?.text, `options.${key}`, 300, fields) }));
-  const answer = OPTION_KEYS.includes(body?.answer) ? body.answer : (fields.push('answer'), null);
-  const explain = bilingual(body?.explain, 'explain', 500, fields);
+  const question = { difficulty, topic: readTopic(body?.topic, track, fields), ...readChoices(body, fields) };
   check(fields);
-  return { difficulty, q, options, answer, explain };
+  return question;
 }
 
 function readTask(body) {
@@ -66,21 +84,41 @@ const isHttpUrl = (value) => {
   }
 };
 
-function readResources(body) {
-  const list = Array.isArray(body?.resources) ? body.resources : null;
-  if (!list || list.length > 30) throw badRequest('VALIDATION', 'Send between 0 and 30 resources', { fields: ['resources'] });
-  const fields = [];
-  const out = list.map((r, i) => {
+// A list of links (resources, or the lessons of a step), in the order given.
+function readLinks(value, name, max, fields) {
+  const list = Array.isArray(value) ? value : null;
+  if (!list || list.length > max) throw badRequest('VALIDATION', `Send between 0 and ${max} ${name}`, { fields: [name] });
+  return list.map((r, i) => {
     const title = String(r?.title ?? '').trim();
     const url = String(r?.url ?? '').trim();
-    if (!title || title.length > 200) fields.push(`resources.${i}.title`);
-    if (!isHttpUrl(url) || url.length > 500) fields.push(`resources.${i}.url`);
-    if (!['ar', 'en'].includes(r?.lang)) fields.push(`resources.${i}.lang`);
-    if (!RESOURCE_TYPES.includes(r?.type)) fields.push(`resources.${i}.type`);
+    if (!title || title.length > 200) fields.push(`${name}.${i}.title`);
+    if (!isHttpUrl(url) || url.length > 500) fields.push(`${name}.${i}.url`);
+    if (!['ar', 'en'].includes(r?.lang)) fields.push(`${name}.${i}.lang`);
+    if (!RESOURCE_TYPES.includes(r?.type)) fields.push(`${name}.${i}.type`);
     return { title, url, lang: r?.lang, type: r?.type };
   });
+}
+
+function readResources(body) {
+  const fields = [];
+  const list = readLinks(body?.resources, 'resources', 30, fields);
   check(fields);
-  return out;
+  return list;
+}
+
+function readStep(body) {
+  const fields = [];
+  const hours = Number(body?.hours ?? 0);
+  if (!Number.isInteger(hours) || hours < 0 || hours > MAX_HOURS) fields.push('hours');
+  const step = {
+    hours,
+    title: bilingual(body?.title, 'title', 200, fields),
+    details: bilingual(body?.details, 'details', 1000, fields),
+    lessons: readLinks(body?.lessons, 'lessons', MAX_LESSONS, fields),
+    check: body?.check ? readChoices(body.check, fields, 'check.') : null,
+  };
+  check(fields);
+  return step;
 }
 
 // Everything the editor shows for one track, answers included (admins only).
@@ -96,13 +134,13 @@ router.get('/content/:track', async (req, res) => {
 
 router.post('/content/:track/questions', async (req, res) => {
   const track = trackOf(req);
-  const id = await contentAdmin.saveQuestion(track, null, readQuestion(req.body));
+  const id = await contentAdmin.saveQuestion(track, null, readQuestion(req.body, track));
   res.status(201).json({ id, ...(await trackEditor(track)) });
 });
 
 router.put('/content/:track/questions/:id', async (req, res) => {
   const track = trackOf(req);
-  const id = await contentAdmin.saveQuestion(track, req.params.id, readQuestion(req.body));
+  const id = await contentAdmin.saveQuestion(track, req.params.id, readQuestion(req.body, track));
   res.json({ id, ...(await trackEditor(track)) });
 });
 
@@ -133,10 +171,7 @@ router.delete('/content/:track/tasks/:id', async (req, res) => {
 router.put('/content/:track/plans/:level/steps/:stepId', async (req, res) => {
   const track = trackOf(req);
   if (!LEVEL_IDS.includes(req.params.level)) throw notFound('UNKNOWN_LEVEL', 'Unknown level');
-  const fields = [];
-  const step = { title: bilingual(req.body?.title, 'title', 200, fields), details: bilingual(req.body?.details, 'details', 1000, fields) };
-  check(fields);
-  await contentAdmin.saveStep(track, req.params.level, req.params.stepId, step);
+  await contentAdmin.saveStep(track, req.params.level, req.params.stepId, readStep(req.body));
   res.json(await trackEditor(track));
 });
 

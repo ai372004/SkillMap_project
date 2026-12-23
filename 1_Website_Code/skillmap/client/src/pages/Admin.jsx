@@ -6,7 +6,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
 import { LevelBadge, Meter, StatusPill, TrackChip, trackById } from '../components/Bits.jsx';
 import Pager from '../components/Pager.jsx';
-import { LevelChart, TrackChart } from '../components/Charts.jsx';
+import { HardTopics, LevelChart, TrackChart } from '../components/Charts.jsx';
 import ContentEditor from '../components/ContentEditor.jsx';
 import CodeReview from '../components/CodeReview.jsx';
 import AiPanel from '../components/AiPanel.jsx';
@@ -177,6 +177,18 @@ function Overview({ tracks, onShowQuiet, onShowResets }) {
         />
       )}
 
+      {s.hardTopics && (
+        <section className="panel funnel" aria-labelledby="hard-title">
+          <h2 id="hard-title" className="panel__title">
+            {t('admin.hardTopics.title')}
+          </h2>
+          <p className="muted funnel__lead">
+            {t(s.hardTopics.length ? 'admin.hardTopics.lead' : 'admin.hardTopics.empty')}
+          </p>
+          <HardTopics tracks={tracks} topics={s.hardTopics} />
+        </section>
+      )}
+
       <div className="grid-2">
         <section className="panel" aria-labelledby="rec-title">
           <h2 id="rec-title" className="panel__title">
@@ -277,7 +289,7 @@ function StudentProgress({ student, plan }) {
 }
 
 function StudentDetails({ id, tracks, onClose }) {
-  const { t, formatDate } = useLang();
+  const { t, pick, formatDate } = useLang();
   const details = useAsync(() => api(`/admin/students/${id}`), [id]);
   const dialogRef = useRef(null);
 
@@ -304,6 +316,21 @@ function StudentDetails({ id, tracks, onClose }) {
           {details.data.student.university && <p>{details.data.student.university}</p>}
 
           <StudentProgress student={details.data.student} plan={details.data.plan} />
+
+          {details.data.weakTopics?.length > 0 && (
+            <>
+              <h3>{t('admin.weakTopics')}</h3>
+              <ul className="history">
+                {details.data.weakTopics.map((topic) => (
+                  <li key={`${topic.level}:${topic.step}`}>
+                    <span>{pick(topic.title)}</span>
+                    <LevelBadge level={topic.level} />
+                    <span>{t('admin.hardTopics.wrong', { n: topic.wrong, total: topic.total })}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
 
           <h3>{t('admin.trackHistory')}</h3>
           <ul className="history">

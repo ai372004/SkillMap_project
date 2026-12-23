@@ -42,6 +42,17 @@ export function LanguageProvider({ children }) {
     [lang]
   );
 
+  // A text that changes with a number: tn('plan.hours', 3) looks for the form
+  // the language uses for 3 (one, two, few...) and falls back to `other`.
+  const tn = useCallback(
+    (key, n, vars) => {
+      const form = new Intl.PluralRules(lang).select(n);
+      const known = lookup(dict[lang], `${key}.${form}`) !== undefined;
+      return t(`${key}.${known ? form : 'other'}`, { n, ...vars });
+    },
+    [lang, t]
+  );
+
   // Picks the right language from content objects like { ar: '…', en: '…' }
   const pick = useCallback(
     (value) => (value && typeof value === 'object' ? (value[lang] ?? value.ar ?? '') : (value ?? '')),
@@ -71,8 +82,8 @@ export function LanguageProvider({ children }) {
   );
 
   const value = useMemo(
-    () => ({ lang, setLang, toggle, t, pick, formatDate, formatAgo, dir: lang === 'ar' ? 'rtl' : 'ltr' }),
-    [lang, toggle, t, pick, formatDate, formatAgo]
+    () => ({ lang, setLang, toggle, t, tn, pick, formatDate, formatAgo, dir: lang === 'ar' ? 'rtl' : 'ltr' }),
+    [lang, toggle, t, tn, pick, formatDate, formatAgo]
   );
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

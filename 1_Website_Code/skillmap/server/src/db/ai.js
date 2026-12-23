@@ -25,6 +25,7 @@ export async function draftQuestions(userId, track, attemptNo) {
   return rows.map((row) => ({
     id: row.id,
     difficulty: row.difficulty,
+    topic: row.topic_step ? { level: row.topic_level, step: row.topic_step } : null,
     q: both(row, 'text'),
     options: options.rows.filter((o) => o.question_id === row.id).map((o) => ({ id: o.option_key, text: both(o, 'text') })),
     answer: row.correct_option,
@@ -47,9 +48,10 @@ export async function saveDraft(userId, track, attemptNo, questions) {
     if (rowCount) return false;
     for (const [i, q] of questions.entries()) {
       const { rows } = await db.query(
-        `INSERT INTO ai_questions (user_id, track_id, attempt_no, position, difficulty, text_ar, text_en, correct_option, explain_ar, explain_en)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-        [userId, track, attemptNo, i + 1, q.difficulty, q.q.ar, q.q.en, q.answer, q.explain.ar, q.explain.en]
+        `INSERT INTO ai_questions (user_id, track_id, attempt_no, position, difficulty, text_ar, text_en, correct_option,
+                                   explain_ar, explain_en, topic_level, topic_step)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+        [userId, track, attemptNo, i + 1, q.difficulty, q.q.ar, q.q.en, q.answer, q.explain.ar, q.explain.en, q.topic?.level, q.topic?.step]
       );
       await db.query(
         `INSERT INTO ai_question_options (question_id, option_key, position, text_ar, text_en)

@@ -3,6 +3,7 @@
 import { costOf, failureReason } from '../../server/src/ai/anthropic.js';
 import { writeBatch } from '../../server/src/ai/levelTest.js';
 import { DIFFICULTY_WEIGHTS, levelFromPercent } from '../../server/src/services/scoring.js';
+import { topicScores, weakTopics } from '../../server/src/services/plan.js';
 import { HttpError, badRequest, conflict, notFound } from '../../server/src/utils/httpError.js';
 import { findTask, getTrack, getTrackContent, isTrack } from './content.js';
 import { demoAi } from './ai.js';
@@ -36,6 +37,7 @@ export function reviewOf(result) {
     .map((q) => ({
       id: q.id,
       difficulty: q.difficulty,
+      topic: q.topic ?? null,
       q: q.q,
       options: q.options,
       chosen: result.answers[q.id],
@@ -146,7 +148,7 @@ export function addOversightRoutes({ route, paging, pageInfo, latestResult, leve
     ({ db, user, params, query }) => {
       if (!isTrack(params.track)) throw notFound('UNKNOWN_TRACK', 'Unknown track');
       const latest = latestResult(db, user.id, params.track);
-      if (!latest) return { result: null, latest: true, review: [], reports: {} };
+      if (!latest) return { result: null, latest: true, review: [], topics: [], reports: {} };
       const asked = (r) => r.id === query.get('attempt') && r.user === user.id && r.track === params.track;
       const result = db.levelResults.find(asked) ?? latest;
       const mine = db.questionReports.filter((r) => r.result === result.id);
@@ -154,6 +156,7 @@ export function addOversightRoutes({ route, paging, pageInfo, latestResult, leve
         result: levelOut(result),
         latest: result === latest,
         review: reviewOf(result),
+        topics: weakTopics(result.track, topicScores(reviewOf(result))),
         reports: Object.fromEntries(mine.map((r) => [r.question, { status: r.status, reply: r.reply }])),
       };
     },
