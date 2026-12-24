@@ -39,7 +39,7 @@ function useInstallPrompt() {
 }
 
 export default function Layout() {
-  const { t, toggle, lang } = useLang();
+  const { t, tn, toggle, lang } = useLang();
   const [installPrompt, install] = useInstallPrompt();
   const { user, ready, logout } = useAuth();
   const { theme, toggleTheme, allowDark } = useTheme();
@@ -107,7 +107,7 @@ export default function Layout() {
                   {unseen > 0 && (
                     <span className="nav-badge">
                       <span aria-hidden="true">{unseen}</span>
-                      <span className="sr-only">{t('nav.newReplies', { n: unseen })}</span>
+                      <span className="sr-only">{tn('nav.newReplies', unseen)}</span>
                     </span>
                   )}
                 </NavLink>

@@ -98,7 +98,7 @@ function QuestionReport({ report, track, canEditBank, onDone }) {
 }
 
 function ContentReport({ item, onDone }) {
-  const { t } = useLang();
+  const { t, tn } = useLang();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const { postId, commentId } = item;
@@ -126,7 +126,7 @@ function ContentReport({ item, onDone }) {
         <h3 className="task__title" dir={textDir(item.title)}>
           <Link to={`/community/${postId}${commentId ? `#comment-${commentId}` : ''}`}>{item.title}</Link>
         </h3>
-        <span className="status status--needs_revision">{t('reports.count', { n: item.count })}</span>
+        <span className="status status--needs_revision">{tn('reports.count', item.count)}</span>
       </div>
       <p className="review-meta">
         <span>{t(commentId ? 'reports.commentBy' : 'reports.postBy', { name: item.author })}</span>

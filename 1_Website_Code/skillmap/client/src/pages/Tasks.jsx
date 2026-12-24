@@ -28,7 +28,7 @@ const isGithub = (link) => /^https?:\/\/(www\.)?github\.com\/[^/]+\/[^/]+/.test(
 
 // Reads the chosen files as text and keeps the ones the server accepts.
 function CodeFiles({ id, files, setFiles }) {
-  const { t } = useLang();
+  const { t, tn } = useLang();
   const [problem, setProblem] = useState('');
 
   const pick = async (event) => {
@@ -75,7 +75,7 @@ function CodeFiles({ id, files, setFiles }) {
           {files.map((f) => (
             <li key={f.name}>
               <code dir="ltr">{f.name}</code>
-              <span className="muted">{t('tasks.lines', { n: f.content.split('\n').length })}</span>
+              <span className="muted">{tn('tasks.lines', f.content.split('\n').length)}</span>
               <button
                 type="button"
                 className="link-button link-button--danger"
