@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { LanguageProvider } from '../i18n/LanguageContext.jsx';
 import { AuthProvider } from '../auth/AuthContext.jsx';
+import { getToken, setToken } from '../api.js';
 import ProtectedRoute from '../auth/ProtectedRoute.jsx';
 import { Login } from '../pages/Auth.jsx';
 
@@ -49,6 +50,33 @@ describe('Login page', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('signs in where the browser blocks its storage too', async () => {
+    const blocked = () => {
+      throw new DOMException('Access is denied for this document.', 'SecurityError');
+    };
+    for (const name of ['getItem', 'setItem', 'removeItem']) {
+      vi.spyOn(Storage.prototype, name).mockImplementation(blocked);
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      reply(200, { token: 'new-token', user: { id: '1', name: 'Sara', role: 'student' } })
+    );
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <LanguageProvider>
+          <AuthProvider>
+            <Login />
+          </AuthProvider>
+        </LanguageProvider>
+      </MemoryRouter>
+    );
+    fireEvent.change(document.querySelector('input[type=email]'), { target: { value: 'sara@example.com' } });
+    fireEvent.change(document.querySelector('input[type=password]'), { target: { value: 'secret123' } });
+    fireEvent.click(document.querySelector('button[type=submit]'));
+    await waitFor(() => expect(getToken()).toBe('new-token'));
+    setToken(null);
+    expect(getToken()).toBeNull();
   });
 
   it('shows the server message for wrong credentials', async () => {

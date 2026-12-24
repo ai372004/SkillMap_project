@@ -9,18 +9,28 @@
     />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f6f7f3" />
-    <!-- Applies the saved theme (or the device setting) before the first paint. -->
+    <!-- Applies the saved theme before the first paint. -->
     <script src="/theme-init.js"></script>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:title" content="skillmap" />
-    <meta property="og:description" content="اعرف مسارك التقني ومستواك، واحصل على خطة ومراجعة لكودك وشهادة يمكن التحقق منها." />
+    <meta
+      property="og:description"
+      content="اعرف مسارك التقني ومستواك، واحصل على خطة ومراجعة لكودك وشهادة يمكن التحقق منها."
+    />
     <meta property="og:type" content="website" />
     <title>skillmap</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main class="main page">
+        <h1 class="page-title">skillmap</h1>
+        <p>الموقع يحتاج إلى JavaScript. فعّله من إعدادات المتصفح، ثم أعد تحميل الصفحة.</p>
+        <p lang="en" dir="ltr">This site needs JavaScript. Turn it on in the browser settings, then reload the page.</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -10,18 +10,31 @@
     />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f6f7f3" />
-    <!-- Applies the saved theme (or the device setting) before the first paint. -->
+    <!-- Applies the saved theme before the first paint. -->
     <script>
       /*THEME_INIT*/
     </script>
     <link rel="icon" type="image/png" href="/*FAVICON*/" />
     <meta property="og:title" content="skillmap" />
-    <meta property="og:description" content="اعرف مسارك التقني ومستواك، واحصل على خطة ومراجعة لكودك وشهادة يمكن التحقق منها." />
+    <meta
+      property="og:description"
+      content="اعرف مسارك التقني ومستواك، واحصل على خطة ومراجعة لكودك وشهادة يمكن التحقق منها."
+    />
     <meta property="og:type" content="website" />
     <title>skillmap</title>
   </head>
   <body>
     <div id="root"></div>
+    <!-- Seen in the file previews of phones and mail apps, which don't run scripts. -->
+    <noscript>
+      <main class="main page">
+        <h1 class="page-title">skillmap</h1>
+        <p>هذه معاينة للملف فقط. افتحه من متصفح على الكمبيوتر، أو من Chrome على هاتف Android.</p>
+        <p lang="en" dir="ltr">
+          This is only a preview. Open the file in a browser on a computer, or in Chrome on an Android phone.
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="./main.jsx"></script>
   </body>
 </html>

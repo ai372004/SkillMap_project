@@ -8,6 +8,9 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 import Markdown from '../Markdown.jsx';
 import { Attachments, AuthorLine, CommentIcon, HeartIcon, KindBadge, TagList } from './parts.jsx';
 
+// Says to the page of a post that the visitor came from the feed, so it can lead back to the same place.
+const FROM_FEED = { fromFeed: true };
+
 const wasEdited = (item) => new Date(item.updatedAt) - new Date(item.createdAt) > 60_000;
 
 // Likes at once on screen; the server's count replaces it (or the like is undone if it fails).
@@ -80,7 +83,13 @@ export default function PostCard({ post, full = false, onChange, onTag, actions,
         <KindBadge kind={post.kind} solved={post.solved} />
       </header>
       <Title id={`post-${post.id}`} className="post__title" dir={textDir(post.title)}>
-        {full ? post.title : <Link to={href}>{post.title}</Link>}
+        {full ? (
+          post.title
+        ) : (
+          <Link to={href} state={FROM_FEED}>
+            {post.title}
+          </Link>
+        )}
       </Title>
       {post.body && (
         <div className={`post__body${long ? ' is-clamped' : ''}`}>
@@ -88,7 +97,7 @@ export default function PostCard({ post, full = false, onChange, onTag, actions,
         </div>
       )}
       {long && (
-        <Link to={href} className="text-link post__more">
+        <Link to={href} state={FROM_FEED} className="text-link post__more">
           {t('community.readMore')}
         </Link>
       )}
@@ -134,7 +143,7 @@ export default function PostCard({ post, full = false, onChange, onTag, actions,
             <span className="action__count">{post.commentCount}</span>
           </a>
         ) : (
-          <Link to={href} className="action">
+          <Link to={href} state={FROM_FEED} className="action">
             <CommentIcon />
             <span>{t('community.comments')}</span>
             <span className="action__count">{post.commentCount}</span>

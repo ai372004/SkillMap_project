@@ -2,20 +2,25 @@
 const BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '') + '/api';
 const TOKEN_KEY = 'masar.token';
 
+// The session, in a browser that blocks its storage: the visitor stays signed
+// in until the page is closed.
+let held = null;
+
 export function getToken() {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    return held ?? localStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
 }
 
 export function setToken(token) {
+  held = null;
   try {
     if (token) localStorage.setItem(TOKEN_KEY, token);
     else localStorage.removeItem(TOKEN_KEY);
   } catch {
-    /* ignore blocked storage */
+    held = token;
   }
 }
 

@@ -149,6 +149,14 @@ describe('Signed in', () => {
     expect(await screen.findByRole('button', { name: 'AI assistant' })).toBeInTheDocument();
   });
 
+  it('skips to the content of the page without leaving its address', async () => {
+    show('/plan', [['/plan', <p>Plan page</p>]]);
+    const skip = await screen.findByRole('link', { name: 'Skip to content' });
+    expect(fireEvent.click(skip)).toBe(false); // the browser doesn't follow it
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(screen.getByText('Plan page')).toBeInTheDocument();
+  });
+
   it('leads to the home page after logging out of a page for members', async () => {
     show('/plan', [
       ['/', <p>Home page</p>],

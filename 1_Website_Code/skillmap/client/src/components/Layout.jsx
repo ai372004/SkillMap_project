@@ -70,9 +70,15 @@ export default function Layout() {
     startTransition(logout);
   };
 
+  // Moves there without a new address: the offline demo keeps its page after the #.
+  const skipToContent = (e) => {
+    e.preventDefault();
+    document.getElementById('main').focus();
+  };
+
   return (
     <div className="shell">
-      <a className="skip-link" href="#main">
+      <a className="skip-link" href="#main" onClick={skipToContent}>
         {lang === 'ar' ? 'انتقل إلى المحتوى' : 'Skip to content'}
       </a>
       <header className="topbar">

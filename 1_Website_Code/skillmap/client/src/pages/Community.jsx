@@ -10,6 +10,12 @@ import PostCard from '../components/community/PostCard.jsx';
 
 const KINDS = ['', 'project', 'question', 'post'];
 
+// How many pages of the feed were open, by place in the history: coming back
+// from a post finds the same posts again.
+const opened = new Map();
+
+const unique = (posts) => [...new Map(posts.map((p) => [p.id, p])).values()];
+
 // The community feed: everyone can browse; members post, like and comment.
 // The filters live in the address (?kind=&tag=&q=&sort=), so a filtered feed
 // can be shared and the back button works.
@@ -34,8 +40,9 @@ export default function Community() {
   }
   const tags = useAsync(() => api('/community/tags'), []);
 
-  // The first page comes with the filters; "Show more" adds the next pages,
-  // kept for the filters they were loaded with.
+  // The first page comes with the filters (or all the pages that were open, on
+  // the way back); "Show more" adds the next ones, kept for the filters they
+  // were loaded with.
   const filterKey = `${kind}|${tag}|${q}|${sort}`;
   const pageQuery = (page) => {
     const query = new URLSearchParams({ page: String(page), sort });
@@ -44,9 +51,16 @@ export default function Community() {
     if (q) query.set('q', q);
     return `/community/posts?${query}`;
   };
-  const first = useAsync(() => api(pageQuery(1)), [filterKey]);
+  const openPages = opened.get(location.key) ?? 1;
+  const first = useAsync(async () => {
+    const pages = await Promise.all(Array.from({ length: openPages }, (_, i) => api(pageQuery(i + 1))));
+    return { ...pages[0], posts: pages.flatMap((d) => d.posts) };
+  }, [filterKey]);
   const [more, setMore] = useState({ key: '', page: 1, posts: [], loading: false, error: null });
-  const extra = more.key === filterKey ? more : { page: 1, posts: [], loading: false, error: null };
+  const extra = more.key === filterKey ? more : { page: openPages, posts: [], loading: false, error: null };
+  useEffect(() => {
+    opened.set(location.key, extra.page);
+  }, [location.key, extra.page]);
 
   const setFilter = useCallback(
     (name, value) =>
@@ -81,9 +95,7 @@ export default function Community() {
     }
   };
 
-  const shown = first.data
-    ? [...first.data.posts, ...extra.posts.filter((p) => !first.data.posts.some((x) => x.id === p.id))]
-    : [];
+  const shown = first.data ? unique([...first.data.posts, ...extra.posts]) : [];
   const updatePost = (post) => {
     const swap = (list) => list.map((p) => (p.id === post.id ? post : p));
     first.setData((d) => ({ ...d, posts: swap(d.posts) }));

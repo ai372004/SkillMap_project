@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLang } from './i18n/LanguageContext.jsx';
+import { useScrollPlace } from './scrollPlace.js';
 
 // Page-level behaviour that every screen shares:
-// - scroll to the top and move focus to the main region on navigation
+// - open a page from the top, and go back to where the visitor was on it
+// - move focus to the main region on navigation
 // - set the document title from the route
 const TITLE_KEYS = [
   ['/admin', 'admin.title'],
@@ -26,9 +28,9 @@ const TITLE_KEYS = [
 export function useRouteEffects() {
   const { pathname } = useLocation();
   const { t, lang } = useLang();
+  useScrollPlace();
 
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     const main = document.getElementById('main');
     // Keep the browser's own focus on the first load; move it on later navigations.
     if (main && document.activeElement && document.activeElement !== document.body) main.focus({ preventScroll: true });

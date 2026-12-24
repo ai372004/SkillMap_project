@@ -116,6 +116,27 @@ describe('Community', () => {
     expect(screen.getByText('Posts about')).toBeInTheDocument();
   });
 
+  it('opens more posts, and shows the same ones on the way back from a post', async () => {
+    const pageIn = (u) => Number(new URL(u, 'http://localhost').searchParams.get('page'));
+    const onPage = (n) => post(n, { title: `Post of page ${n}` });
+    serve([
+      [(u) => u.includes('/community/tags'), () => json(200, { tags: [] })],
+      [
+        (u) => u.includes('/community/posts?'),
+        (u) => json(200, { posts: [onPage(pageIn(u))], page: pageIn(u), pages: 3, total: 3 }),
+      ],
+      [(u) => u.endsWith('/community/posts/2'), () => json(200, { post: onPage(2), comments: [] })],
+    ]);
+    renderAt('/community');
+    const shown = () => screen.getAllByRole('article').map((x) => within(x).getByRole('heading').textContent);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Post of page 2' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Back to the community' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more' }));
+    await screen.findByRole('link', { name: 'Post of page 3' });
+    expect(shown()).toEqual(['Post of page 1', 'Post of page 2', 'Post of page 3']);
+  });
+
   it('says so when a post is gone or its address is wrong', async () => {
     serve([
       [(u) => u.endsWith('/community/posts/9'), () => json(404, { error: { code: 'UNKNOWN_POST' } })],

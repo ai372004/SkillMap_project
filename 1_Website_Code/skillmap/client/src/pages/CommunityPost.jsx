@@ -16,7 +16,7 @@ export default function CommunityPost() {
   const { t } = useLang();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { hash } = useLocation();
+  const { hash, state } = useLocation();
   const data = useAsync(() => api(`/community/posts/${id}`), [id]);
   // A notification can lead to a new comment on the post already open.
   useArrival(data.refresh);
@@ -40,6 +40,13 @@ export default function CommunityPost() {
   const setComments = (update) => data.setData((d) => ({ ...d, comments: update(d.comments) }));
   const mine = user?.id === post.author.id;
 
+  // From the feed, this is "back": to the same posts, at the same place.
+  const backToFeed = (e) => {
+    if (!state?.fromFeed || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    navigate(-1);
+  };
+
   const remove = async () => {
     if (!window.confirm(t('community.confirmDeletePost'))) return;
     try {
@@ -53,7 +60,7 @@ export default function CommunityPost() {
   return (
     <div className="page page--narrow community">
       <p className="back-row">
-        <Link to="/community" className="text-link">
+        <Link to="/community" className="text-link" onClick={backToFeed}>
           {t('community.back')}
         </Link>
       </p>
