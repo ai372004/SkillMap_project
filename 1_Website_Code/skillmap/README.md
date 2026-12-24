@@ -9,7 +9,7 @@
 
 ## التشغيل على جهازك
 
-**المطلوب:** Node.js 20 أو أحدث، و PostgreSQL 14 أو أحدث (على الجهاز، أو مشروع مجاني على Neon).
+**المطلوب:** Node.js 22 أو أحدث (نسخة LTS من [nodejs.org](https://nodejs.org))، و PostgreSQL 14 أو أحدث (على الجهاز، أو مشروع مجاني على Neon).
 
 ### 1. الخادم
 
@@ -41,6 +41,8 @@ npm test                                    # بدون قاعدة بيانات
 createdb skillmap_test
 DATABASE_URL_TEST=postgres://postgres:postgres@localhost:5432/skillmap_test npm test   # الرحلة الكاملة
 ```
+
+على Windows (PowerShell) يُكتب المتغير في سطر وحده: `$env:DATABASE_URL_TEST="postgres://postgres:postgres@localhost:5432/skillmap_test"`، ثم `npm test`.
 
 الجزء الثاني يمسح قاعدة الاختبار في البداية، ولذلك لا يعمل إلا على قاعدة اسمها فيه كلمة `test`. لا تستخدم معه قاعدة البيانات الحقيقية. ملفات الاختبار تعمل واحدًا بعد الآخر لأنها تشترك في هذه القاعدة. اختبارات الذكاء الاصطناعي تستخدم بديلًا للنموذج، فلا تحتاج مفتاحًا ولا ترسل شيئًا إلى الإنترنت.
 

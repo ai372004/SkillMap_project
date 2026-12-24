@@ -33,6 +33,11 @@ describe('the sample students', () => {
     assert.deepEqual([levels.youssef, levels.laila, levels.karim, levels.ziad], [['intermediate'], ['beginner'], [], []]);
   });
 
+  test('are the same when Git on Windows changed the line endings of their files', () => {
+    const windows = (name) => codeOf(name).map((f) => ({ ...f, content: f.content.replaceAll('\n', '\r\n') }));
+    assert.deepEqual(sampleHistory({ codeOf: windows, now }), history);
+  });
+
   test('do things in order, between joining and their last visit', () => {
     for (const { name, createdAt, lastSeenAt, quiz, levels } of history) {
       inOrder(name, [createdAt, quiz?.at, levels[0]?.at, lastSeenAt]);

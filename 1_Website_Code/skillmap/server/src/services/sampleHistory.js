@@ -37,6 +37,9 @@ function levelAnswersFor(questions, right) {
   );
 }
 
+// Git on Windows may save the sample files with \r\n at the end of each line.
+const withPlainLines = (file) => ({ ...file, content: file.content.replaceAll('\r\n', '\n') });
+
 // The number of the line in `files` that holds `at`.
 function lineOf(files, name, at) {
   const content = files.find((f) => f.name === name).content;
@@ -93,7 +96,7 @@ export function sampleHistory({ codeOf, students = SAMPLE_STUDENTS, now = Date.n
         // The supervisor may have changed the tasks of the site since.
         .filter((t) => tasks.some((task) => task.id === t.id && task.level === level))
         .map(({ id, sent, code, reply }) => {
-          const files = code ? codeOf(code) : [];
+          const files = code ? codeOf(code).map(withPlainLines) : [];
           const sentAt = ago(sent);
           const work = { files, review: null, explanation: null };
           if (code) {
