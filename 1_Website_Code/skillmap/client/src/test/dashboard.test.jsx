@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '../i18n/LanguageContext.jsx';
 import { AuthProvider, useAuth } from '../auth/AuthContext.jsx';
@@ -60,6 +60,18 @@ describe('Dashboard next step', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('loads everything that failed again', async () => {
+    renderDashboard(base);
+    const online = globalThis.fetch.getMockImplementation();
+    globalThis.fetch.mockImplementation((url) =>
+      String(url).endsWith('/auth/me') ? online(url) : Promise.reject(new TypeError('Failed to fetch'))
+    );
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    globalThis.fetch.mockImplementation(online);
+    fireEvent.click(retry);
+    expect(await nextCard()).toBeInTheDocument();
   });
 
   it('says how long the level test takes', async () => {

@@ -16,17 +16,22 @@ import { forRequest } from '../chatHistory.js';
 const storageKey = (userId) => `skillmap.assistant.${userId}`;
 
 function loadChat(key) {
+  let messages = [];
   try {
     const saved = JSON.parse(sessionStorage.getItem(key) || '[]');
-    return Array.isArray(saved) ? saved.filter((m) => m.content) : [];
+    if (Array.isArray(saved)) messages = saved.filter((m) => m.content);
   } catch {
-    return [];
+    /* storage blocked: the chat starts empty */
   }
+  // Closed before its answer began: the question goes back to the box.
+  const unanswered = messages[messages.length - 1]?.role === 'user' ? messages.pop().content : '';
+  return { messages, unanswered };
 }
 
 function saveChat(key, messages) {
   try {
-    sessionStorage.setItem(key, JSON.stringify(messages.filter((m) => !m.pending).slice(-40)));
+    const kept = messages.filter((m) => m.content).slice(-40);
+    sessionStorage.setItem(key, JSON.stringify(kept.map(({ role, content }) => ({ role, content }))));
   } catch {
     /* storage blocked or full: the chat still works for this visit */
   }
@@ -71,13 +76,15 @@ export default function AssistantPanel({ onClose }) {
   const { t, lang } = useLang();
   const location = useLocation();
   const key = storageKey(user.id);
-  const [messages, setMessages] = useState(() => loadChat(key));
-  const [draft, setDraft] = useState('');
+  const [saved] = useState(() => loadChat(key));
+  const [messages, setMessages] = useState(saved.messages);
+  const [draft, setDraft] = useState(saved.unanswered);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
   const [cut, setCut] = useState(false); // the last answer reached the size limit
   const abortRef = useRef(null);
+  const chatRef = useRef(0); // counts the chats: an answer to an earlier one is left out
   const endRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -120,6 +127,7 @@ export default function AssistantPanel({ onClose }) {
     setCut(false);
     const controller = new AbortController();
     abortRef.current = controller;
+    const chat = chatRef.current;
     let answer = '';
     try {
       await apiStream(
@@ -139,6 +147,7 @@ export default function AssistantPanel({ onClose }) {
       );
       setMessages([...history, { role: 'assistant', content: answer }]);
     } catch (err) {
+      if (chat !== chatRef.current) return;
       if (answer) {
         setMessages([...history, { role: 'assistant', content: answer }]);
       } else {
@@ -161,6 +170,7 @@ export default function AssistantPanel({ onClose }) {
   };
 
   const clear = () => {
+    chatRef.current += 1;
     abortRef.current?.abort();
     setMessages([]);
     setError(null);
@@ -172,7 +182,7 @@ export default function AssistantPanel({ onClose }) {
 
   return (
     <section id="assistant" className="assistant" role="dialog" aria-labelledby="assistant-title">
-      <header className="assistant__head">
+      <div className="assistant__head">
         <span className="assistant__mark" aria-hidden="true">
           <SparkIcon />
         </span>
@@ -189,7 +199,7 @@ export default function AssistantPanel({ onClose }) {
           <span aria-hidden="true">×</span>
           <span className="sr-only">{t('common.close')}</span>
         </button>
-      </header>
+      </div>
 
       <div className="assistant__body" aria-live="polite" aria-busy={busy}>
         {off && status.demoKey === 'missing' && <DemoKeyForm onSaved={refreshStatus} />}

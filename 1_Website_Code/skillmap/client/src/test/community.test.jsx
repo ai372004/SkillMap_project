@@ -116,6 +116,21 @@ describe('Community', () => {
     expect(screen.getByText('Posts about')).toBeInTheDocument();
   });
 
+  it('says so when a post is gone or its address is wrong', async () => {
+    serve([
+      [(u) => u.endsWith('/community/posts/9'), () => json(404, { error: { code: 'UNKNOWN_POST' } })],
+      [(u) => u.endsWith('/community/posts/abc'), () => json(400, { error: { code: 'INVALID_ID' } })],
+    ]);
+    for (const id of ['9', 'abc']) {
+      renderAt(`/community/${id}`);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'This post doesn’t exist or was removed.' })
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Back to the community' })).toHaveAttribute('href', '/community');
+      cleanup();
+    }
+  });
+
   it('a like shows at once and is saved', async () => {
     serve(
       [

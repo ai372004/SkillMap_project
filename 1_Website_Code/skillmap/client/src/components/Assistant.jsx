@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useCallback, useRef, useState } from 'react';
 import { useLang } from '../i18n/LanguageContext.jsx';
 
 // The AI assistant: a chat button in the corner of every page for signed-in
@@ -9,14 +9,20 @@ const AssistantPanel = lazy(() => import('./AssistantPanel.jsx'));
 export default function Assistant() {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  }, []);
   return (
     <>
       {open && (
         <Suspense fallback={null}>
-          <AssistantPanel onClose={() => setOpen(false)} />
+          <AssistantPanel onClose={close} />
         </Suspense>
       )}
       <button
+        ref={buttonRef}
         type="button"
         className={`assistant-fab${open ? ' is-open' : ''}`}
         aria-expanded={open}
@@ -24,7 +30,7 @@ export default function Assistant() {
         onClick={() => setOpen(!open)}
       >
         <Spark />
-        <span className="assistant-fab__label">{t('assistant.open')}</span>
+        <span className={open ? 'sr-only' : 'assistant-fab__label'}>{t('assistant.open')}</span>
       </button>
     </>
   );

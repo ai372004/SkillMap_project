@@ -84,4 +84,11 @@ export function Rich({ text }) {
   );
 }
 
+// A wide table or a block of code scrolls inside its own box, and the keyboard
+// can reach that box to scroll it.
+export function ScrollBox({ as = 'div', ...props }) {
+  const Box = as;
+  return <Box tabIndex={0} {...props} />;
+}
+
 export const trackById = (tracks, id) => (tracks || []).find((t) => t.id === id) || null;

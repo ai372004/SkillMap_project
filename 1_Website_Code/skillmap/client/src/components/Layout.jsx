@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -63,9 +63,11 @@ export default function Layout() {
     return () => document.removeEventListener('visibilitychange', onFocus);
   }, [studentId, location.pathname]);
 
+  // The page changes and the account closes in one step, so a page for members
+  // does not ask to log in again on the way out.
   const handleLogout = () => {
-    logout();
     navigate('/');
+    startTransition(logout);
   };
 
   return (

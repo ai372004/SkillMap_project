@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, createPath, useLocation } from 'react-router-dom';
 import { api } from '../../api.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
 import { textDir } from '../../i18n/textDir.js';
@@ -92,8 +92,14 @@ function Comment({ comment, post, replies, onChanged, onRemoved, onReply, onAnsw
   const canRemove = mine || user?.id === post.author.id || user?.role === 'admin';
   const canAnswer = user?.id === post.author.id && post.kind === 'question';
 
+  const startEditing = () => {
+    setText(comment.body);
+    setEditing(true);
+  };
+
   const save = async (e) => {
     e.preventDefault();
+    setError(null);
     try {
       const d = await api(`/community/comments/${comment.id}`, { method: 'PATCH', body: { body: text } });
       onChanged(d.comment);
@@ -155,7 +161,7 @@ function Comment({ comment, post, replies, onChanged, onRemoved, onReply, onAnsw
           </button>
         )}
         {mine && !editing && (
-          <button type="button" className="link-button" onClick={() => setEditing(true)}>
+          <button type="button" className="link-button" onClick={startEditing}>
             {t('community.edit')}
           </button>
         )}
@@ -258,7 +264,7 @@ export default function Comments({ post, comments, setComments, onPostChange }) 
         <Composer postId={post.id} onAdded={added} />
       ) : (
         <p className="community__guest">
-          <Link to="/login" state={{ from: location.pathname }} className="text-link">
+          <Link to="/login" state={{ from: createPath(location) }} className="text-link">
             {t('community.loginToComment')}
           </Link>
         </p>

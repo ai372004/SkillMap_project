@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { FormError } from '../components/States.jsx';
@@ -29,16 +29,25 @@ function Field({ id, label, hint, error, ...props }) {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Signing in leads back to the page that asked for it. A supervisor has no plan,
+// tasks or tests, so from those pages it leads to the supervisor's page.
+function SignedIn({ user }) {
+  const from = useLocation().state?.from;
+  const theirs = user.role !== 'admin' || /^\/(admin|account|community)/.test(from);
+  const home = user.role === 'admin' ? '/admin' : '/dashboard';
+  return <Navigate to={(theirs && from) || home} replace />;
+}
+
 export function Register() {
   const { t } = useLang();
   const { register, user } = useAuth();
-  const navigate = useNavigate();
+  const { state } = useLocation();
   const [form, setForm] = useState({ name: '', email: '', password: '', university: '', academicYear: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) return <SignedIn user={user} />;
 
   const update = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
 
@@ -55,7 +64,6 @@ export function Register() {
     setError(null);
     try {
       await register(form);
-      navigate('/dashboard');
     } catch (err) {
       if (err.details?.fields)
         setFieldErrors(Object.fromEntries(err.details.fields.map((f) => [f, t(`auth.fields.${f}`)])));
@@ -122,7 +130,9 @@ export function Register() {
         </button>
       </form>
       <p className="auth__switch">
-        <Link to="/login">{t('auth.toLogin')}</Link>
+        <Link to="/login" state={state}>
+          {t('auth.toLogin')}
+        </Link>
       </p>
     </section>
   );
@@ -131,13 +141,12 @@ export function Register() {
 export function Login() {
   const { t } = useLang();
   const { login, user } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
+  const { state } = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace />;
+  if (user) return <SignedIn user={user} />;
 
   const update = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
 
@@ -146,8 +155,7 @@ export function Login() {
     setBusy(true);
     setError(null);
     try {
-      const u = await login(form.email, form.password);
-      navigate(location.state?.from || (u.role === 'admin' ? '/admin' : '/dashboard'));
+      await login(form.email, form.password);
     } catch (err) {
       setError(err);
     } finally {
@@ -186,10 +194,14 @@ export function Login() {
         </button>
       </form>
       <p className="auth__switch">
-        <Link to="/forgot-password">{t('auth.forgotLink')}</Link>
+        <Link to="/forgot-password" state={state}>
+          {t('auth.forgotLink')}
+        </Link>
       </p>
       <p className="auth__switch">
-        <Link to="/register">{t('auth.toRegister')}</Link>
+        <Link to="/register" state={state}>
+          {t('auth.toRegister')}
+        </Link>
       </p>
     </section>
   );
@@ -199,6 +211,7 @@ export function Login() {
 // student a temporary password from the dashboard (changed at the next login).
 export function ForgotPassword() {
   const { t } = useLang();
+  const { state } = useLocation();
   const [email, setEmail] = useState('');
   const [error, setError] = useState(null);
   const [fieldError, setFieldError] = useState('');
@@ -252,7 +265,9 @@ export function ForgotPassword() {
         </form>
       )}
       <p className="auth__switch">
-        <Link to="/login">{t('auth.backToLogin')}</Link>
+        <Link to="/login" state={state}>
+          {t('auth.backToLogin')}
+        </Link>
       </p>
     </section>
   );

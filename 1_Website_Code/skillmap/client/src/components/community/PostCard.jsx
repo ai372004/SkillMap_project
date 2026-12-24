@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useHref, useLocation, useNavigate } from 'react-router-dom';
+import { Link, createPath, useHref, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../api.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
 import { textDir } from '../../i18n/textDir.js';
@@ -20,7 +20,7 @@ function LikeButton({ post, onChange }) {
 
   const toggle = async () => {
     if (!user) {
-      navigate('/login', { state: { from: location.pathname } });
+      navigate('/login', { state: { from: createPath(location) } });
       return;
     }
     const liked = !post.liked;

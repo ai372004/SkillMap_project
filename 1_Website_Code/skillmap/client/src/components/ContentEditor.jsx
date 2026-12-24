@@ -256,7 +256,7 @@ function QuestionForm({ track, plans, question, onSaved, onCancel }) {
   };
   return (
     <form className="editor-form" onSubmit={submit} noValidate>
-      <h3>{question ? t('admin.content.editQuestion', { id: question.id }) : t('admin.content.newQuestion')}</h3>
+      <h2>{question ? t('admin.content.editQuestion', { id: question.id }) : t('admin.content.newQuestion')}</h2>
       <label className="field">
         <span>{t('admin.content.difficulty')}</span>
         <select value={form.difficulty} onChange={(e) => set({ difficulty: e.target.value })}>
@@ -373,7 +373,7 @@ function TaskForm({ track, task, onSaved, onCancel }) {
   };
   return (
     <form className="editor-form" onSubmit={submit} noValidate>
-      <h3>{task ? t('admin.content.editTask', { id: task.id }) : t('admin.content.newTask')}</h3>
+      <h2>{task ? t('admin.content.editTask', { id: task.id }) : t('admin.content.newTask')}</h2>
       <label className="field">
         <span>{t('admin.content.level')}</span>
         <select value={form.level} onChange={(e) => set({ level: e.target.value })}>
@@ -437,9 +437,9 @@ function Tasks({ data, onSaved }) {
       <FormError error={remove.error} />
       {LEVEL_IDS.map((level) => (
         <section key={level} className="editor-group" aria-label={t(`levels.${level}`)}>
-          <h3>
+          <h2>
             <LevelBadge level={level} />
-          </h3>
+          </h2>
           <ul className="editor-list">
             {data.tasks
               .filter((task) => task.level === level)
@@ -494,7 +494,7 @@ function StepForm({ track, level, step, types, onSaved, onCancel }) {
   };
   return (
     <form className="editor-form" onSubmit={submit} noValidate>
-      <h3>{t('admin.content.editStep', { title: pick(step.title) })}</h3>
+      <h2>{t('admin.content.editStep', { title: pick(step.title) })}</h2>
       <Pair
         label={t('admin.content.title')}
         name="title"
@@ -521,7 +521,7 @@ function StepForm({ track, level, step, types, onSaved, onCancel }) {
           onChange={(e) => set({ hours: e.target.value })}
         />
       </label>
-      <h4>{t('admin.content.lessons')}</h4>
+      <h3>{t('admin.content.lessons')}</h3>
       <Links
         name="lessons"
         rows={form.lessons}
@@ -530,7 +530,7 @@ function StepForm({ track, level, step, types, onSaved, onCancel }) {
         addLabel={t('admin.content.addLesson')}
         errors={save.fields}
       />
-      <h4>{t('admin.content.checkQuestion')}</h4>
+      <h3>{t('admin.content.checkQuestion')}</h3>
       <label className="editor-option__right">
         <input
           type="checkbox"
@@ -568,9 +568,9 @@ function Steps({ data, onSaved }) {
       <p className="muted">{t('admin.content.stepsLead')}</p>
       {LEVEL_IDS.map((level) => (
         <section key={level} className="editor-group" aria-label={t(`levels.${level}`)}>
-          <h3>
+          <h2>
             <LevelBadge level={level} /> {pick(data.plans[level].title)}
-          </h3>
+          </h2>
           <ol className="editor-list">
             {data.plans[level].steps.map((step) => (
               <li key={step.id} className="editor-row">
@@ -683,13 +683,7 @@ export default function ContentEditor({ tracks }) {
         </select>
         <div className="segmented" role="group" aria-label={t('admin.tabs.content')}>
           {SECTIONS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={section === key}
-              className="segmented__item"
-              onClick={() => setSection(key)}
-            >
+            <button key={key} type="button" aria-pressed={section === key} onClick={() => setSection(key)}>
               {t(`admin.content.sections.${key}`)}
             </button>
           ))}

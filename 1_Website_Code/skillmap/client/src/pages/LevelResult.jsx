@@ -4,10 +4,11 @@ import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { textDir } from '../i18n/textDir.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { useArrival, useAsync, useTracks } from '../hooks.js';
+import { failureOf, useArrival, useAsync, useTracks } from '../hooks.js';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
 import { LevelBadge, Meter, Rich, latinProps, trackById } from '../components/Bits.jsx';
 import CountUp from '../components/CountUp.jsx';
+import NotFound from './NotFound.jsx';
 
 // "This question is wrong": sent to the supervisor, who can take the question
 // out of the score. Afterwards it shows what became of the report.
@@ -135,11 +136,10 @@ export default function LevelResult() {
   const tracks = useTracks();
 
   if ((saved.loading && !fresh) || tracks.loading) return <Loading />;
-  if ((saved.error && !fresh) || tracks.error)
-    return <ErrorState error={tracks.error || saved.error} onRetry={saved.reload} />;
-
   const track = trackById(tracks.data, trackId);
-  if (!track) return <ErrorState error={{ code: 'UNKNOWN_TRACK' }} />;
+  if (tracks.data && !track) return <NotFound title={t('errors.UNKNOWN_TRACK')} />;
+  const failure = failureOf(tracks, fresh ? {} : saved);
+  if (failure) return <ErrorState {...failure} />;
 
   const result = saved.data?.result ?? fresh?.result;
   const questions = saved.data?.result

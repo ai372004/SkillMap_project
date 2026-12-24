@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
+import { Link, createPath, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -103,7 +103,7 @@ export default function Community() {
             {t('community.newPost')}
           </Link>
         ) : (
-          <Link to="/login" state={{ from: location.pathname }} className="btn btn--ghost">
+          <Link to="/login" state={{ from: createPath(location) }} className="btn btn--ghost">
             {t('community.loginToPost')}
           </Link>
         )}

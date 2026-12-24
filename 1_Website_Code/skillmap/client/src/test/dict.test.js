@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { dict } from '../i18n/dict.js';
 
@@ -18,6 +20,21 @@ describe('translation dictionary', () => {
     const onlyEn = Object.keys(en).filter((k) => !(k in ar));
     expect(onlyAr, 'keys missing in English').toEqual([]);
     expect(onlyEn, 'keys missing in Arabic').toEqual([]);
+  });
+
+  it('has a text for every error the server can send to a person', () => {
+    // Only a broken or hand-made request gets these; the general text is enough.
+    const technical =
+      'INVALID_JSON INVALID_STATUS DUPLICATE UNKNOWN_LEVEL NOT_FOUND FORBIDDEN NOT_GITHUB AI_BAD_OUTPUT';
+    const server = path.resolve(import.meta.dirname, '../../../server/src');
+    const files = readdirSync(server, { recursive: true }).filter((file) => file.endsWith('.js'));
+    const code = files.map((file) => readFileSync(path.join(server, file), 'utf8')).join('\n');
+    const thrown = code.matchAll(
+      /(?:badRequest|notFound|conflict|forbidden|unauthorized|HttpError|AiError)\((?:\d+, )?'([A-Z_]+)'/g
+    );
+    const codes = [...new Set([...thrown].map((m) => m[1]))];
+    expect(codes.length).toBeGreaterThan(30);
+    expect(codes.filter((c) => !dict.en.errors[c] && !technical.split(' ').includes(c))).toEqual([]);
   });
 
   it('has no empty strings', () => {

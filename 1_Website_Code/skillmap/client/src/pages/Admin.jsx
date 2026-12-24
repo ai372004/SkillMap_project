@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, apiDownload } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
-import { useAsync, useTracks } from '../hooks.js';
+import { failureOf, useAsync, useTracks } from '../hooks.js';
 import EmptyState from '../components/EmptyState.jsx';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
-import { LevelBadge, Meter, StatusPill, TrackChip, trackById } from '../components/Bits.jsx';
+import { LevelBadge, Meter, ScrollBox, StatusPill, TrackChip, trackById } from '../components/Bits.jsx';
 import Pager from '../components/Pager.jsx';
 import { HardTopics, LevelChart, TrackChart } from '../components/Charts.jsx';
 import ContentEditor from '../components/ContentEditor.jsx';
@@ -207,7 +207,7 @@ function Overview({ tracks, onShowQuiet, onShowResets }) {
           <LevelChart tracks={tracks} levelsByTrack={s.levelsByTrack} />
           <details className="chart__table">
             <summary>{t('admin.chart.showTable')}</summary>
-            <div className="table-wrap">
+            <ScrollBox className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>
@@ -230,7 +230,7 @@ function Overview({ tracks, onShowQuiet, onShowResets }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollBox>
           </details>
         </section>
       </div>
@@ -313,7 +313,7 @@ function StudentDetails({ id, tracks, onClose }) {
       {details.error && <ErrorState error={details.error} onRetry={details.reload} />}
       {details.data && (
         <div className="dialog__body">
-          <p className="muted" dir="ltr">
+          <p className="muted break" dir="ltr">
             {details.data.student.email}
           </p>
           {details.data.student.university && <p>{details.data.student.university}</p>}
@@ -534,14 +534,9 @@ function Students({ tracks, initialQuiet = false, initialReset = false }) {
       {list.data &&
         !list.data.students.length &&
         (query.search || query.track || query.quiet || query.reset ? (
-          <EmptyState art="start" title={t('admin.noStudents')} text={t('admin.noStudentsHint')} headingLevel={3} />
+          <EmptyState art="start" title={t('admin.noStudents')} text={t('admin.noStudentsHint')} />
         ) : (
-          <EmptyState
-            art="start"
-            title={t('admin.noStudentsYet')}
-            text={t('admin.noStudentsYetHint')}
-            headingLevel={3}
-          />
+          <EmptyState art="start" title={t('admin.noStudentsYet')} text={t('admin.noStudentsYetHint')} />
         ))}
       {list.data && list.data.students.length > 0 && (
         <div className="table-wrap">
@@ -592,7 +587,16 @@ function Students({ tracks, initialQuiet = false, initialReset = false }) {
           label={t('admin.tabs.students')}
         />
       )}
-      {openId && <StudentDetails id={openId} tracks={tracks} onClose={() => setOpenId(null)} />}
+      {openId && (
+        <StudentDetails
+          id={openId}
+          tracks={tracks}
+          onClose={() => {
+            setOpenId(null);
+            list.refresh(); // a new password there answers the request shown in the list
+          }}
+        />
+      )}
     </>
   );
 }
@@ -642,7 +646,7 @@ function ReviewItem({ sub, task, track, onSaved }) {
   return (
     <li className="task" style={{ '--track-base': track?.color }}>
       <div className="task__head">
-        <h3 className="task__title">{task ? pick(task.title) : sub.taskId}</h3>
+        <h2 className="task__title">{task ? pick(task.title) : sub.taskId}</h2>
         <StatusPill status={sub.status} />
       </div>
       <p className="review-meta">
@@ -736,6 +740,13 @@ function Submissions({ tracks }) {
       return { ...d, submissions, total: d.total - (d.submissions.length - submissions.length) };
     });
 
+  // The last one on this page was reviewed, but more are waiting: show those.
+  if (subs.data?.total > 0 && !subs.data.submissions.length) {
+    if (page > 1) setPage(page - 1);
+    else subs.reload();
+  }
+  const failure = failureOf(subs, tasks);
+
   return (
     <>
       <div className="filters">
@@ -777,15 +788,15 @@ function Submissions({ tracks }) {
         </select>
       </div>
 
-      {(subs.loading || tasks.loading) && <Loading shape="rows" />}
-      {subs.error && <ErrorState error={subs.error} onRetry={subs.reload} />}
+      {!failure && (subs.loading || tasks.loading) && <Loading shape="rows" />}
+      {failure && <ErrorState {...failure} />}
       {subs.data &&
         tasks.data &&
         !subs.data.submissions.length &&
         (status === 'pending' && !track ? (
-          <EmptyState art="done" title={t('admin.allReviewed')} text={t('admin.allReviewedHint')} headingLevel={3} />
+          <EmptyState art="done" title={t('admin.allReviewed')} text={t('admin.allReviewedHint')} />
         ) : (
-          <EmptyState art="start" title={t('admin.noSubmissions')} headingLevel={3} />
+          <EmptyState art="start" title={t('admin.noSubmissions')} />
         ))}
       {subs.data && tasks.data && (
         <ul className="task-list">
@@ -902,7 +913,7 @@ export default function Admin() {
             tracks={tracks.data}
             counts={open.data}
             canEditBank={TABS.includes('content')}
-            onChange={open.reload}
+            onChange={open.refresh}
           />
         )}
         {tab === 'content' && <ContentEditor tracks={tracks.data} />}

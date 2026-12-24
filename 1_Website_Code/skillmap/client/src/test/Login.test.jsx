@@ -1,19 +1,33 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { LanguageProvider } from '../i18n/LanguageContext.jsx';
 import { AuthProvider } from '../auth/AuthContext.jsx';
+import ProtectedRoute from '../auth/ProtectedRoute.jsx';
 import { Login } from '../pages/Auth.jsx';
 
-function renderLogin() {
+function Result() {
+  const { search, hash } = useLocation();
+  return <p>Result page {search + hash}</p>;
+}
+
+function renderLogin(from = '/login') {
   render(
-    <MemoryRouter initialEntries={['/login']}>
+    <MemoryRouter initialEntries={[from]}>
       <LanguageProvider>
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/dashboard" element={<p>Dashboard page</p>} />
             <Route path="/admin" element={<p>Admin page</p>} />
+            <Route
+              path="/level-result/frontend"
+              element={
+                <ProtectedRoute>
+                  <Result />
+                </ProtectedRoute>
+              }
+            />
           </Routes>
         </AuthProvider>
       </LanguageProvider>
@@ -61,6 +75,24 @@ describe('Login page', () => {
     fill('sara@example.com', 'secret123');
     expect(await screen.findByText('Dashboard page')).toBeInTheDocument();
     await waitFor(() => expect(localStorage.getItem('masar.token')).toBe('tok'));
+  });
+
+  it('goes back to the page that asked for signing in, with its whole address', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      reply(200, { token: 'tok', user: { id: 'u1', name: 'Sara', role: 'student' } })
+    );
+    renderLogin('/level-result/frontend?attempt=3#q2');
+    fill('sara@example.com', 'secret123');
+    expect(await screen.findByText('Result page ?attempt=3#q2')).toBeInTheDocument();
+  });
+
+  it('sends a supervisor who opened a page of the students to the admin panel', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      reply(200, { token: 'tok', user: { id: 'a1', name: 'Admin', role: 'admin' } })
+    );
+    renderLogin('/level-result/frontend');
+    fill('admin@example.com', 'secret123');
+    expect(await screen.findByText('Admin page')).toBeInTheDocument();
   });
 
   it('sends a supervisor to the admin panel', async () => {

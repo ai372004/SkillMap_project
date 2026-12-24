@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { textDir } from '../i18n/textDir.js';
+import { Rich, ScrollBox } from './Bits.jsx';
 
 // Light Markdown for text people and the AI write: paragraphs, headings,
 // lists, **bold**, `code`, ``` code blocks ```, and links. It is turned into
@@ -10,7 +11,8 @@ const FENCE = /^\s*```\s*([\w+#.-]*)\s*$/;
 const HEADING = /^(#{1,4})\s+(.+)$/;
 const BULLET = /^\s*[-*•]\s+/;
 const NUMBER = /^\s*\d+[.)]\s+/;
-const startsBlock = (line) => FENCE.test(line) || HEADING.test(line) || BULLET.test(line) || NUMBER.test(line);
+const RULE = /^\s*([-*_])\s*(\1\s*){2,}$/; // "---" between two parts
+const startsBlock = (line) => [FENCE, HEADING, BULLET, NUMBER, RULE].some((re) => re.test(line));
 
 function parse(text) {
   const lines = String(text || '')
@@ -27,7 +29,7 @@ function parse(text) {
       while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) code.push(lines[i++]);
       i += 1;
       blocks.push({ type: 'code', lang: fence[1], text: code.join('\n') });
-    } else if (!line.trim()) {
+    } else if (!line.trim() || RULE.test(line)) {
       i += 1;
     } else if (HEADING.test(line)) {
       blocks.push({ type: 'heading', text: HEADING.exec(line)[2] });
@@ -35,8 +37,10 @@ function parse(text) {
     } else if (BULLET.test(line) || NUMBER.test(line)) {
       const marker = BULLET.test(line) ? BULLET : NUMBER;
       const items = [];
-      while (i < lines.length && marker.test(lines[i])) items.push(lines[i++].replace(marker, ''));
-      blocks.push({ type: marker === BULLET ? 'ul' : 'ol', items });
+      while (i < lines.length && marker.test(lines[i]) && !RULE.test(lines[i]))
+        items.push(lines[i++].replace(marker, ''));
+      // A numbered list goes on after a code block in the middle of it, so it keeps its own numbers.
+      blocks.push(marker === BULLET ? { type: 'ul', items } : { type: 'ol', items, start: parseInt(line, 10) });
     } else {
       const para = [];
       while (i < lines.length && lines[i].trim() && !startsBlock(lines[i])) para.push(lines[i++]);
@@ -48,7 +52,7 @@ function parse(text) {
 
 // `code`, **bold**, [text](https://…) and bare https:// links.
 const INLINE =
-  /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\))|(https?:\/\/[^\s<>()]*[^\s<>().,!?؛،:'"])/g;
+  /(`[^`\n]+`)|(\*\*(?:`[^`\n]+`|[^*`\n])+\*\*)|(\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\))|(https?:\/\/[^\s<>()]*[^\s<>().,!?؛،:'"])/g;
 
 const linkProps = { target: '_blank', rel: 'noopener noreferrer nofollow ugc' };
 
@@ -67,11 +71,11 @@ function inline(text) {
         </code>
       );
     } else if (m[2]) {
-      out.push(<strong key={key}>{m[2].slice(2, -2)}</strong>);
+      out.push(<strong key={key}>{inline(m[2].slice(2, -2))}</strong>);
     } else if (m[3]) {
       out.push(
         <a key={key} href={m[5]} {...linkProps}>
-          {m[4]}
+          <Rich text={m[4]} />
         </a>
       );
     } else {
@@ -107,9 +111,9 @@ function CodeBlock({ lang, text }) {
           {copied ? t('common.copied') : t('common.copy')}
         </button>
       </div>
-      <pre dir="ltr">
+      <ScrollBox as="pre" dir="ltr">
         <code>{text}</code>
-      </pre>
+      </ScrollBox>
     </div>
   );
 }
@@ -132,7 +136,7 @@ export default function Markdown({ text, className = '' }) {
         if (block.type === 'ul' || block.type === 'ol') {
           const List = block.type;
           return (
-            <List key={i} dir={dirOf(block.items.join('\n'))}>
+            <List key={i} start={block.start} dir={dirOf(block.items.join('\n'))}>
               {block.items.map((item, j) => (
                 <li key={j}>{inline(item)}</li>
               ))}

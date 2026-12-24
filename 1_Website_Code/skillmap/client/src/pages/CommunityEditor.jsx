@@ -6,6 +6,7 @@ import { textDir } from '../i18n/textDir.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useAsync, useTracks } from '../hooks.js';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
+import NotFound from './NotFound.jsx';
 import FilePicker from '../components/community/FilePicker.jsx';
 import { pickedFrom, readyIds, stillUploading } from '../components/community/uploads.js';
 
@@ -226,6 +227,9 @@ export default function CommunityEditor() {
   const existing = useAsync(() => (id ? api(`/community/posts/${id}`) : Promise.resolve(null)), [id]);
 
   if (existing.loading) return <Loading />;
+  if (['UNKNOWN_POST', 'INVALID_ID'].includes(existing.error?.code)) {
+    return <NotFound title={t('community.postGone')} to="/community" back={t('community.back')} />;
+  }
   if (existing.error) return <ErrorState error={existing.error} onRetry={existing.reload} />;
 
   const post = existing.data?.post;
@@ -253,11 +257,7 @@ export default function CommunityEditor() {
       };
 
   if (post && post.author.id !== user.id) {
-    return (
-      <div className="page page--narrow">
-        <p className="state">{t('errors.NOT_YOURS')}</p>
-      </div>
-    );
+    return <NotFound title={t('errors.NOT_YOURS')} to={`/community/${post.id}`} back={t('common.back')} />;
   }
 
   return (

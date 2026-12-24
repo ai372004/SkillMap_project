@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '../i18n/LanguageContext.jsx';
 import { AuthProvider, useAuth } from '../auth/AuthContext.jsx';
@@ -64,13 +64,44 @@ function WhenSignedIn({ children }) {
   return user ? children : null;
 }
 
+const renderAdmin = () =>
+  render(
+    <MemoryRouter>
+      <LanguageProvider>
+        <AuthProvider>
+          <WhenSignedIn>
+            <Admin />
+          </WhenSignedIn>
+        </AuthProvider>
+      </LanguageProvider>
+    </MemoryRouter>
+  );
+
 describe('Admin overview', () => {
+  let waiting; // tasks that wait for a review, two on a page
   beforeEach(() => {
+    waiting = [1, 2, 3].map((id) => ({
+      id,
+      taskId: `t${id}`,
+      track: 'frontend',
+      status: 'pending',
+      updatedAt: new Date().toISOString(),
+      user: { name: 'Omar Quiet' },
+    }));
     localStorage.clear();
     localStorage.setItem('masar.lang', 'en');
     localStorage.setItem('masar.token', 'admin-token');
-    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url, init = {}) => {
       const u = String(url);
+      if (/\/tracks\/\w+\/tasks$/.test(u)) return json({ tasks: [] });
+      if (u.includes('/admin/submissions?'))
+        return json({ submissions: waiting.slice(0, 2), page: 1, pages: 2, total: waiting.length });
+      if (init.method === 'PATCH') {
+        const id = Number(u.split('/').pop());
+        const reviewed = { ...waiting.find((s) => s.id === id), status: 'approved' };
+        waiting = waiting.filter((s) => s.id !== id);
+        return json({ submission: reviewed });
+      }
       if (u.endsWith('/auth/me')) return json({ user: { id: 'a1', name: 'Admin', role: 'admin' } });
       if (u.endsWith('/tracks')) return json({ tracks: TRACKS });
       if (u.endsWith('/admin/stats')) return json(STATS);
@@ -86,17 +117,7 @@ describe('Admin overview', () => {
   });
 
   it('shows where students stop and leads to the quiet ones', async () => {
-    render(
-      <MemoryRouter>
-        <LanguageProvider>
-          <AuthProvider>
-            <WhenSignedIn>
-              <Admin />
-            </WhenSignedIn>
-          </AuthProvider>
-        </LanguageProvider>
-      </MemoryRouter>
-    );
+    renderAdmin();
     const funnel = (await screen.findByRole('heading', { name: 'Where do students stop?' })).closest('section');
     expect(within(funnel).getAllByRole('listitem')).toHaveLength(6);
     expect(within(funnel).getByText('70% of sign-ups')).toBeInTheDocument();
@@ -118,17 +139,7 @@ describe('Admin overview', () => {
     HTMLDialogElement.prototype.showModal = function open() {
       this.open = true;
     };
-    render(
-      <MemoryRouter>
-        <LanguageProvider>
-          <AuthProvider>
-            <WhenSignedIn>
-              <Admin />
-            </WhenSignedIn>
-          </AuthProvider>
-        </LanguageProvider>
-      </MemoryRouter>
-    );
+    renderAdmin();
     fireEvent.click(await screen.findByRole('tab', { name: 'Students' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Omar Quiet' }));
     const list = (await screen.findByText('To-do list')).closest('li');
@@ -137,5 +148,18 @@ describe('Admin overview', () => {
     expect(within(list).queryByRole('link')).toBeNull();
     const page = screen.getByText('My page').closest('li');
     expect(within(page).getByRole('link')).toHaveAttribute('href', 'https://github.com/a/b');
+  });
+
+  it('brings the next tasks after the last one on the page is reviewed', async () => {
+    renderAdmin();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Submissions' }));
+    await screen.findByRole('heading', { name: 't2' });
+    screen.getAllByRole('button', { name: 'Approve' }).forEach((button) => fireEvent.click(button));
+    expect(await screen.findByRole('heading', { name: 't3' })).toBeInTheDocument();
+    expect(screen.queryByText('Nothing waiting for review')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Nothing waiting for review' })).toBeInTheDocument()
+    );
   });
 });

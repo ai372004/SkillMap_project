@@ -21,7 +21,7 @@ function PagedList({ url, field, empty, label, children }) {
   const list = useAsync(() => api(`${url}${url.includes('?') ? '&' : '?'}page=${page}&pageSize=10`), [url, page]);
   if (list.loading) return <Loading shape="rows" />;
   if (list.error) return <ErrorState error={list.error} onRetry={list.reload} />;
-  if (!list.data.total) return <EmptyState art="done" title={empty} headingLevel={3} />;
+  if (!list.data.total) return <EmptyState art="done" title={empty} />;
   const items = list.data[field];
   // An item that was decided on leaves the list; after the last one on a page, show the page before.
   const onDone = () => (items.length === 1 && page > 1 ? setPage(page - 1) : list.reload());
@@ -123,9 +123,9 @@ function ContentReport({ item, onDone }) {
   return (
     <li className="task">
       <div className="task__head">
-        <h3 className="task__title" dir={textDir(item.title)}>
+        <h2 className="task__title" dir={textDir(item.title)}>
           <Link to={`/community/${postId}${commentId ? `#comment-${commentId}` : ''}`}>{item.title}</Link>
-        </h3>
+        </h2>
         <span className="status status--needs_revision">{tn('reports.count', item.count)}</span>
       </div>
       <p className="review-meta">

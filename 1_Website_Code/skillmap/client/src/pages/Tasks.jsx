@@ -43,12 +43,18 @@ function CodeFiles({ id, files, setFiles }) {
         continue;
       }
       const content = await file.text();
-      if (content.length > MAX_FILE_CHARS || content.includes('\u0000')) {
-        setProblem(t('tasks.codeFileBad', { name: file.name }));
+      if (!content.trim() || content.length > MAX_FILE_CHARS || content.includes('\u0000')) {
+        setProblem(t(content.trim() ? 'tasks.codeFileBad' : 'tasks.codeFileEmpty', { name: file.name }));
         continue;
       }
-      if (next.length >= MAX_CODE_FILES) break;
-      next.push({ name: file.name, content });
+      // Choosing a file again puts its new version in its place.
+      const same = next.findIndex((f) => f.name === file.name);
+      if (same >= 0) next[same] = { name: file.name, content };
+      else if (next.length < MAX_CODE_FILES) next.push({ name: file.name, content });
+      else {
+        setProblem(t('errors.CODE_TOO_MANY'));
+        break;
+      }
     }
     if (next.reduce((sum, f) => sum + f.content.length, 0) > MAX_CODE_CHARS) {
       setProblem(t('errors.CODE_TOO_LARGE'));

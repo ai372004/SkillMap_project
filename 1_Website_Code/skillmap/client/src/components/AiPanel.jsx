@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import AiWorking from './AiWorking.jsx';
+import { ScrollBox } from './Bits.jsx';
 import { FormError } from './States.jsx';
 import QuestionCard from './QuestionCard.jsx';
 
@@ -97,7 +98,7 @@ export default function AiPanel({ ai }) {
         </div>
       </dl>
       {calls.length > 0 && (
-        <div className="table-wrap">
+        <ScrollBox className="table-wrap">
           <table className="table">
             <caption>{t('aiPanel.month', { cost: dollars(known.reduce((sum, c) => sum + c.cost, 0)) })}</caption>
             <thead>
@@ -121,7 +122,7 @@ export default function AiPanel({ ai }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
       )}
       <Check enabled={ai.enabled} />
     </section>

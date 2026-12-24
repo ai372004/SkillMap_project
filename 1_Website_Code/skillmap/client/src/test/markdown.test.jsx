@@ -28,6 +28,17 @@ describe('Markdown', () => {
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
   });
 
+  it('keeps code inside bold text and links, and the numbers of a list with code in the middle', () => {
+    const { container } = show(
+      '1. Use **`flex-wrap: wrap` on the parent**:\n\n```css\n.a { flex-wrap: wrap; }\n```\n\n2. Read [`gap`](https://developer.mozilla.org/gap)\n3. Try it\n\n---\n\nDone'
+    );
+    expect(container.querySelector('strong')).toHaveTextContent(/^flex-wrap: wrap on the parent$/);
+    expect(container.querySelector('strong code')).toHaveTextContent('flex-wrap: wrap');
+    expect(screen.getByRole('link', { name: 'gap' }).querySelector('code')).toBeInTheDocument();
+    expect([...container.querySelectorAll('ol')].map((ol) => ol.start)).toEqual([1, 2]);
+    expect(container.textContent).not.toContain('---');
+  });
+
   it('never turns text into HTML or script links', () => {
     const { container } = show('<img src=x onerror="alert(1)"> [click](javascript:alert(1))');
     expect(container.querySelector('img')).toBeNull();

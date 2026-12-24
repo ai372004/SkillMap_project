@@ -131,7 +131,6 @@ export default function Certificate() {
             <button
               key={c.code}
               type="button"
-              className="segmented__item"
               aria-pressed={c === shown}
               onClick={() => setParams({ code: c.code }, { replace: true })}
             >

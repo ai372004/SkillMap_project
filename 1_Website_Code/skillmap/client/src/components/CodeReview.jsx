@@ -9,7 +9,7 @@ import ScoreRing from './ScoreRing.jsx';
 export default function CodeReview({ review }) {
   const { t } = useLang();
   return (
-    <section className={`code-review code-review--${review.verdict}`} aria-label={t('review.title')}>
+    <div className={`code-review code-review--${review.verdict}`} role="group" aria-label={t('review.title')}>
       <div className="code-review__head">
         <ScoreRing
           value={review.score}
@@ -46,6 +46,6 @@ export default function CodeReview({ review }) {
         </ul>
       )}
       <p className="code-review__foot">{t('review.disclaimer')}</p>
-    </section>
+    </div>
   );
 }

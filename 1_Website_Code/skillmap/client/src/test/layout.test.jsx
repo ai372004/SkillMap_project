@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { LanguageProvider } from '../i18n/LanguageContext.jsx';
 import { AuthProvider } from '../auth/AuthContext.jsx';
+import ProtectedRoute from '../auth/ProtectedRoute.jsx';
 import { ThemeProvider } from '../theme/ThemeContext.jsx';
 import Layout from '../components/Layout.jsx';
 
@@ -107,6 +108,24 @@ describe('Signed in', () => {
     expect(screen.queryByRole('button', { name: 'AI assistant' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Leave the test' }));
     expect(await screen.findByRole('button', { name: 'AI assistant' })).toBeInTheDocument();
+  });
+
+  it('leads to the home page after logging out of a page for members', async () => {
+    show('/plan', [
+      ['/', <p>Home page</p>],
+      ['/login', <p>Login page</p>],
+      [
+        '/plan',
+        <ProtectedRoute>
+          <p>My plan page</p>
+        </ProtectedRoute>,
+      ],
+    ]);
+    expect(await screen.findByText('My plan page')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+    expect(await screen.findByText('Home page')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Log in' })).toBeInTheDocument();
+    expect(localStorage.getItem('masar.token')).toBeNull();
   });
 
   it('closes the menu and the notifications on another page, and leaves them closed on the way back', async () => {

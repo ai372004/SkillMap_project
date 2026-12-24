@@ -79,7 +79,7 @@ export default function Account() {
     <section className="auth">
       <h1 className="page-title">{t('account.title')}</h1>
       <p className="page-lead">{user?.name}</p>
-      <p className="muted" dir="ltr">
+      <p className="muted break" dir="ltr">
         {user?.email}
       </p>
 

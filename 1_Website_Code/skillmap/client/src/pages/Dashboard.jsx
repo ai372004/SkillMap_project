@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
-import { useAsync, useTracks } from '../hooks.js';
+import { failureOf, useAsync, useTracks } from '../hooks.js';
 import { ErrorState, Loading } from '../components/States.jsx';
 import JourneyLine from '../components/JourneyLine.jsx';
 import Badges from '../components/Badges.jsx';
@@ -80,8 +80,8 @@ export default function Dashboard() {
   const tracks = useTracks();
 
   if (progress.loading || tracks.loading) return <Loading />;
-  if (progress.error || tracks.error)
-    return <ErrorState error={progress.error || tracks.error} onRetry={progress.reload} />;
+  const failure = failureOf(progress, tracks);
+  if (failure) return <ErrorState {...failure} />;
 
   const { user, trackResult, levelResults, levelHistory = [], submissions, summary, badges, plan } = progress.data;
   const { certificates = [] } = progress.data;

@@ -66,6 +66,12 @@ export function useAsync(loader, deps = []) {
   };
 }
 
+/** What to show when some of a page's loads failed: the error, and a retry of every one that failed. */
+export function failureOf(...loads) {
+  const failed = loads.filter((x) => x.error);
+  return failed.length > 0 && { error: failed[0].error, onRetry: () => failed.forEach((x) => x.reload()) };
+}
+
 /**
  * Calls `refresh` when a link leads to the page that is already open, as a
  * notification about it does: the address is the same, but there is news.

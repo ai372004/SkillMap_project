@@ -113,7 +113,7 @@ export function ExplainResult({ explanation, forSupervisor = false, children }) 
   const { score, questions } = explanation;
   const level = levelOf(score);
   return (
-    <section className="code-review code-explain" aria-label={t('explain.title')}>
+    <div className="code-review code-explain" role="group" aria-label={t('explain.title')}>
       <div className="code-review__head">
         <ScoreRing value={score} label={t('explain.scoreLabel', { n: score })} tone={TONES[level]} />
         <div>
@@ -156,7 +156,7 @@ export function ExplainResult({ explanation, forSupervisor = false, children }) 
       </ol>
       {children}
       <p className="code-review__foot">{t('explain.disclaimer')}</p>
-    </section>
+    </div>
   );
 }
 
@@ -199,7 +199,7 @@ export default function CodeExplain({ submission, onChange }) {
 
   if (explanation?.answeredAt) return <ExplainResult explanation={explanation}>{start}</ExplainResult>;
   return (
-    <section className="code-review code-explain" aria-label={t('explain.title')}>
+    <div className="code-review code-explain" role="group" aria-label={t('explain.title')}>
       <p className="code-review__title">{t('explain.title')}</p>
       {explanation ? (
         <Questions key={explanation.id} explanation={explanation} submissionId={submission.id} onChange={onChange} />
@@ -209,6 +209,6 @@ export default function CodeExplain({ submission, onChange }) {
           {start}
         </>
       )}
-    </section>
+    </div>
   );
 }

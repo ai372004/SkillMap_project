@@ -117,6 +117,61 @@ describe('AI assistant', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Continue the answer' })).not.toBeInTheDocument());
   });
 
+  // An answer that started and has not ended yet; stopping the request ends it.
+  function serveUnfinished(first) {
+    serve(true);
+    const others = globalThis.fetch.getMockImplementation();
+    globalThis.fetch.mockImplementation((url, init = {}) => {
+      if (!String(url).endsWith('/ai/chat')) return others(url, init);
+      const stopped = () => new DOMException('Stopped', 'AbortError');
+      if (!first) return new Promise((_, fail) => init.signal.addEventListener('abort', () => fail(stopped())));
+      const events = `data: ${JSON.stringify({ type: 'text', text: first })}\n\n`;
+      return Promise.resolve(
+        new Response(
+          new ReadableStream({
+            start(stream) {
+              stream.enqueue(new TextEncoder().encode(events));
+              init.signal.addEventListener('abort', () => stream.error(stopped()));
+            },
+          }),
+          { status: 200 }
+        )
+      );
+    });
+  }
+
+  it('starts a new chat while an answer is still being written', async () => {
+    serveUnfinished('Start with');
+    renderAssistant();
+    fireEvent.click(await screen.findByRole('button', { name: 'AI assistant' }));
+    const box = await screen.findByLabelText('Type your question…');
+    await waitFor(() => expect(box).toBeEnabled());
+    fireEvent.change(box, { target: { value: 'What next?' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(await screen.findByText('Start with')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument());
+    expect(screen.queryByText('What next?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Start with')).not.toBeInTheDocument();
+    expect(box).toHaveValue('');
+  });
+
+  it('gives an unanswered question back when the chat was closed, and the focus to its button', async () => {
+    serveUnfinished('');
+    renderAssistant();
+    const button = await screen.findByRole('button', { name: 'AI assistant' });
+    fireEvent.click(button);
+    const box = await screen.findByLabelText('Type your question…');
+    await waitFor(() => expect(box).toBeEnabled());
+    fireEvent.change(box, { target: { value: 'What next?' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(box).toHaveValue(''));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    expect(await screen.findByLabelText('Type your question…')).toHaveValue('What next?');
+  });
+
   it('sends the newest part of a long conversation, so the chat never gets stuck', () => {
     const history = Array.from({ length: 41 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `m${i}` }));
     history[37].content = 'x'.repeat(9000);

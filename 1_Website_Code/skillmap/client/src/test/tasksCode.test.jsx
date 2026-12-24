@@ -107,6 +107,22 @@ describe('Tasks with code files', () => {
     expect(sent[1].body).toEqual({ lang: 'en' });
   });
 
+  it('puts a file chosen again in the place of its old version, and says what it leaves out', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit task' }));
+    const choose = (...files) =>
+      fireEvent.change(screen.getByLabelText('Choose code files'), { target: { files: [...files] } });
+    const file = (name, code) => new File([code], name);
+    choose(file('app.js', 'let a;'), file('empty.css', ' \n'));
+    expect(await screen.findByText('Can’t send empty.css: it is empty.')).toBeInTheDocument();
+    choose(file('app.js', 'let a;\nlet b;'));
+    expect(await screen.findByText('2 lines')).toBeInTheDocument();
+    expect(screen.getAllByText('app.js', { selector: 'code' })).toHaveLength(1);
+    choose(...Array.from({ length: 8 }, (_, i) => file(`part${i}.js`, 'let x;')));
+    expect(await screen.findByText('You can send up to 8 code files.')).toBeInTheDocument();
+    expect(screen.queryByText('part7.js', { selector: 'code' })).not.toBeInTheDocument();
+  });
+
   it('keeps the code sent before when only the link changes, until it is removed', async () => {
     const review = { score: 82, verdict: 'pass', summary: 'Clean structure.', notes: [] };
     saved = { ...saved, link: 'https://example.com/new', review };

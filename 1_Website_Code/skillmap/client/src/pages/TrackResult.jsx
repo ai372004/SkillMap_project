@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { useAsync, useTracks } from '../hooks.js';
+import { failureOf, useAsync, useTracks } from '../hooks.js';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
 import { Meter, trackById } from '../components/Bits.jsx';
 import CountUp from '../components/CountUp.jsx';
@@ -28,8 +28,8 @@ export default function TrackResult() {
   }, [user.chosenTrack]);
 
   if (progress.loading || tracks.loading) return <Loading />;
-  if (progress.error || tracks.error)
-    return <ErrorState error={progress.error || tracks.error} onRetry={progress.reload} />;
+  const failure = failureOf(progress, tracks);
+  if (failure) return <ErrorState {...failure} />;
 
   const result = progress.data.trackResult;
   if (!result) {

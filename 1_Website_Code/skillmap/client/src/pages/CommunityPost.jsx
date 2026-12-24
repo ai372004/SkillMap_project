@@ -5,6 +5,7 @@ import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useArrival, useAsync } from '../hooks.js';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
+import NotFound from './NotFound.jsx';
 import PostCard from '../components/community/PostCard.jsx';
 import Comments from '../components/community/Comments.jsx';
 import ReportButton from '../components/community/ReportButton.jsx';
@@ -29,22 +30,10 @@ export default function CommunityPost() {
   }, [target, shown]);
 
   if (data.loading) return <Loading />;
-  if (data.error) {
-    return (
-      <div className="page page--narrow">
-        {data.error.status === 404 ? (
-          <div className="state">
-            <p>{t('community.postGone')}</p>
-            <Link to="/community" className="btn btn--ghost">
-              {t('community.back')}
-            </Link>
-          </div>
-        ) : (
-          <ErrorState error={data.error} onRetry={data.reload} />
-        )}
-      </div>
-    );
+  if (['UNKNOWN_POST', 'INVALID_ID'].includes(data.error?.code)) {
+    return <NotFound title={t('community.postGone')} to="/community" back={t('community.back')} />;
   }
+  if (data.error) return <ErrorState error={data.error} onRetry={data.reload} />;
 
   const { post, comments } = data.data;
   const setPost = (next) => data.setData((d) => ({ ...d, post: next }));

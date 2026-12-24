@@ -5,6 +5,7 @@ import { useLang } from '../i18n/LanguageContext.jsx';
 import { useAsync } from '../hooks.js';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
 import QuestionRunner from '../components/QuestionRunner.jsx';
+import NotFound from './NotFound.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { clearProgress, progressKey } from '../quizProgress.js';
 
@@ -63,6 +64,7 @@ export default function LevelTest() {
       </div>
     );
   }
+  if (test.error?.code === 'UNKNOWN_TRACK') return <NotFound title={t('errors.UNKNOWN_TRACK')} />;
   if (test.error) return <ErrorState error={test.error} onRetry={test.reload} />;
 
   const { track, questions, source } = test.data;

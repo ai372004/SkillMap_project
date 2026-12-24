@@ -37,6 +37,7 @@ export function TrackChart({ tracks, chosen, recommended }) {
                   <span
                     className="chart__bar"
                     style={{ inlineSize: `${pct(c, max)}%` }}
+                    role="img"
                     aria-label={t('admin.chart.tipChosen', { track: name, n: c })}
                     {...bind(t('admin.chart.tipChosen', { track: name, n: c }))}
                   />
@@ -46,6 +47,7 @@ export function TrackChart({ tracks, chosen, recommended }) {
                   <span
                     className="chart__bar chart__bar--soft"
                     style={{ inlineSize: `${pct(r, max)}%` }}
+                    role="img"
                     aria-label={t('admin.chart.tipRecommended', { track: name, n: r })}
                     {...bind(t('admin.chart.tipRecommended', { track: name, n: r }))}
                   />
@@ -127,6 +129,7 @@ export function LevelChart({ tracks, levelsByTrack }) {
                         key={l}
                         className={`chart__seg chart__seg--lv${i + 1}`}
                         style={{ flexGrow: n }}
+                        role="img"
                         aria-label={text}
                         {...bind(text)}
                       >

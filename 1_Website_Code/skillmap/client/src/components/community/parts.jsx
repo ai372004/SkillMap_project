@@ -10,7 +10,7 @@ export function Avatar({ name, id, size = 'md' }) {
     .trim()
     .split(/\s+/)
     .slice(0, 2)
-    .map((word) => word[0])
+    .map((word) => [...word][0])
     .join('')
     .toUpperCase();
   const hue = [...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 17);
