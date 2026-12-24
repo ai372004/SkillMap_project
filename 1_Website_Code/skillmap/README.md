@@ -31,6 +31,8 @@ npm run dev               # يعمل على http://localhost:5173
 
 افتح `http://localhost:5173`. أثناء التطوير تتحول طلبات `/api` تلقائيًا إلى الخادم على المنفذ 5000.
 
+إذا ظهرت رسالة أن المنفذ مشغول (وهذا شائع على أجهزة Mac، لأن AirPlay يستخدم 5000)، غيّر `PORT` في `server/.env` إلى 5001 مثلًا، ثم أعد تشغيل الخادم والواجهة. الواجهة تقرأ الرقم الجديد من الملف نفسه.
+
 ### 3. الاختبارات
 
 ```bash
@@ -46,7 +48,7 @@ DATABASE_URL_TEST=postgres://postgres:postgres@localhost:5432/skillmap_test npm 
 
 ## قاعدة البيانات (PostgreSQL)
 
-كل الجداول مكتوبة بلغة SQL في ملف واحد: `server/src/db/schema.sql` (41 جدولًا بينها 74 مفتاحًا أجنبيًا، وعرض `latest_level_results`، ومُطلِق يحدّث `updated_at`).
+كل الجداول مكتوبة بلغة SQL في ملف واحد: `server/src/db/schema.sql` (41 جدولًا بينها 74 مفتاحًا أجنبيًا، وعرضان: `latest_level_results` و `level_test_answers`، ومُطلِق يحدّث `updated_at`).
 
 | المجموعة | الجداول |
 |---|---|

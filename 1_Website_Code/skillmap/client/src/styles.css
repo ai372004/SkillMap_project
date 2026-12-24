@@ -2309,6 +2309,7 @@ html[dir='ltr'] .password input {
 }
 
 .table-wrap {
+  position: relative; /* keeps the hidden labels of its cells inside it */
   overflow-x: auto;
   background: var(--surface);
   border: 1px solid var(--rule);

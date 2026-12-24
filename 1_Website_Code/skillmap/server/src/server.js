@@ -30,6 +30,14 @@ if (process.env.SAMPLE_DATA_ON_START === 'true') {
   await addSampleStudents().catch((err) => console.error(`Could not add the sample students: ${err.message}`));
 }
 
-createApp().listen(env.port, () => {
+createApp().listen(env.port, (err) => {
+  if (err) {
+    console.error(
+      err.code === 'EADDRINUSE'
+        ? `Port ${env.port} is used by another program, maybe another copy of this server. Close it, or set another PORT in .env`
+        : `The server could not start: ${err.message}`
+    );
+    process.exit(1);
+  }
   console.log(`skillmap API running on http://localhost:${env.port}`);
 });

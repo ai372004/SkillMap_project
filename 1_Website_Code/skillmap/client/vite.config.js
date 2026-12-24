@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
 // The two font files every page needs first (Arabic text and Latin letters and
@@ -22,25 +23,30 @@ function preloadFonts() {
   };
 }
 
-// During development, calls to /api go to the Node server on port 5000.
-export default defineConfig({
-  plugins: [react(), preloadFonts()],
-  build: {
-    rollupOptions: {
-      output: {
-        // React and the router change rarely, so they get their own file that
-        // browsers keep cached across deploys of the app code.
-        manualChunks(id) {
-          if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return 'react';
-          return undefined;
+export default defineConfig(({ mode }) => {
+  // During development, calls to /api go to the Node server, on the port set in
+  // server/.env (5000 if it isn't).
+  const port = loadEnv(mode, fileURLToPath(new URL('../server', import.meta.url)), 'PORT').PORT || 5000;
+  return {
+    plugins: [react(), preloadFonts()],
+    build: {
+      rollupOptions: {
+        output: {
+          // React and the router change rarely, so they get their own file that
+          // browsers keep cached across deploys of the app code.
+          manualChunks(id) {
+            if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id))
+              return 'react';
+            return undefined;
+          },
         },
       },
     },
-  },
-  server: {
-    port: 5173,
-    proxy: {
-      '/api': 'http://localhost:5000',
+    server: {
+      port: 5173,
+      proxy: {
+        '/api': `http://localhost:${port}`,
+      },
     },
-  },
+  };
 });
