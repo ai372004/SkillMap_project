@@ -4097,6 +4097,7 @@ html[dir='ltr'] .password input {
   .footer,
   .skip-link,
   .assistant-fab,
+  .assistant-fail,
   .assistant,
   .no-print {
     display: none !important;
@@ -5136,6 +5137,20 @@ pre code,
   box-shadow: 0 18px 50px rgb(22 32 28 / 0.25);
   overflow: hidden;
   animation: appear 0.18s ease;
+}
+/* The chat window could not be downloaded. */
+.assistant-fail {
+  position: fixed;
+  inset-block-end: 84px;
+  inset-inline-end: 20px;
+  z-index: 41;
+  inline-size: min(320px, calc(100vw - 32px));
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  box-shadow: 0 8px 24px rgb(22 32 28 / 0.18);
 }
 @media (max-width: 560px) {
   .assistant {

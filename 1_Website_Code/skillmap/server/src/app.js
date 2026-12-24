@@ -93,6 +93,8 @@ export function createApp() {
         },
       })
     );
+    // A file of an older version: it is gone, and the page must not come in its place.
+    app.use('/assets', (_req, res) => res.status(404).set('Cache-Control', 'no-cache').type('text').send('Not found'));
     app.use((req, res, next) => {
       if (req.method !== 'GET') return next();
       res.setHeader('Cache-Control', 'no-cache');

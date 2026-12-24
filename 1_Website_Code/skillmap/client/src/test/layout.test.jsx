@@ -99,6 +99,45 @@ describe('Signed in', () => {
       </MemoryRouter>
     );
 
+  describe('when the saved session cannot be checked', () => {
+    let answers;
+    const refused = { status: 401, body: { error: { code: 'INVALID_TOKEN' } } };
+    beforeEach(() => {
+      const normal = globalThis.fetch;
+      globalThis.fetch = vi.fn((url, init) => {
+        const next = String(url).endsWith('/auth/me') ? answers.shift() : 'normal';
+        if (next === 'lost') return Promise.reject(new TypeError('Failed to fetch'));
+        if (next === refused)
+          return Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve(refused.body) });
+        return normal(url, init);
+      });
+    });
+    const showPlan = () =>
+      show('/plan', [
+        ['/plan', <ProtectedRoute>{<p>The plan</p>}</ProtectedRoute>],
+        ['/login', <h1>Log in page</h1>],
+      ]);
+
+    it('keeps the student signed in and tries again', async () => {
+      answers = ['lost', 'lost', 'normal'];
+      showPlan();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Can’t reach the server');
+      expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      fireEvent(window, new Event('online')); // the connection is back
+      expect(await screen.findByText('The plan')).toBeInTheDocument();
+      expect(localStorage.getItem('masar.token')).toBe('saved-token');
+    });
+
+    it('asks for the password only when the session has expired', async () => {
+      answers = [refused];
+      showPlan();
+      expect(await screen.findByRole('heading', { name: 'Log in page' })).toBeInTheDocument();
+      expect(localStorage.getItem('masar.token')).toBeNull();
+    });
+  });
+
   it('has the assistant on every page except during a test', async () => {
     show('/level-test/data', [
       ['/level-test/:track', <Link to="/plan">Leave the test</Link>],

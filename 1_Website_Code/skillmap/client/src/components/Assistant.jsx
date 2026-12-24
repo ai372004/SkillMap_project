@@ -1,25 +1,38 @@
-import { Suspense, lazy, useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useLang } from '../i18n/LanguageContext.jsx';
+import { loadPart } from '../lazyPart.js';
 
 // The AI assistant: a chat button in the corner of every page for signed-in
 // users. The chat window is downloaded the first time it is opened, so the
 // pages don't get heavier for people who never use it.
-const AssistantPanel = lazy(() => import('./AssistantPanel.jsx'));
-
 export default function Assistant() {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
+  const [Panel, setPanel] = useState(null);
+  const [failed, setFailed] = useState(false);
   const buttonRef = useRef(null);
   const close = useCallback(() => {
     setOpen(false);
     buttonRef.current?.focus();
   }, []);
+
+  function toggle() {
+    setOpen(!open);
+    if (open || Panel) return;
+    setFailed(false);
+    loadPart(() => import('./AssistantPanel.jsx')).then(
+      (part) => setPanel(() => part.default),
+      () => setFailed(true)
+    );
+  }
+
   return (
     <>
-      {open && (
-        <Suspense fallback={null}>
-          <AssistantPanel onClose={close} />
-        </Suspense>
+      {open && Panel && <Panel onClose={close} />}
+      {open && failed && (
+        <p className="assistant-fail" role="alert">
+          {t('errors.NETWORK')}
+        </p>
       )}
       <button
         ref={buttonRef}
@@ -27,7 +40,7 @@ export default function Assistant() {
         className={`assistant-fab${open ? ' is-open' : ''}`}
         aria-expanded={open}
         aria-controls="assistant"
-        onClick={() => setOpen(!open)}
+        onClick={toggle}
       >
         <Spark />
         <span className={open ? 'sr-only' : 'assistant-fab__label'}>{t('assistant.open')}</span>
