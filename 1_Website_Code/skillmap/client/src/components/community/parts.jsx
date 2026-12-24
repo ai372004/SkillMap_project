@@ -146,7 +146,9 @@ export function Attachments({ items }) {
                 <span className="file-chip__name" dir="auto">
                   {f.name}
                 </span>
-                <span className="file-chip__size">{formatSize(f.size)}</span>
+                <span className="file-chip__size" dir="ltr">
+                  {formatSize(f.size)}
+                </span>
               </a>
             </li>
           ))}

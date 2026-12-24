@@ -178,6 +178,7 @@ body {
   font-size: var(--fs-3);
   line-height: 1.6;
   overflow-x: hidden;
+  overflow-wrap: break-word; /* a long link or word goes on to the next line */
 }
 
 :lang(ar) body,
@@ -2356,6 +2357,10 @@ html[dir='ltr'] .password input {
   gap: 8px 18px;
   color: var(--muted);
   font-size: var(--fs-2);
+}
+.review-meta > * {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .row-actions {
@@ -4618,6 +4623,7 @@ span.tag {
 
 .attachments {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a long file name is shortened, not the page widened */
   gap: 10px;
   margin-block: 12px 4px;
 }
@@ -4677,6 +4683,9 @@ span.tag {
   flex-wrap: wrap;
   gap: 8px;
 }
+.files > li {
+  min-inline-size: 0;
+}
 .file-chip {
   display: inline-flex;
   align-items: center;
@@ -4697,6 +4706,10 @@ span.tag {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.file-chip > svg,
+.file-chip__size {
+  flex: none;
 }
 .file-chip__size {
   color: var(--muted);
