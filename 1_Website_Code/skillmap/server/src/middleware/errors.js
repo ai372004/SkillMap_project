@@ -11,6 +11,8 @@ const PG_ERRORS = {
   23503: [400, 'VALIDATION', 'Invalid data'], // foreign_key_violation
   23514: [400, 'VALIDATION', 'Invalid data'], // check_violation
   22001: [400, 'VALIDATION', 'Invalid data'], // string_data_right_truncation
+  22003: [400, 'VALIDATION', 'Invalid data'], // numeric_value_out_of_range
+  22021: [400, 'VALIDATION', 'Invalid data'], // character_not_in_repertoire: a text with a NUL character
   '22P02': [400, 'INVALID_ID', 'Invalid id'], // invalid_text_representation
 };
 
@@ -27,6 +29,10 @@ export function errorHandler(err, _req, res, _next) {
   }
   if (err?.type === 'entity.too.large') {
     return res.status(413).json({ error: { code: 'FILE_TOO_LARGE', message: 'The upload is too large', details: { max: err.limit } } });
+  }
+  // Express and its body parser could not read the request: a broken address, an unknown encoding...
+  if (err?.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ error: { code: 'VALIDATION', message: 'The request could not be read' } });
   }
   const known = PG_ERRORS[err?.code];
   if (known) {

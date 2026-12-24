@@ -260,6 +260,8 @@ describe('community', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, () =
     assert.equal(percent.body.total, 1);
     const none = await request(app).get(`/api/community/posts?q=${encodeURIComponent('%_')}`).expect(200);
     assert.equal(none.body.total, 0);
+    // The database takes no NUL character: the mistake of the sender, not a server error.
+    await request(app).get('/api/community/posts?q=a%00b').expect(400);
     const top = await request(app).get('/api/community/posts?sort=top').expect(200);
     assert.equal(top.body.posts[0].id, projectId, 'the liked project comes first');
 

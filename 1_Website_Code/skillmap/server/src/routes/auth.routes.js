@@ -4,10 +4,15 @@ import rateLimit from 'express-rate-limit';
 import * as users from '../db/users.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import { badRequest, conflict, unauthorized } from '../utils/httpError.js';
+import { readText } from '../utils/text.js';
 
 const router = Router();
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const readEmail = (value) => readText(value).toLowerCase();
+// Kept as it was typed. bcrypt stops at half of an emoji, so such a character is replaced.
+const readPassword = (value) => (typeof value === 'string' ? value.toWellFormed() : '');
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -18,11 +23,11 @@ const authLimiter = rateLimit({
 });
 
 router.post('/register', authLimiter, async (req, res) => {
-  const name = String(req.body?.name || '').trim();
-  const email = String(req.body?.email || '').trim().toLowerCase();
-  const password = String(req.body?.password || '');
-  const university = String(req.body?.university || '').trim();
-  const academicYear = String(req.body?.academicYear || '').trim();
+  const name = readText(req.body?.name);
+  const email = readEmail(req.body?.email);
+  const password = readPassword(req.body?.password);
+  const university = readText(req.body?.university);
+  const academicYear = readText(req.body?.academicYear);
 
   const fields = [];
   if (name.length < 2 || name.length > 80) fields.push('name');
@@ -51,15 +56,15 @@ router.post('/register', authLimiter, async (req, res) => {
 // the request next to the reset button. The answer is the same whether the
 // email exists or not, so the page can't be used to find out who is registered.
 router.post('/forgot-password', authLimiter, async (req, res) => {
-  const email = String(req.body?.email || '').trim().toLowerCase();
+  const email = readEmail(req.body?.email);
   if (!EMAIL_RE.test(email) || email.length > 120) throw badRequest('VALIDATION', 'Please enter a valid email', { fields: ['email'] });
   await users.requestPasswordReset(email);
   res.status(202).json({ ok: true });
 });
 
 router.post('/login', authLimiter, async (req, res) => {
-  const email = String(req.body?.email || '').trim().toLowerCase();
-  const password = String(req.body?.password || '');
+  const email = readEmail(req.body?.email);
+  const password = readPassword(req.body?.password);
   if (!email || !password) throw badRequest('VALIDATION', 'Email and password are required', { fields: ['email', 'password'] });
 
   const found = await users.findByEmail(email, { withPassword: true });
@@ -76,9 +81,9 @@ router.get('/me', requireAuth, (req, res) => {
 
 // Update your own profile (not email or role).
 router.patch('/me', requireAuth, async (req, res) => {
-  const name = String(req.body?.name ?? req.user.name).trim();
-  const university = String(req.body?.university ?? req.user.university ?? '').trim();
-  const academicYear = String(req.body?.academicYear ?? req.user.academicYear ?? '').trim();
+  const name = readText(req.body?.name ?? req.user.name);
+  const university = readText(req.body?.university ?? req.user.university);
+  const academicYear = readText(req.body?.academicYear ?? req.user.academicYear);
 
   const fields = [];
   if (name.length < 2 || name.length > 80) fields.push('name');
@@ -92,8 +97,8 @@ router.patch('/me', requireAuth, async (req, res) => {
 
 // Change your password. Other sessions are signed out; this one gets a fresh token.
 router.post('/change-password', authLimiter, requireAuth, async (req, res) => {
-  const currentPassword = String(req.body?.currentPassword || '');
-  const newPassword = String(req.body?.newPassword || '');
+  const currentPassword = readPassword(req.body?.currentPassword);
+  const newPassword = readPassword(req.body?.newPassword);
   if (newPassword.length < 8 || newPassword.length > 72) throw badRequest('VALIDATION', 'Invalid data', { fields: ['newPassword'] });
 
   const hash = await users.passwordHashOf(req.user.id);

@@ -7,6 +7,7 @@ import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import * as contentAdmin from '../db/contentAdmin.js';
 import { getTrack, getTrackContent, isTrack, planSteps } from '../content/index.js';
 import { badRequest, notFound } from '../utils/httpError.js';
+import { readText } from '../utils/text.js';
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
@@ -25,8 +26,8 @@ function trackOf(req) {
 
 // Both languages are required: every text in the content is shown in Arabic and English.
 function bilingual(value, field, max, fields) {
-  const ar = String(value?.ar ?? '').trim();
-  const en = String(value?.en ?? '').trim();
+  const ar = readText(value?.ar);
+  const en = readText(value?.en);
   if (!ar || ar.length > max) fields.push(`${field}.ar`);
   if (!en || en.length > max) fields.push(`${field}.en`);
   return { ar, en };
@@ -89,8 +90,8 @@ function readLinks(value, name, max, fields) {
   const list = Array.isArray(value) ? value : null;
   if (!list || list.length > max) throw badRequest('VALIDATION', `Send between 0 and ${max} ${name}`, { fields: [name] });
   return list.map((r, i) => {
-    const title = String(r?.title ?? '').trim();
-    const url = String(r?.url ?? '').trim();
+    const title = readText(r?.title);
+    const url = readText(r?.url);
     if (!title || title.length > 200) fields.push(`${name}.${i}.title`);
     if (!isHttpUrl(url) || url.length > 500) fields.push(`${name}.${i}.url`);
     if (!['ar', 'en'].includes(r?.lang)) fields.push(`${name}.${i}.lang`);
@@ -108,7 +109,7 @@ function readResources(body) {
 
 function readStep(body) {
   const fields = [];
-  const hours = Number(body?.hours ?? 0);
+  const hours = typeof body?.hours === 'object' ? NaN : Number(body?.hours ?? 0); // the form sends it as text
   if (!Number.isInteger(hours) || hours < 0 || hours > MAX_HOURS) fields.push('hours');
   const step = {
     hours,

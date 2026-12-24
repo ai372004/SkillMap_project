@@ -17,7 +17,7 @@ if (TEST_DB) process.env.DATABASE_URL = TEST_DB;
 const { createApp } = await import('../src/app.js');
 const content = await import('../src/content/index.js');
 const { readContentFiles } = await import('../src/content/files.js');
-const { query, closePool } = await import('../src/db/pool.js');
+const { query, transaction, getPool, closePool } = await import('../src/db/pool.js');
 const { migrate, seed, prepareDatabase } = await import('../src/db/setup.js');
 const { loadContentFromDb } = await import('../src/db/content.js');
 const { setAi } = await import('../src/services/ai.js');
@@ -64,6 +64,16 @@ describe('without a database', () => {
 
   test('unknown resources', async () => {
     await request(app).get('/api/tracks/cooking/resources').expect(404);
+  });
+
+  test('a request that cannot be read gets a clear answer, not a server error', async () => {
+    const address = await request(app).get('/api/tracks/%E0%A4%A/resources').expect(400);
+    assert.equal(address.body.error.code, 'VALIDATION');
+    await request(app).post('/api/auth/login').set('Content-Type', 'application/json').send('{bad').expect(400);
+    await request(app).post('/api/auth/login').set('Content-Type', 'application/json; charset=latin1').send('{}').expect(415);
+    // A field that should be text and holds something else counts as empty.
+    const odd = await request(app).post('/api/auth/register').send({ name: {}, email: ['a@example.com'], password: { toString: null } }).expect(400);
+    assert.deepEqual(odd.body.error.details.fields.sort(), ['email', 'name', 'password']);
   });
 });
 
@@ -717,6 +727,17 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     assert.equal((await request(app).delete(`/api/admin/content/${track}/tasks/${submitted}`).set(admin).expect(409)).body.error.code, 'TASK_IN_USE');
     await request(app).delete('/api/admin/content/frontend/tasks/fe-t7').set(admin).expect(200);
 
+    // Each difficulty keeps the five questions a test needs, and each level a task, also when one is moved.
+    const { levelTest, tasks } = content.getTrackContent('frontend');
+    const easy = levelTest.filter((q) => q.difficulty === 'easy');
+    const moveQuestion = (q) => request(app).put(`/api/admin/content/frontend/questions/${q.id}`).set(admin).send({ ...q, difficulty: 'hard' });
+    for (const q of easy.slice(0, 5)) await moveQuestion(q).expect(200);
+    assert.equal((await moveQuestion(easy[5]).expect(409)).body.error.code, 'BANK_TOO_SMALL');
+    const [first, last] = tasks.filter((t) => t.level === 'beginner');
+    const moveTask = (t) => request(app).put(`/api/admin/content/frontend/tasks/${t.id}`).set(admin).send({ ...t, level: 'advanced' });
+    await moveTask(first).expect(200);
+    assert.equal((await moveTask(last).expect(409)).body.error.code, 'LEVEL_NEEDS_TASK');
+
     // Plan steps (with their lessons and check question) and resources.
     const { difficulty: _d, topic: _t, ...check } = question;
     const step = {
@@ -752,6 +773,39 @@ describe('full journey with a database', { skip: !TEST_DB && 'set DATABASE_URL_T
     await prepareDatabase({ seedContent: false, log: { error: () => {} } });
     assert.notEqual(content.getTrackContent('frontend').plans.beginner.steps[0].title.en, 'HTML first');
     assert.ok(content.getTrackContent('frontend').resources.length > 1);
+  });
+
+  test('the server goes on when the database closes its connections', async (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const closeOthers = () =>
+      query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()');
+    const pause = () => new Promise((done) => setTimeout(done, 100));
+
+    // Connections waiting for the next request.
+    await Promise.all([1, 2, 3].map(() => query('SELECT pg_sleep(0.05)')));
+    await closeOthers();
+    await pause();
+    assert.ok(warn.mock.callCount() >= 2, 'the closed connections are noted in the log');
+    const health = await request(app).get('/api/health').expect(200);
+    assert.equal(health.body.db, 'connected');
+
+    // One in the middle of a transaction: nothing of it is saved.
+    await assert.rejects(
+      transaction(async (db) => {
+        await db.query("INSERT INTO users (name, email, password_hash) VALUES ('X', 'lost@example.com', 'h')");
+        await closeOthers();
+        await pause();
+        await db.query('SELECT 1');
+      })
+    );
+    const { rows } = await query("SELECT 1 FROM users WHERE email = 'lost@example.com'");
+    assert.equal(rows.length, 0);
+    await transaction((db) => db.query('SELECT 1')); // the next one works
+
+    // A connection is watched from the moment it is handed over, before its first query.
+    const client = await getPool().connect();
+    assert.ok(client.listenerCount('error') > 0);
+    client.release();
   });
 
   test('the database itself refuses bad data', async () => {

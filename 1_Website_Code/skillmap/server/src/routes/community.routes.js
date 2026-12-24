@@ -7,7 +7,8 @@ import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import * as community from '../db/community.js';
 import * as reports from '../db/reports.js';
 import { isTrack } from '../content/index.js';
-import { parseId } from '../utils/ids.js';
+import { isId, parseId } from '../utils/ids.js';
+import { readText } from '../utils/text.js';
 import { badRequest, forbidden, notFound } from '../utils/httpError.js';
 
 const router = Router();
@@ -59,7 +60,7 @@ function readTags(value, fields) {
   }
   const tags = [];
   for (const raw of value) {
-    const tag = String(raw ?? '').trim().replace(/\s+/g, ' ');
+    const tag = readText(raw).replace(/\s+/g, ' ');
     if (!tag) continue;
     if (!TAG_RE.test(tag)) {
       fields.push('tags');
@@ -73,16 +74,15 @@ function readTags(value, fields) {
 
 function readIds(value, max, fields, name) {
   if (value === undefined) return [];
-  const ids = Array.isArray(value) ? value.map(Number) : [NaN];
-  if (ids.length > max || ids.some((id) => !Number.isInteger(id) || id < 1 || id > 2_000_000_000)) {
+  if (!Array.isArray(value) || value.length > max || !value.every(isId)) {
     fields.push(name);
     return [];
   }
-  return [...new Set(ids)];
+  return [...new Set(value.map(Number))];
 }
 
 function readUrl(value, name, fields) {
-  const text = String(value ?? '').trim();
+  const text = readText(value);
   if (!text) return null;
   if (text.length > 500 || !isHttpUrl(text)) fields.push(name);
   return text;
@@ -93,9 +93,9 @@ function readPost(body = {}) {
   const fields = [];
   const kind = body.kind;
   if (!POST_KINDS.includes(kind)) fields.push('kind');
-  const title = String(body.title ?? '').trim();
+  const title = readText(body.title);
   if (title.length < 3 || title.length > 120) fields.push('title');
-  const text = String(body.body ?? '').trim();
+  const text = readText(body.body);
   if (text.length > 5000) fields.push('body');
   const track = body.track || null;
   if (track && !isTrack(track)) fields.push('track');
@@ -115,10 +115,10 @@ function readPost(body = {}) {
 
 function readComment(body = {}) {
   const fields = [];
-  const text = String(body.body ?? '').trim();
+  const text = readText(body.body);
   if (!text || text.length > 2000) fields.push('body');
-  const parentId = body.parentId == null ? null : Number(body.parentId);
-  if (parentId !== null && (!Number.isInteger(parentId) || parentId < 1)) fields.push('parentId');
+  const parentId = body.parentId ?? null;
+  if (parentId !== null && !isId(parentId)) fields.push('parentId');
   const attachments = readIds(body.attachments, MAX_COMMENT_FILES, fields, 'attachments');
   if (fields.length) throw badRequest('VALIDATION', 'Invalid data', { fields });
   return { body: text, parentId, attachments };
@@ -156,7 +156,7 @@ const FILE_EXTENSIONS = new Set(
 );
 
 function cleanFileName(value) {
-  const base = String(value ?? '')
+  const base = readText(value)
     .split(/[/\\]/)
     .pop()
     .replace(/[\u0000-\u001f\u007f"<>|*?:]/g, '')
@@ -233,8 +233,8 @@ router.get('/posts', optionalAuth, async (req, res) => {
   const { posts, total } = await community.listPosts({
     viewerId: req.user?.id ?? null,
     kind: POST_KINDS.includes(req.query.kind) ? req.query.kind : null,
-    tag: String(req.query.tag || '').trim().slice(0, 30) || null,
-    q: String(req.query.q || '').trim().slice(0, 100) || null,
+    tag: readText(req.query.tag).slice(0, 30) || null,
+    q: readText(req.query.q).slice(0, 100) || null,
     author: req.query.author ? parseId(req.query.author) : null,
     track: isTrack(req.query.track) ? req.query.track : null,
     sort: req.query.sort === 'top' ? 'top' : 'new',
@@ -320,7 +320,7 @@ router.delete('/comments/:id', requireAuth, async (req, res) => {
 const REASONS = ['spam', 'rude', 'copied', 'other'];
 function readReport(body) {
   if (!REASONS.includes(body?.reason)) throw badRequest('VALIDATION', 'Invalid reason', { fields: ['reason'] });
-  return { reason: body.reason, note: String(body.note ?? '').trim().slice(0, 500) };
+  return { reason: body.reason, note: readText(body.note).slice(0, 500) };
 }
 
 router.post('/posts/:id/report', requireAuth, reportLimiter, async (req, res) => {

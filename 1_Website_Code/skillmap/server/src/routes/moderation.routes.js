@@ -10,6 +10,7 @@ import { costOf, failureReason } from '../ai/anthropic.js';
 import { writeBatch } from '../ai/levelTest.js';
 import { pageInfo, paging } from '../utils/paging.js';
 import { parseId } from '../utils/ids.js';
+import { readText } from '../utils/text.js';
 import { HttpError, badRequest } from '../utils/httpError.js';
 
 const router = Router();
@@ -35,7 +36,7 @@ router.get('/question-reports', async (req, res) => {
 router.patch('/question-reports/:id', async (req, res) => {
   const id = parseId(req.params.id);
   if (typeof req.body?.accepted !== 'boolean') throw badRequest('VALIDATION', 'accepted must be true or false');
-  const reply = String(req.body.reply ?? '').trim().slice(0, 500);
+  const reply = readText(req.body.reply).slice(0, 500);
   res.json({ report: await reports.decideQuestionReport(id, { accepted: req.body.accepted, reply, reviewerId: req.user.id }) });
 });
 

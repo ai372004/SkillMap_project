@@ -20,6 +20,7 @@ import { hardestTopics, planSummary, weakTopics } from '../services/plan.js';
 import { toCsv } from '../utils/csv.js';
 import { parseId } from '../utils/ids.js';
 import { pageInfo, paging } from '../utils/paging.js';
+import { readText } from '../utils/text.js';
 import { badRequest, notFound } from '../utils/httpError.js';
 
 const SUBMISSION_STATUSES = ['pending', 'approved', 'needs_revision'];
@@ -71,7 +72,7 @@ router.get('/stats', async (_req, res) => {
 router.get('/students', async (req, res) => {
   const pg = paging(req.query);
   const { students, total } = await admin.students({
-    search: String(req.query.search || '').trim(),
+    search: readText(req.query.search),
     track: isTrack(req.query.track) ? req.query.track : null,
     quiet: req.query.quiet === '1',
     resetRequested: req.query.reset === '1',
@@ -128,7 +129,7 @@ router.get('/submissions/:id/files', async (req, res) => {
 router.patch('/submissions/:id', async (req, res) => {
   const id = parseId(req.params.id);
   const status = req.body?.status;
-  const feedback = String(req.body?.feedback || '').trim().slice(0, 1000);
+  const feedback = readText(req.body?.feedback).slice(0, 1000);
   if (!SUBMISSION_STATUSES.includes(status)) throw badRequest('INVALID_STATUS', 'Invalid status');
 
   const submission = await submissions.review(id, { status, feedback, reviewerId: req.user.id });

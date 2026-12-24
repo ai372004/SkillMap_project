@@ -11,6 +11,7 @@ import { studentSnapshot } from '../services/aiContext.js';
 import * as aiData from '../db/ai.js';
 import { ASSISTANT_SYSTEM, assistantContext, readChatMessages } from '../ai/prompts.js';
 import { HttpError, badRequest } from '../utils/httpError.js';
+import { readText } from '../utils/text.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -42,7 +43,7 @@ router.post('/chat', chatLimiter, async (req, res) => {
     throw badRequest('VALIDATION', 'Invalid messages', { fields: ['messages'] });
   }
   const lang = req.body?.lang === 'en' ? 'en' : 'ar';
-  const page = String(req.body?.page || '').slice(0, 80);
+  const page = readText(req.body?.page).slice(0, 80);
 
   const quota = await aiData.useQuota(req.user.id, 'chat', AI_LIMITS.chat);
   if (!quota.allowed) throw new HttpError(429, 'AI_LIMIT', 'You reached today’s limit of messages', { limit: AI_LIMITS.chat });

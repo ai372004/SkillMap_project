@@ -64,6 +64,16 @@ export async function usage(track) {
 
 // ---------- Level questions ----------
 
+// Refuses a change that would leave a difficulty without enough questions for a test.
+async function checkBank(db, track, difficulty) {
+  const { rows } = await db.query('SELECT count(*)::int AS n FROM level_questions WHERE track_id = $1 AND difficulty = $2', [track, difficulty]);
+  if (rows[0].n < QUESTIONS_PER_DIFFICULTY) {
+    throw new HttpError(409, 'BANK_TOO_SMALL', `Each difficulty needs at least ${QUESTIONS_PER_DIFFICULTY} questions`, {
+      min: QUESTIONS_PER_DIFFICULTY,
+    });
+  }
+}
+
 /** Adds a question (id null) or replaces one. `q` is already checked by the route. */
 export async function saveQuestion(track, id, q) {
   return edit(async (db) => {
@@ -77,13 +87,15 @@ export async function saveQuestion(track, id, q) {
         [id, track, position, q.difficulty, q.q.ar, q.q.en, q.answer, q.explain.ar, q.explain.en, q.topic?.level, q.topic?.step]
       );
     } else {
-      const { rowCount } = await db.query(
+      const { rows: old } = await db.query('SELECT difficulty FROM level_questions WHERE id = $1 AND track_id = $2', [id, track]);
+      if (!old.length) throw new HttpError(404, 'UNKNOWN_QUESTION', 'Question not found');
+      await db.query(
         `UPDATE level_questions SET difficulty = $3, text_ar = $4, text_en = $5, correct_option = $6, explain_ar = $7, explain_en = $8,
                                     topic_level = $9, topic_step = $10
          WHERE id = $1 AND track_id = $2`,
         [id, track, q.difficulty, q.q.ar, q.q.en, q.answer, q.explain.ar, q.explain.en, q.topic?.level, q.topic?.step]
       );
-      if (!rowCount) throw new HttpError(404, 'UNKNOWN_QUESTION', 'Question not found');
+      if (old[0].difficulty !== q.difficulty) await checkBank(db, track, old[0].difficulty);
     }
     for (const [i, o] of q.options.entries()) {
       await db.query(
@@ -107,17 +119,18 @@ export async function deleteQuestion(id) {
     const { track_id: track, difficulty } = rows[0];
     const used = await db.query('SELECT 1 FROM level_result_answers WHERE question_id = $1 LIMIT 1', [id]);
     if (used.rowCount) throw new HttpError(409, 'QUESTION_IN_USE', 'Students already answered this question; edit it instead');
-    const left = await db.query('SELECT count(*)::int AS n FROM level_questions WHERE track_id = $1 AND difficulty = $2', [track, difficulty]);
-    if (left.rows[0].n <= QUESTIONS_PER_DIFFICULTY) {
-      throw new HttpError(409, 'BANK_TOO_SMALL', `Each difficulty needs at least ${QUESTIONS_PER_DIFFICULTY} questions`, {
-        min: QUESTIONS_PER_DIFFICULTY,
-      });
-    }
     await db.query('DELETE FROM level_questions WHERE id = $1', [id]);
+    await checkBank(db, track, difficulty);
   });
 }
 
 // ---------- Tasks ----------
+
+// Refuses a change that would leave a level without tasks.
+async function checkLevelTasks(db, track, level) {
+  const { rowCount } = await db.query('SELECT 1 FROM tasks WHERE track_id = $1 AND level = $2 LIMIT 1', [track, level]);
+  if (!rowCount) throw new HttpError(409, 'LEVEL_NEEDS_TASK', 'Each level needs at least one task');
+}
 
 export async function saveTask(track, id, task) {
   return edit(async (db) => {
@@ -131,13 +144,15 @@ export async function saveTask(track, id, task) {
         [id, track, position, ...values]
       );
     } else {
-      const { rowCount } = await db.query(
+      const { rows: old } = await db.query('SELECT level FROM tasks WHERE id = $1 AND track_id = $2', [id, track]);
+      if (!old.length) throw new HttpError(404, 'UNKNOWN_TASK', 'Task not found');
+      await db.query(
         `UPDATE tasks SET level = $3, title_ar = $4, title_en = $5, description_ar = $6, description_en = $7,
                           deliverable_ar = $8, deliverable_en = $9
          WHERE id = $1 AND track_id = $2`,
         [id, track, ...values]
       );
-      if (!rowCount) throw new HttpError(404, 'UNKNOWN_TASK', 'Task not found');
+      if (old[0].level !== task.level) await checkLevelTasks(db, track, old[0].level);
     }
     return id;
   });
@@ -150,9 +165,8 @@ export async function deleteTask(id) {
     if (!rows.length) throw new HttpError(404, 'UNKNOWN_TASK', 'Task not found');
     const used = await db.query('SELECT 1 FROM submissions WHERE task_id = $1 LIMIT 1', [id]);
     if (used.rowCount) throw new HttpError(409, 'TASK_IN_USE', 'Students already submitted this task; edit it instead');
-    const left = await db.query('SELECT count(*)::int AS n FROM tasks WHERE track_id = $1 AND level = $2', [rows[0].track_id, rows[0].level]);
-    if (left.rows[0].n <= 1) throw new HttpError(409, 'LEVEL_NEEDS_TASK', 'Each level needs at least one task');
     await db.query('DELETE FROM tasks WHERE id = $1', [id]);
+    await checkLevelTasks(db, rows[0].track_id, rows[0].level);
   });
 }
 

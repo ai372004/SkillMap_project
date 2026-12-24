@@ -18,6 +18,7 @@ const { readContentFiles } = await import('../src/content/files.js');
 const { AI_LIMITS, setAi } = await import('../src/services/ai.js');
 const { EXPLAIN_SCHEMA, MARKS_SCHEMA, QUESTIONS_SCHEMA, REVIEW_SCHEMA } = await import('../src/ai/prompts.js');
 const content = await import('../src/content/index.js');
+const { readCodeFiles } = await import('../src/services/codeFiles.js');
 const { setRepositoryReader } = await import('../src/services/codeReview.js');
 
 const app = createApp();
@@ -260,6 +261,15 @@ describe('AI features', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, ()
     await request(app).post(url).set(auth()).send({ notes: 'no link, no code' }).expect(400);
     const bad = await request(app).post(url).set(auth()).send({ files: [{ name: 'app.exe', content: 'MZ' }] }).expect(400);
     assert.equal(bad.body.error.code, 'CODE_FILE');
+    const many = await request(app)
+      .post(url)
+      .set(auth())
+      .send({ files: Array.from({ length: 9 }, (_, i) => ({ name: `${i}.js`, content: 'a' })) })
+      .expect(400);
+    assert.equal(many.body.error.code, 'CODE_TOO_MANY');
+    // Two files with one name (from two folders) stay two files.
+    const same = ['a', 'b', 'c'].map((content) => ({ name: 'app.test.js', content }));
+    assert.deepEqual(readCodeFiles(same).map((f) => f.name), ['app.test.js', 'app.test-2.js', 'app.test-3.js']);
 
     const files = [
       { name: 'index.html', content: '<!doctype html>\n<img src="logo.png">\n' },

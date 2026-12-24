@@ -15,7 +15,8 @@ import { readCodeFiles } from '../services/codeFiles.js';
 import { answerAboutCode, askAboutCode } from '../services/codeExplain.js';
 import { reviewSubmission } from '../services/codeReview.js';
 import { badRequest, notFound } from '../utils/httpError.js';
-import { parseId } from '../utils/ids.js';
+import { isId, parseId } from '../utils/ids.js';
+import { readText } from '../utils/text.js';
 import { computeBadges } from '../services/badges.js';
 import { awardCertificate } from '../services/certificates.js';
 import { personalPlan, planSummary, topicScores, weakTopics, withinLevel } from '../services/plan.js';
@@ -116,8 +117,8 @@ router.get('/me/level-results/:track/review', async (req, res) => {
   assertTrack(track);
   const latest = await results.latestLevelResult(req.user.id, track);
   if (!latest) return res.json({ result: null, latest: true, review: [], topics: [], reports: {} });
-  const id = Number(req.query.attempt);
-  const chosen = Number.isInteger(id) && id !== latest.id ? await results.levelAttempt(req.user.id, track, id) : null;
+  const { attempt } = req.query;
+  const chosen = isId(attempt) && Number(attempt) !== latest.id ? await results.levelAttempt(req.user.id, track, attempt) : null;
   const result = chosen ?? latest;
   const [review, mine] = await Promise.all([results.attemptReview(result.id), reports.questionReportsOf(result.id)]);
   res.json({ result, latest: !chosen, review, topics: weakTopics(track, topicScores(review)), reports: mine });
@@ -126,8 +127,8 @@ router.get('/me/level-results/:track/review', async (req, res) => {
 // "This question is wrong": the supervisor looks at it (see moderation.routes.js).
 router.post('/me/question-reports', async (req, res) => {
   const resultId = parseId(req.body?.resultId);
-  const questionId = String(req.body?.questionId ?? '').slice(0, 20);
-  const note = String(req.body?.note ?? '').trim().slice(0, 500);
+  const questionId = readText(req.body?.questionId);
+  const note = readText(req.body?.note).slice(0, 500);
   res.status(201).json({ report: await reports.addQuestionReport(req.user.id, { resultId, questionId, note }) });
 });
 
@@ -147,8 +148,8 @@ router.post('/tasks/:taskId/submissions', async (req, res) => {
   const task = findTask(req.params.taskId);
   if (!task) throw notFound('UNKNOWN_TASK', 'Unknown task');
 
-  const link = String(req.body?.link || '').trim();
-  const notes = String(req.body?.notes || '').trim().slice(0, 1000);
+  const link = readText(req.body?.link);
+  const notes = readText(req.body?.notes).slice(0, 1000);
   // Without `files` the code sent before stays; [] removes it.
   const files = req.body?.files == null ? undefined : readCodeFiles(req.body.files);
   const sent = files ? files.length : (await submissions.findForTask(req.user.id, task.id))?.codeSource === 'upload';
@@ -308,7 +309,7 @@ router.put('/me/plan/steps/:stepId', async (req, res) => {
   if (current.needs === 'track') throw badRequest('NO_TRACK', 'Take the track quiz or choose a track first');
   if (current.needs === 'level') throw badRequest('NO_LEVEL', 'Take the level test for this track first');
   const { track, levelResult, content } = current;
-  const level = String(req.body.level ?? levelResult.level);
+  const level = req.body.level ?? levelResult.level;
   const step = withinLevel(level, levelResult.level) && content.plans[level].steps.find((s) => s.id === req.params.stepId);
   if (!step) throw notFound('UNKNOWN_STEP', 'Unknown plan step');
 
