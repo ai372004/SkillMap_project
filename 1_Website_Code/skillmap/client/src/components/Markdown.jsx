@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { textDir } from '../i18n/textDir.js';
 import { Rich, ScrollBox } from './Bits.jsx';
@@ -94,13 +94,14 @@ function inline(text) {
 function CodeBlock({ lang, text }) {
   const { t } = useLang();
   const [copied, setCopied] = useState(false);
+  const codeRef = useRef(null);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      /* the clipboard may be blocked; the code can still be selected */
+      window.getSelection().selectAllChildren(codeRef.current); // blocked: the code is selected, ready for Ctrl+C
     }
   };
   return (
@@ -112,7 +113,7 @@ function CodeBlock({ lang, text }) {
         </button>
       </div>
       <ScrollBox as="pre" dir="ltr">
-        <code>{text}</code>
+        <code ref={codeRef}>{text}</code>
       </ScrollBox>
     </div>
   );

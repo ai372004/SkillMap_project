@@ -2,7 +2,7 @@
 // online loads by itself, and a lost connection never leaves an empty page.
 import { Suspense } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { LanguageProvider } from '../i18n/LanguageContext.jsx';
 import ErrorBoundary from '../components/ErrorBoundary.jsx';
 import Assistant from '../components/Assistant.jsx';
@@ -27,6 +27,12 @@ describe('parts that load when they are needed', () => {
     sessionStorage.clear();
     localStorage.setItem('masar.lang', 'en');
     reload = vi.spyOn(page, 'reload').mockImplementation(() => {});
+    // The server is there (GET /api/health).
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ ok: true }),
+    });
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => {
@@ -51,15 +57,29 @@ describe('parts that load when they are needed', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('does not reload without a connection', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  it('does not reload when the server cannot be reached', async () => {
+    fetch.mockRejectedValue(new TypeError('Failed to fetch'));
     renderPart(gone);
     expect(await screen.findByRole('button', { name: 'Reload' })).toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it('does not bring back a visitor who is going to another address, which cancels the downloads', async () => {
+    vi.useFakeTimers();
+    window.dispatchEvent(new Event('beforeunload'));
+    renderPart(gone);
+    await act(() => vi.advanceTimersByTimeAsync(9_000));
+    expect(screen.getByText('Loading')).toBeInTheDocument();
+    expect(reload).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(2_000)); // the page is still open: as before
+    vi.useRealTimers();
+    cleanup();
+    renderPart(gone);
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+
   it('keeps the page when the assistant cannot be downloaded, and tries again', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fetch.mockRejectedValue(new TypeError('Failed to fetch'));
     vi.doMock('../components/AssistantPanel.jsx', () => {
       throw new Error('gone');
     });

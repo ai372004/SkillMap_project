@@ -68,6 +68,8 @@ describe('community', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, () =
     const empty = await request(app).get('/api/community/posts').expect(200);
     // Photos are previewed from blob: addresses before they are uploaded.
     assert.match(empty.headers['content-security-policy'], /img-src 'self' data: blob:/);
+    // It would leave the page white at http://localhost in Safari, and at the computer's address from a phone.
+    assert.doesNotMatch(empty.headers['content-security-policy'], /upgrade-insecure-requests/);
     assert.deepEqual(empty.body.posts, []);
     assert.equal(empty.body.total, 0);
     await request(app).post('/api/community/posts').send({ kind: 'post', title: 'Hello all' }).expect(401);

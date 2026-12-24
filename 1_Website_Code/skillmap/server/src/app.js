@@ -40,6 +40,9 @@ export function createApp() {
           frameAncestors: ["'none'"],
           baseUri: ["'self'"],
           formAction: ["'self'"],
+          // Otherwise browsers ask for the files of a plain http address by https, and the page stays
+          // white: http://localhost in Safari, or http://192.168… from a phone on the same Wi-Fi.
+          upgradeInsecureRequests: null,
         },
       },
     })

@@ -1,6 +1,6 @@
 // Text people and the AI write is shown with light Markdown, never as HTML.
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { LanguageProvider } from '../i18n/LanguageContext.jsx';
 import Markdown from '../components/Markdown.jsx';
 import { textDir } from '../i18n/textDir.js';
@@ -37,6 +37,19 @@ describe('Markdown', () => {
     expect(screen.getByRole('link', { name: 'gap' }).querySelector('code')).toBeInTheDocument();
     expect([...container.querySelectorAll('ol')].map((ol) => ol.start)).toEqual([1, 2]);
     expect(container.textContent).not.toContain('---');
+  });
+
+  it('copies code, or selects it where the browser blocks copying', async () => {
+    const writeText = vi.fn().mockResolvedValueOnce().mockRejectedValueOnce(new Error('blocked'));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    show('```js\nconst a = 1;\nconst b = 2;\n```');
+    fireEvent.click(screen.getByRole('button', { name: 'نسخ' }));
+    expect(await screen.findByRole('button', { name: 'تم النسخ' })).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith('const a = 1;\nconst b = 2;');
+    expect(String(window.getSelection())).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'تم النسخ' }));
+    await waitFor(() => expect(String(window.getSelection())).toBe('const a = 1;\nconst b = 2;'));
+    vi.unstubAllGlobals();
   });
 
   it('never turns text into HTML or script links', () => {
