@@ -143,6 +143,7 @@ describe('Admin overview', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Students' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Omar Quiet' }));
     const list = (await screen.findByText('To-do list')).closest('li');
+    expect(screen.getAllByText('No attempts yet.')).toHaveLength(2); // the quiz and the level tests
     expect(list).toHaveTextContent('Score 84 out of 100');
     expect(list).toHaveTextContent('Understanding score 100 out of 100');
     expect(within(list).queryByRole('link')).toBeNull();

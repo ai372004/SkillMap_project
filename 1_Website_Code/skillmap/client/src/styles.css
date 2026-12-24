@@ -346,6 +346,7 @@ code {
   text-decoration: none;
   color: var(--ink-2);
   font-size: var(--fs-2);
+  white-space: nowrap;
 }
 
 .topbar__nav a:hover,
@@ -439,7 +440,9 @@ code {
   inset-block-start: 7px;
 }
 
-@media (max-width: 760px) {
+/* A student's links need about 900px on one line, so tablets held upright get
+   the menu button too. */
+@media (max-width: 940px) {
   .topbar__menu {
     display: block;
   }

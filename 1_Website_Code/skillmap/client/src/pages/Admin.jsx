@@ -345,6 +345,7 @@ function StudentDetails({ id, tracks, onClose }) {
               </li>
             ))}
           </ul>
+          {!details.data.trackResults.length && <p className="muted">{t('admin.noAttempts')}</p>}
 
           <h3>{t('admin.levelHistory')}</h3>
           <ul className="history">
@@ -357,6 +358,7 @@ function StudentDetails({ id, tracks, onClose }) {
               </li>
             ))}
           </ul>
+          {!details.data.levelResults.length && <p className="muted">{t('admin.noAttempts')}</p>}
 
           <h3>{t('admin.tabs.submissions')}</h3>
           <ul className="history">
