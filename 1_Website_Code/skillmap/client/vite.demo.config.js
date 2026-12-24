@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { BROWSERS } from './vite.config.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const DEMO_URL = process.env.VITE_DEMO_URL || 'https://ai372004.github.io/SkillMap_project/';
@@ -70,6 +71,7 @@ export default defineConfig({
     alias: [{ find: /^@fontsource-variable\/(inter|readex-pro)$/, replacement: here('./demo/empty.css') }],
   },
   build: {
+    target: BROWSERS,
     outDir: here('./dist-demo'),
     emptyOutDir: true,
     assetsInlineLimit: () => true,

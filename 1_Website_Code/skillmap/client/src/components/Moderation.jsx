@@ -136,7 +136,11 @@ function ContentReport({ item, onDone }) {
         {item.reports.map((r, i) => (
           <li key={i}>
             <strong>{t(`report.reasons.${r.reason}`)}</strong>
-            {r.note && `: ${r.note}`}
+            {r.note && (
+              <>
+                : <span dir={textDir(r.note)}>{r.note}</span>
+              </>
+            )}
           </li>
         ))}
       </ul>

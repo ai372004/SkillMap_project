@@ -76,7 +76,10 @@ describe('Supervisor oversight', () => {
       body: 'Buy now!',
       author: 'Omar',
       count: 2,
-      reports: [{ reason: 'spam', note: '' }],
+      reports: [
+        { reason: 'spam', note: '' },
+        { reason: 'other', note: 'إعلان لموقع React.' },
+      ],
     });
     routes = {
       'GET /admin/question-reports': { reports: [], ...info(0) },
@@ -86,6 +89,7 @@ describe('Supervisor oversight', () => {
     show(<Moderation tracks={TRACKS} counts={{ questions: 0, content: 1 }} onChange={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Community content/ }));
     expect(await screen.findByText('Post by Omar')).toBeInTheDocument();
+    expect(screen.getByText('إعلان لموقع React.')).toHaveAttribute('dir', 'rtl');
     routes['GET /admin/content-reports'] = { items: [item(31)], ...info(1) };
     fireEvent.click(screen.getByRole('button', { name: 'The content is fine' }));
     expect(await screen.findByText('Comment by Omar')).toBeInTheDocument();

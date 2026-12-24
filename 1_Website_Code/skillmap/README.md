@@ -11,6 +11,8 @@
 
 **المطلوب:** Node.js 22 أو أحدث (نسخة LTS من [nodejs.org](https://nodejs.org))، و PostgreSQL 14 أو أحدث (على الجهاز، أو مشروع مجاني على Neon).
 
+**المتصفحات:** يعمل الموقع على Chrome و Edge و Firefox و Safari، وعلى الهواتف القديمة أيضًا من iOS 15 و Chrome 95.
+
 ### 1. الخادم
 
 ```bash

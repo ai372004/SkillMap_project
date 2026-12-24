@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, apiDownload } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
+import { textDir } from '../i18n/textDir.js';
 import { failureOf, useAsync, useTracks } from '../hooks.js';
 import EmptyState from '../components/EmptyState.jsx';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
@@ -316,7 +317,11 @@ function StudentDetails({ id, tracks, onClose }) {
           <p className="muted break" dir="ltr">
             {details.data.student.email}
           </p>
-          {details.data.student.university && <p>{details.data.student.university}</p>}
+          {details.data.student.university && (
+            <p>
+              <bdi>{details.data.student.university}</bdi>
+            </p>
+          )}
 
           <StudentProgress student={details.data.student} plan={details.data.plan} />
 
@@ -683,8 +688,8 @@ function ReviewItem({ sub, task, track, onSaved }) {
         )
       )}
       {sub.notes && (
-        <p className="muted">
-          {t('admin.notes')}: {sub.notes}
+        <p className="muted student-notes">
+          {t('admin.notes')}: <span dir={textDir(sub.notes)}>{sub.notes}</span>
         </p>
       )}
       <div className="field">

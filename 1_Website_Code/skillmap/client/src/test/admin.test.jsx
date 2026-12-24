@@ -152,9 +152,11 @@ describe('Admin overview', () => {
   });
 
   it('brings the next tasks after the last one on the page is reviewed', async () => {
+    waiting[1].notes = 'جرّبت flexbox أولًا، ثم grid.';
     renderAdmin();
     fireEvent.click(await screen.findByRole('tab', { name: 'Submissions' }));
     await screen.findByRole('heading', { name: 't2' });
+    expect(screen.getByText(waiting[1].notes)).toHaveAttribute('dir', 'rtl'); // on the English page
     screen.getAllByRole('button', { name: 'Approve' }).forEach((button) => fireEvent.click(button));
     expect(await screen.findByRole('heading', { name: 't3' })).toBeInTheDocument();
     expect(screen.queryByText('Nothing waiting for review')).not.toBeInTheDocument();

@@ -155,6 +155,13 @@ describe('Tasks with code files', () => {
     delete Element.prototype.scrollIntoView;
   });
 
+  it('shows a reply in its own direction, whatever the language of the page', async () => {
+    const feedback = 'شغل ممتاز. أصلح ملاحظة innerHTML قبل أن تضع المشروع في معرض أعمالك.';
+    task = { ...TASK, submission: { ...saved, status: 'approved', feedback } };
+    show();
+    expect(await screen.findByText(feedback)).toHaveAttribute('dir', 'rtl');
+  });
+
   it('leaves out what comes back about code that was replaced meanwhile', async () => {
     let answerOld;
     const answers = [

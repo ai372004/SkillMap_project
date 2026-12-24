@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
+import { textDir } from '../i18n/textDir.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useArrival, useAsync } from '../hooks.js';
 import EmptyState from '../components/EmptyState.jsx';
@@ -192,7 +193,7 @@ function TaskItem({ task, trackId, recommended, onSaved, onExplained, startOpen 
       {sub?.feedback && (
         <div className={`feedback feedback--${sub.status}`}>
           <strong>{t('tasks.feedback')}</strong>
-          <p>{sub.feedback}</p>
+          <p dir={textDir(sub.feedback)}>{sub.feedback}</p>
         </div>
       )}
 

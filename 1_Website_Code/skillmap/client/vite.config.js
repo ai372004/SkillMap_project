@@ -2,6 +2,10 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// Phones that stopped getting updates open the site too: an iPhone 7 stays on iOS 15 and an
+// Android 5 phone on Chrome 95. The build writes the scripts and the styles in a form they read.
+export const BROWSERS = ['chrome95', 'edge95', 'firefox100', 'safari15'];
+
 // The two font files every page needs first (Arabic text and Latin letters and
 // digits) are preloaded, so they arrive with the CSS instead of after it and
 // the text doesn't jump when the web font replaces the fallback.
@@ -30,6 +34,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), preloadFonts()],
     build: {
+      target: BROWSERS,
       rollupOptions: {
         output: {
           // React and the router change rarely, so they get their own file that
