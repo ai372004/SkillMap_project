@@ -104,7 +104,8 @@ function CodeFiles({ id, files, setFiles }) {
   );
 }
 
-function TaskItem({ task, trackId, recommended, onSaved, onExplained, startOpen }) {
+// `ai` is false on a server without the AI: nothing here speaks of its review then.
+function TaskItem({ task, trackId, ai, recommended, onSaved, onExplained, startOpen }) {
   const { t, pick, lang } = useLang();
   const sub = task.submission;
   const [open, setOpen] = useState(startOpen || false);
@@ -162,7 +163,7 @@ function TaskItem({ task, trackId, recommended, onSaved, onExplained, startOpen 
       setDropCode(false);
       setPasteCode('');
       setOpen(false);
-      if (canReview(d.submission)) review(d.submission);
+      if (d.ai !== false && canReview(d.submission)) review(d.submission);
     } catch (err) {
       setError(err);
     } finally {
@@ -217,7 +218,7 @@ function TaskItem({ task, trackId, recommended, onSaved, onExplained, startOpen 
         <CodeExplain submission={sub} onChange={(submission) => onExplained(task.id, submission)} />
       )}
       {reviewing && <AiWorking>{t('tasks.reviewing')}</AiWorking>}
-      {canReview(sub) && !reviewing && (
+      {ai && canReview(sub) && !reviewing && (
         <div className="task__ai">
           {reviewError?.code === 'AI_DISABLED' ? (
             <p className="muted">{t('tasks.reviewOff')}</p>
@@ -240,7 +241,7 @@ function TaskItem({ task, trackId, recommended, onSaved, onExplained, startOpen 
 
       {open && (
         <form className="form task__form" onSubmit={submit} noValidate>
-          <p className="field__hint">{t('tasks.howToSend')}</p>
+          <p className="field__hint">{t(ai ? 'tasks.howToSend' : 'tasks.howToSendNoAi')}</p>
           <div className="field">
             <label htmlFor={`${task.id}-link`}>{t('tasks.link')}</label>
             <input
@@ -255,7 +256,7 @@ function TaskItem({ task, trackId, recommended, onSaved, onExplained, startOpen 
           </div>
           <fieldset className="field code-box">
             <legend>{t('tasks.codeLabel')}</legend>
-            <p className="field__hint">{t('tasks.codeHint')}</p>
+            <p className="field__hint">{t(ai ? 'tasks.codeHint' : 'tasks.codeHintNoAi')}</p>
             {keptCode.length > 0 && (
               <p className="code-box__kept">
                 {t(files.length || pasteCode.trim() ? 'tasks.codeReplaced' : 'tasks.codeKept')}{' '}
@@ -358,7 +359,7 @@ export default function Tasks() {
   if (data.loading) return <Loading />;
   if (data.error) return <ErrorState error={data.error} onRetry={data.reload} />;
 
-  const { track, tasks, level } = data.data;
+  const { track, tasks, level, ai = true } = data.data;
 
   const onSaved = (taskId, submission) =>
     data.setData((d) => ({ ...d, tasks: d.tasks.map((x) => (x.id === taskId ? { ...x, submission } : x)) }));
@@ -381,7 +382,7 @@ export default function Tasks() {
         <h1 className="page-title">
           {t('tasks.title')}: {pick(track.short)}
         </h1>
-        <p className="page-lead">{t('tasks.lead')}</p>
+        <p className="page-lead">{t(ai ? 'tasks.lead' : 'tasks.leadNoAi')}</p>
       </header>
 
       {LEVEL_ORDER.map((lv) => (
@@ -397,6 +398,7 @@ export default function Tasks() {
                   key={task.id}
                   task={task}
                   trackId={trackId}
+                  ai={ai}
                   recommended={task.level === level}
                   onSaved={onSaved}
                   onExplained={onExplained}

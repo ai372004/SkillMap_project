@@ -85,6 +85,27 @@ describe('Notifications', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
   });
 
+  it('takes the supervisor to the tasks that wait, and the student to a test that was opened', async () => {
+    answer = {
+      unread: 2,
+      items: [
+        item(1, 'task_submitted', { taskId: 'fe-t1', status: 'pending', about: about('Landing page') }),
+        item(2, 'test_open', { track: 'data', about: about('Data') }),
+      ],
+    };
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications: 2 new' }));
+    const link = (text) => screen.getByText(says(text)).closest('a');
+    expect(link('Mona sent the task “Landing page”. It waits for your review')).toHaveAttribute(
+      'href',
+      '/admin?tab=submissions'
+    );
+    expect(link('Your supervisor opened the Data level test for you again')).toHaveAttribute(
+      'href',
+      '/level-test/data'
+    );
+  });
+
   it('is quiet when there is nothing', async () => {
     answer = { unread: 0, items: [] };
     show();

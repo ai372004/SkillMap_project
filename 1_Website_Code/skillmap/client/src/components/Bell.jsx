@@ -6,12 +6,15 @@ import { useOpenOverPage, useTimeAgo } from '../hooks.js';
 import { Avatar } from './community/parts.jsx';
 
 // The bell in the top bar: comments, replies, likes, accepted answers,
-// reviewed tasks, certificates and the outcome of reports. Checked on every page change and
+// reviewed tasks, certificates and the outcome of reports, and for the
+// supervisor the tasks that wait for a review. Checked on every page change and
 // when the tab gets the focus again. Opening it marks what it shows as read.
 
 // Where a notification leads (nothing for a removed post).
 function linkOf(n) {
+  if (n.kind === 'task_submitted') return '/admin?tab=submissions';
   if (n.kind === 'task_review') return `/tasks#${n.taskId}`;
+  if (n.kind === 'test_open') return `/level-test/${n.track}`;
   if (n.kind === 'certificate') return `/certificate?code=${n.certificate}`;
   if (n.kind === 'report_accepted' || n.kind === 'report_rejected') {
     return `/level-result/${n.track}?attempt=${n.attempt}`;

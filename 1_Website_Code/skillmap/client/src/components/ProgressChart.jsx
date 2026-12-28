@@ -92,9 +92,10 @@ export default function ProgressChart({ attempts, track, retakeAt }) {
         })}
       </svg>
       {el}
-      {attempts.length === 1 && retakeAt && (
+      {/* `retakeAt` is null when a supervisor opened the test again: there is nothing to wait for. */}
+      {attempts.length === 1 && retakeAt !== undefined && (
         <p className="muted progress-chart__note">
-          {new Date(retakeAt) > new Date()
+          {retakeAt && new Date(retakeAt) > new Date()
             ? t('dashboard.historyOne', { date: formatDate(retakeAt) })
             : t('dashboard.historyOneNow')}
         </p>

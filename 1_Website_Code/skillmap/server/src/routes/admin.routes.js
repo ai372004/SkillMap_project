@@ -154,6 +154,18 @@ router.post('/students/:id/reset-password', async (req, res) => {
   res.json({ temporaryPassword: password, student });
 });
 
+// Lets a student take a track's level test again before the 7 days are over.
+router.post('/students/:id/level-tests/:track/reopen', async (req, res) => {
+  const id = parseId(req.params.id);
+  const { track } = req.params;
+  if (!isTrack(track)) throw notFound('UNKNOWN_TRACK', 'Unknown track');
+  const student = await users.findById(id);
+  if (student?.role !== 'student') throw notFound('UNKNOWN_STUDENT', 'Student not found');
+  const open = await results.reopenLevelTest(id, track, req.user.id);
+  if (!open) throw notFound('NO_ATTEMPT', 'The student has not taken this test yet');
+  res.json({ open });
+});
+
 // All students and their results as a CSV file that opens in Excel (Arabic or English headers).
 const EXPORT_LABELS = {
   ar: {

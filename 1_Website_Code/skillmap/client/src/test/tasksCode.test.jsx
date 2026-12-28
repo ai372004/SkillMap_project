@@ -27,9 +27,11 @@ describe('Tasks with code files', () => {
   let sent;
   let task;
   let saved; // what the server answers when the task is sent
+  let ai; // whether the server has the AI
   beforeEach(() => {
     sent = [];
     task = TASK;
+    ai = true;
     saved = {
       id: 31,
       taskId: 'fe-t1',
@@ -49,10 +51,10 @@ describe('Tasks with code files', () => {
       if (u.endsWith('/auth/me'))
         return json(200, { user: { id: 7, name: 'Omar', role: 'student', chosenTrack: 'frontend' } });
       if (u.endsWith('/tracks/frontend/tasks'))
-        return json(200, { track: { id: 'frontend', color: '#1d5fd6', short: text('Front-end') }, tasks: [task] });
+        return json(200, { track: { id: 'frontend', color: '#1d5fd6', short: text('Front-end') }, tasks: [task], ai });
       if (u.endsWith('/me/progress')) return json(200, { levelResults: {} });
       if (u.endsWith('/tasks/fe-t1/submissions')) {
-        return json(201, { submission: saved });
+        return json(201, { submission: saved, ai });
       }
       if (u.endsWith('/submissions/31/ai-review')) {
         return json(200, {
@@ -105,6 +107,21 @@ describe('Tasks with code files', () => {
     );
     expect(sent[0].body).toEqual({ link: '', notes: '', files: [{ name: 'index.html', content: code }] });
     expect(sent[1].body).toEqual({ lang: 'en' });
+  });
+
+  it('does not promise or ask for an AI review on a server without the AI', async () => {
+    ai = false;
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit task' }));
+    expect(document.body).toHaveTextContent('Your supervisor reviews it, writes you notes and approves it.');
+    expect(document.body).not.toHaveTextContent(/\bAI\b/);
+    const file = new File(['<p>hi</p>'], 'index.html', { type: 'text/html' });
+    fireEvent.change(screen.getByLabelText('Choose code files'), { target: { files: [file] } });
+    await screen.findByText('index.html', { selector: 'code' });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit task' }));
+    expect(await screen.findByText('Submitted. The review will appear here.')).toBeInTheDocument();
+    expect(sent.map((s) => s.url.split('/api')[1])).toEqual(['/tasks/fe-t1/submissions']);
+    expect(document.body).not.toHaveTextContent(/\bAI\b/);
   });
 
   it('puts a file chosen again in the place of its old version, and says what it leaves out', async () => {

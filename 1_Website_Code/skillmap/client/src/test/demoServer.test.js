@@ -135,6 +135,46 @@ describe('Offline demo API', () => {
     expect(csv.data).toContain('mona@example.com');
   });
 
+  it('tells the supervisor about a task that waits, and lets them open a level test again', async () => {
+    const student = (await call('POST', '/auth/login', { body: DEMO_STUDENT })).data;
+    const boss = (await call('POST', '/auth/login', { body: DEMO_ADMIN })).data;
+    const track = student.user.chosenTrack;
+    const waits = async () =>
+      (await call('GET', '/notifications', { token: boss.token })).data.items.filter(
+        (n) => n.kind === 'task_submitted'
+      );
+    const before = (await waits()).length;
+    const { tasks, ai } = (await call('GET', `/tracks/${track}/tasks`, { token: student.token })).data;
+    expect(ai).toBe(false);
+    const send = () =>
+      call('POST', `/tasks/${tasks.at(-1).id}/submissions`, {
+        token: student.token,
+        body: { link: 'https://github.com/a/b', notes: '' },
+      });
+    const { submission } = (await send()).data;
+    await send();
+    expect(await waits()).toHaveLength(before + 1);
+    expect((await waits())[0]).toMatchObject({ actor: { name: student.user.name }, about: tasks.at(-1).title });
+    await call('PATCH', `/admin/submissions/${submission.id}`, { token: boss.token, body: { status: 'approved' } });
+    expect(await waits()).toHaveLength(before);
+
+    const test = `/tracks/${track}/level-test`;
+    const reopen = () =>
+      call('POST', `/admin/students/${student.user.id}/level-tests/${track}/reopen`, { token: boss.token });
+    const { questions } = (await call('GET', test, { token: student.token })).data;
+    if (questions) {
+      const answers = Object.fromEntries(questions.map((q) => [q.id, q.options[0].id]));
+      await call('POST', `${test}/submit`, { token: student.token, body: { answers } });
+    }
+    expect((await call('GET', test, { token: student.token })).status).toBe(429);
+    expect((await reopen()).status).toBe(200);
+    expect((await call('GET', test, { token: student.token })).status).toBe(200);
+    expect((await call('GET', '/notifications', { token: student.token })).data.items[0]).toMatchObject({
+      kind: 'test_open',
+      track,
+    });
+  });
+
   it('gives a certificate for a finished level, and withdraws it with an approval', async () => {
     const omar = (await call('POST', '/auth/login', { body: DEMO_STUDENT })).data.token;
     const admin = (await call('POST', '/auth/login', { body: DEMO_ADMIN })).data.token;

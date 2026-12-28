@@ -1,6 +1,7 @@
 // Track quiz attempts (track_results) and level test attempts (level_results),
 // with their answers and scores.
 import { query, transaction } from './pool.js';
+import { notify } from './notifications.js';
 import { setRecommendedTrack } from './users.js';
 import { DIFFICULTY_WEIGHTS, levelFromPercent, levelRetakeAt } from '../services/scoring.js';
 import { HttpError } from '../utils/httpError.js';
@@ -101,6 +102,10 @@ export async function trackResultsFor(userId) {
 
 const DIFFICULTY_ORDER = "CASE difficulty WHEN 'easy' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END";
 
+// When the student may take the test again after this attempt, or null when a
+// supervisor opened it: then there is nothing to wait for.
+const retakeAfter = (row) => (row.reopened_at ? null : levelRetakeAt(row.created_at));
+
 function toLevelResult(row, byDifficulty) {
   return {
     id: row.id,
@@ -117,7 +122,7 @@ function toLevelResult(row, byDifficulty) {
     source: row.source,
     createdAt: row.created_at,
     // When the student may take this track's test again.
-    retakeAt: levelRetakeAt(row.created_at),
+    retakeAt: retakeAfter(row),
   };
 }
 
@@ -143,23 +148,41 @@ async function withDifficulty(rows) {
   return rows.map((row) => toLevelResult(row, counts.get(row.id)));
 }
 
-async function lastLevelAttemptAt(db, userId, track) {
-  const { rows } = await db.query('SELECT max(created_at) AS at FROM level_results WHERE user_id = $1 AND track_id = $2', [
-    userId,
-    track,
-  ]);
-  return rows[0].at;
+async function lastLevelAttempt(db, userId, track) {
+  const { rows } = await db.query('SELECT * FROM latest_level_results WHERE user_id = $1 AND track_id = $2', [userId, track]);
+  return rows[0] ?? null;
 }
 
 /**
  * A level test can be retaken only LEVEL_RETAKE_DAYS after the last attempt,
- * because the review after each attempt shows the right answers.
+ * because the review after each attempt shows the right answers. A supervisor
+ * can open it earlier (reopenLevelTest).
  */
 export async function assertCanTakeLevelTest(userId, track, db = { query }) {
-  const retakeAt = levelRetakeAt(await lastLevelAttemptAt(db, userId, track));
+  const last = await lastLevelAttempt(db, userId, track);
+  const retakeAt = last && retakeAfter(last);
   if (retakeAt && retakeAt > new Date()) {
     throw new HttpError(429, 'RETAKE_TOO_SOON', 'You can retake this level test later', { retakeAt });
   }
+}
+
+/**
+ * A supervisor lets a student take a track's level test again now. It counts
+ * for one attempt: after it, the usual wait starts again. Returns whether the
+ * test is open now: false if the student has no attempt in this track.
+ */
+export async function reopenLevelTest(userId, track, actorId) {
+  return transaction(async (db) => {
+    await db.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    const last = await lastLevelAttempt(db, userId, track);
+    if (!last) return false;
+    const retakeAt = retakeAfter(last);
+    if (retakeAt && retakeAt > new Date()) {
+      await db.query('UPDATE level_results SET reopened_at = now() WHERE id = $1', [last.id]);
+      await notify(db, { userId, actorId, kind: 'test_open', text: track });
+    }
+    return true;
+  });
 }
 
 /**

@@ -140,7 +140,8 @@ router.get('/tracks/:track/tasks', async (req, res) => {
   const mine = await submissions.forUser(req.user.id, { track });
   const byTask = Object.fromEntries(mine.map((s) => [s.taskId, s]));
   const tasks = getTrackContent(track).tasks.map((t) => ({ ...t, submission: byTask[t.id] || null }));
-  res.json({ track: getTrack(track), tasks });
+  // `ai` says whether the AI reads the code, so the page promises a review only then.
+  res.json({ track: getTrack(track), tasks, ai: !!getAi() });
 });
 
 // A submission is a link (to GitHub, Figma, a live site...), code files, or both.
@@ -158,7 +159,7 @@ router.post('/tasks/:taskId/submissions', async (req, res) => {
   }
 
   const submission = await submissions.save(req.user.id, task.id, { link, notes, files });
-  res.status(201).json({ submission });
+  res.status(201).json({ submission, ai: !!getAi() });
 });
 
 async function ownSubmission(req) {

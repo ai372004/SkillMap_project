@@ -333,6 +333,10 @@ CREATE TABLE IF NOT EXISTS plan_progress (
 ALTER TABLE level_results ADD COLUMN IF NOT EXISTS source VARCHAR(10) NOT NULL DEFAULT 'bank'
   CHECK (source IN ('bank', 'ai'));
 
+-- When a supervisor opened the next attempt before the waiting time was over
+-- (NULL for the usual wait, see LEVEL_RETAKE_DAYS in services/scoring.js).
+ALTER TABLE level_results ADD COLUMN IF NOT EXISTS reopened_at TIMESTAMPTZ;
+
 -- Where a submission's code came from ('upload' or 'github', NULL without
 -- code), and a number that goes up each time the code changes, so an AI review
 -- of older code is never saved on newer code.
@@ -636,7 +640,7 @@ ALTER TABLE notifications
   ADD COLUMN IF NOT EXISTS certificate_code VARCHAR(20) REFERENCES certificates (code) ON DELETE CASCADE,
   DROP CONSTRAINT IF EXISTS notifications_kind_check,
   ADD CONSTRAINT notifications_kind_check CHECK (kind IN
-    ('comment', 'reply', 'answer', 'like', 'task_review', 'certificate',
+    ('comment', 'reply', 'answer', 'like', 'task_submitted', 'task_review', 'test_open', 'certificate',
      'report_accepted', 'report_rejected', 'post_removed', 'comment_removed'));
 
 -- =====================================================================

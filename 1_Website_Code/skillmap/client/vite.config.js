@@ -27,12 +27,31 @@ function preloadFonts() {
   };
 }
 
+// The picture that WhatsApp, Facebook and others show with a link to any page
+// of the site. They ask for its full address, which the online build knows from
+// CLIENT_URL (or from Render itself). There is no og:url: this one file serves
+// every page, and with it a shared post would lead to the home page instead.
+export function shareTags(env = process.env) {
+  const site = [...(env.CLIENT_URL || '').split(','), env.RENDER_EXTERNAL_URL || '']
+    .map((url) => url.trim().replace(/\/+$/, ''))
+    .find((url) => url.startsWith('https://'));
+  const tag = (property, content) => ({ tag: 'meta', attrs: { property, content }, injectTo: 'head' });
+  return [
+    tag('og:image', `${site ?? ''}/share.jpg`),
+    tag('og:image:width', '1200'),
+    tag('og:image:height', '630'),
+    tag('og:image:alt', 'أي مسار تقني يناسبك؟'),
+  ];
+}
+
+const sharePicture = () => ({ name: 'skillmap-share-picture', transformIndexHtml: () => shareTags() });
+
 export default defineConfig(({ mode }) => {
   // During development, calls to /api go to the Node server, on the port set in
   // server/.env (5000 if it isn't).
   const port = loadEnv(mode, fileURLToPath(new URL('../server', import.meta.url)), 'PORT').PORT || 5000;
   return {
-    plugins: [react(), preloadFonts()],
+    plugins: [react(), preloadFonts(), sharePicture()],
     build: {
       target: BROWSERS,
       rollupOptions: {

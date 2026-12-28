@@ -26,6 +26,13 @@ export function notify(db, { userId, actorId, kind, text = '', ...about }) {
   });
 }
 
+/** A task that was reviewed or sent again: what the supervisor hasn't read about it goes. */
+export function forgetSubmitted(db, submissionId) {
+  db.notifications = db.notifications.filter(
+    (n) => n.kind !== 'task_submitted' || n.submission !== submissionId || n.readAt
+  );
+}
+
 // The questions of a finished attempt: kept with it when the AI wrote them, else from the bank.
 const questionsOf = (r) =>
   r.source === 'ai' ? r.questions || [] : getTrackContent(r.track).levelTest.filter((q) => r.answers?.[q.id]);
@@ -118,10 +125,16 @@ export function addOversightRoutes({ route, paging, pageInfo, latestResult, leve
             actor: actor ? { id: actor.id, name: actor.name, role: actor.role } : null,
             postId: post?.id ?? null,
             commentId: n.comment ?? null,
-            about: (sub && findTask(sub.taskId)?.title) ?? question?.q ?? certified ?? post?.title ?? n.text,
+            about:
+              (sub && findTask(sub.taskId)?.title) ??
+              question?.q ??
+              certified ??
+              getTrack(n.track)?.short ??
+              post?.title ??
+              n.text,
             taskId: sub?.taskId ?? null,
             status: sub?.status ?? null,
-            track: result?.track ?? null,
+            track: result?.track ?? n.track ?? null,
             attempt: result?.id ?? null,
             certificate: certificate?.code ?? null,
             read: !!n.readAt,

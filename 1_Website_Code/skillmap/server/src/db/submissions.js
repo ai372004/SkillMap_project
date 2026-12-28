@@ -5,7 +5,7 @@ import { query, transaction } from './pool.js';
 import { toReview } from './ai.js';
 import { withdraw } from './certificates.js';
 import { explanationsOf } from './explanations.js';
-import { notify } from './notifications.js';
+import { forgetSubmitted, notify, notifySupervisors } from './notifications.js';
 
 const FROM = 'FROM submissions s JOIN tasks t ON t.id = s.task_id';
 const WITH_USER = `${FROM} JOIN users u ON u.id = s.user_id`;
@@ -130,6 +130,7 @@ export async function save(userId, taskId, { link, notes, files }) {
     );
     if (files) await replaceCode(db, rows[0].id, files, 'upload');
     else if (rows[0].code_source === 'github') await replaceCode(db, rows[0].id, [], null);
+    await notifySupervisors(db, { actorId: userId, submissionId: rows[0].id });
     return rows[0].id;
   });
   return findForUser(id, userId);
@@ -195,6 +196,7 @@ export async function review(id, { status, feedback, reviewerId }) {
     if (!rows[0]) return null;
     const { user_id: userId, track_id: track, level } = rows[0];
     await notify(db, { userId, actorId: reviewerId, kind: 'task_review', submissionId: id });
+    await forgetSubmitted(db, id);
     if (status !== 'approved') await withdraw(db, { userId, track, level });
     return rows[0];
   });

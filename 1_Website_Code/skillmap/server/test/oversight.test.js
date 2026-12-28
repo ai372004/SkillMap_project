@@ -203,6 +203,69 @@ describe('oversight', { skip: !TEST_DB && 'set DATABASE_URL_TEST to run' }, () =
     assert.deepEqual([post.kind, post.about, post.postId], ['post_removed', 'How do I center a div?', null]);
   });
 
+  test('the supervisor hears about a task that waits, once, until it is reviewed', async () => {
+    const task = content.getTrackContent('frontend').tasks[0];
+    const sent = async () => (await bell('admin')).items.filter((n) => n.kind === 'task_submitted');
+    const submit = (link) => send('mona', 'post', `/api/tasks/${task.id}/submissions`, { link }).expect(201);
+    const { id } = (await submit('https://github.com/mona/one')).body.submission;
+    const [first] = await sent();
+    assert.deepEqual([first.actor.name, first.about, first.taskId, first.read], ['mona', task.title, task.id, false]);
+
+    // Sent again before anybody read about the first one: still one notification.
+    await submit('https://github.com/mona/two');
+    assert.equal((await sent()).length, 1);
+    assert.equal((await bell('mona')).items.some((n) => n.kind === 'task_submitted'), false, 'the student is not told');
+
+    // A reviewed task leaves the bell, and the student is told.
+    await send('admin', 'patch', `/api/admin/submissions/${id}`, { status: 'needs_revision', feedback: 'Add a link' }).expect(200);
+    assert.equal((await sent()).length, 0);
+    assert.equal((await bell('mona')).items[0].kind, 'task_review');
+
+    // One that was read stays as history, and the new version is news again.
+    await submit('https://github.com/mona/three');
+    await read('admin');
+    await submit('https://github.com/mona/four');
+    assert.deepEqual((await sent()).map((n) => n.read), [false, true]);
+  });
+
+  test('the tasks say whether the AI reads the code', async () => {
+    assert.equal((await get('mona', '/api/tracks/frontend/tasks').expect(200)).body.ai, false);
+    setAi({});
+    assert.equal((await get('mona', '/api/tracks/frontend/tasks').expect(200)).body.ai, true);
+    setAi(null);
+  });
+
+  test('the supervisor opens a level test again before the 7 days are over, for one attempt', async () => {
+    const { id } = (await get('omar', '/api/auth/me').expect(200)).body.user;
+    const open = `/api/admin/students/${id}/level-tests/data/reopen`;
+    const bank = content.getTrackContent('data').levelTest;
+    const take = async () => {
+      const { questions } = (await get('omar', '/api/tracks/data/level-test').expect(200)).body;
+      const answers = Object.fromEntries(questions.map((q) => [q.id, bank.find((b) => b.id === q.id).answer]));
+      const { result } = (await send('omar', 'post', '/api/tracks/data/level-test/submit', { answers, source: 'bank' }).expect(201)).body;
+      return { ids: questions.map((q) => q.id).sort(), result };
+    };
+    assert.equal((await send('admin', 'post', open).expect(404)).body.error.code, 'NO_ATTEMPT');
+    const one = await take();
+    await get('omar', '/api/tracks/data/level-test').expect(429);
+
+    await send('omar', 'post', open).expect(403);
+    await send('admin', 'post', `/api/admin/students/${id}/level-tests/nothing/reopen`).expect(404);
+    await send('admin', 'post', '/api/admin/students/999999/level-tests/data/reopen').expect(404);
+    const seen = async () => (await get('admin', `/api/admin/students/${id}`).expect(200)).body.levelResults[0].retakeAt;
+    assert.ok(new Date(await seen()) > new Date());
+    for (let i = 0; i < 2; i += 1) assert.deepEqual((await send('admin', 'post', open).expect(200)).body, { open: true });
+    assert.equal(await seen(), null, 'nothing to wait for');
+    const told = (await bell('omar')).items.filter((n) => n.kind === 'test_open');
+    assert.deepEqual(told.map((n) => [n.track, n.about]), [['data', content.getTrack('data').short]], 'told once');
+
+    // The next attempt has other questions, and after it the usual wait is back.
+    const two = await take();
+    assert.notDeepEqual(two.ids, one.ids);
+    assert.ok(new Date(two.result.retakeAt) - Date.now() > 6 * 24 * 60 * 60 * 1000);
+    await get('omar', '/api/tracks/data/level-test').expect(429);
+  });
+
   test('nobody can fill the database with files', async () => {
     const limits = { ...UPLOAD_LIMITS };
     const upload = (who, kb) =>

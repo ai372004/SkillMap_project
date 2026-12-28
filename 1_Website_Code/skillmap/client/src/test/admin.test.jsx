@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '../i18n/LanguageContext.jsx';
 import { AuthProvider, useAuth } from '../auth/AuthContext.jsx';
 import Admin from '../pages/Admin.jsx';
@@ -64,12 +64,13 @@ function WhenSignedIn({ children }) {
   return user ? children : null;
 }
 
-const renderAdmin = () =>
+const renderAdmin = (at = '/admin') =>
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[at]}>
       <LanguageProvider>
         <AuthProvider>
           <WhenSignedIn>
+            <Link to="/admin?tab=submissions">news</Link>
             <Admin />
           </WhenSignedIn>
         </AuthProvider>
@@ -79,6 +80,7 @@ const renderAdmin = () =>
 
 describe('Admin overview', () => {
   let waiting; // tasks that wait for a review, two on a page
+  let details; // what the page of the student holds
   beforeEach(() => {
     waiting = [1, 2, 3].map((id) => ({
       id,
@@ -88,6 +90,7 @@ describe('Admin overview', () => {
       updatedAt: new Date().toISOString(),
       user: { name: 'Omar Quiet' },
     }));
+    details = DETAILS;
     localStorage.clear();
     localStorage.setItem('masar.lang', 'en');
     localStorage.setItem('masar.token', 'admin-token');
@@ -107,7 +110,8 @@ describe('Admin overview', () => {
       if (u.endsWith('/admin/stats')) return json(STATS);
       if (u.includes('/admin/students?'))
         return json({ students: [quietStudent], page: 1, pages: 1, pageSize: 20, total: 1 });
-      if (u.endsWith('/admin/students/s9')) return json(DETAILS);
+      if (u.endsWith('/admin/students/s9')) return json(details);
+      if (u.endsWith('/admin/students/s9/level-tests/data/reopen')) return json({ open: true });
       return json({});
     });
   });
@@ -149,6 +153,57 @@ describe('Admin overview', () => {
     expect(within(list).queryByRole('link')).toBeNull();
     const page = screen.getByText('My page').closest('li');
     expect(within(page).getByRole('link')).toHaveAttribute('href', 'https://github.com/a/b');
+  });
+
+  it('opens the level test again from the latest attempt, when it is still closed', async () => {
+    HTMLDialogElement.prototype.showModal = function open() {
+      this.open = true;
+    };
+    const attempt = (id, track, days, percent) => ({
+      id,
+      track,
+      level: 'beginner',
+      percent,
+      createdAt: new Date(Date.now() - days * DAY).toISOString(),
+      retakeAt: new Date(Date.now() + (7 - days) * DAY).toISOString(),
+    });
+    // Data: an attempt from yesterday and an older one. Back-end: long enough ago to be open.
+    details = {
+      ...DETAILS,
+      levelResults: [attempt(3, 'data', 1, 41), attempt(2, 'data', 6, 32), attempt(1, 'backend', 9, 23)],
+    };
+    renderAdmin();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Students' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Omar Quiet' }));
+    const latest = (await screen.findByText('41%')).closest('li');
+    const button = { name: /^Open the test again now ?\(data\)$/ };
+    expect(screen.getAllByRole('button', { name: /Open the test again/ })).toHaveLength(1);
+    fireEvent.click(within(latest).getByRole('button', button));
+    expect(await within(latest).findByRole('status')).toHaveTextContent('The test is open again');
+    expect(screen.queryByRole('button', button)).toBeNull();
+    expect(
+      globalThis.fetch.mock.calls.some(([url, init]) => init?.method === 'POST' && String(url).endsWith('/data/reopen'))
+    ).toBe(true);
+  });
+
+  it('opens on the tab a notification leads to, also when the page is open already', async () => {
+    renderAdmin('/admin?tab=submissions');
+    const tab = (name) => screen.getByRole('tab', { name });
+    expect(await screen.findByRole('tab', { name: 'Submissions' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(tab('Students'));
+    expect(tab('Students')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByRole('link', { name: 'news' }));
+    expect(tab('Submissions')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('shows a task that just came without losing the reply being written', async () => {
+    waiting = waiting.slice(1, 2);
+    renderAdmin('/admin?tab=submissions');
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'Nice work, but' } });
+    waiting = [{ ...waiting[0], id: 9, taskId: 't9', user: { name: 'Mona' } }, ...waiting];
+    fireEvent.click(screen.getByRole('link', { name: 'news' }));
+    expect(await screen.findByText(/Mona/)).toBeInTheDocument();
+    expect(screen.getAllByRole('textbox').map((x) => x.value)).toEqual(['', 'Nice work, but']);
   });
 
   it('brings the next tasks after the last one on the page is reviewed', async () => {

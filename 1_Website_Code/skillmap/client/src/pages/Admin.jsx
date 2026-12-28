@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { api, apiDownload } from '../api.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import { textDir } from '../i18n/textDir.js';
-import { failureOf, useAsync, useTracks } from '../hooks.js';
+import { failureOf, useArrival, useAsync, useTracks } from '../hooks.js';
 import EmptyState from '../components/EmptyState.jsx';
 import { ErrorState, FormError, Loading } from '../components/States.jsx';
 import { LevelBadge, Meter, ScrollBox, StatusPill, TrackChip, trackById } from '../components/Bits.jsx';
@@ -292,6 +292,44 @@ function StudentProgress({ student, plan }) {
   );
 }
 
+// Lets the student take this test again before the waiting time is over.
+function ReopenTest({ studentId, result, track, onOpened }) {
+  const { t, pick } = useLang();
+  const [stage, setStage] = useState('idle'); // idle | busy | done
+  const [error, setError] = useState(null);
+
+  const run = async () => {
+    setStage('busy');
+    setError(null);
+    try {
+      await api(`/admin/students/${studentId}/level-tests/${result.track}/reopen`, { method: 'POST' });
+      setStage('done');
+      onOpened();
+    } catch (err) {
+      setError(err);
+      setStage('idle');
+    }
+  };
+
+  if (stage === 'done') {
+    return (
+      <span className="form-success" role="status">
+        {t('admin.reopened')}
+      </span>
+    );
+  }
+  if (!result.retakeAt || new Date(result.retakeAt) <= new Date()) return null;
+  return (
+    <>
+      <button type="button" className="link-button" onClick={run} disabled={stage === 'busy'}>
+        {t('admin.reopenTest')}
+        <span className="sr-only"> ({pick(track?.short)})</span>
+      </button>
+      <FormError error={error} />
+    </>
+  );
+}
+
 function StudentDetails({ id, tracks, onClose }) {
   const { t, pick, formatDate } = useLang();
   const details = useAsync(() => api(`/admin/students/${id}`), [id]);
@@ -301,6 +339,12 @@ function StudentDetails({ id, tracks, onClose }) {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
+
+  const onReopened = (resultId) =>
+    details.setData((d) => ({
+      ...d,
+      levelResults: d.levelResults.map((r) => (r.id === resultId ? { ...r, retakeAt: null } : r)),
+    }));
 
   return (
     <dialog ref={dialogRef} className="dialog" onClose={onClose} aria-labelledby="student-title">
@@ -360,6 +404,15 @@ function StudentDetails({ id, tracks, onClose }) {
                 <TrackChip track={trackById(tracks, r.track)} />
                 <LevelBadge level={r.level} />
                 <span>{t('common.percent', { n: r.percent })}</span>
+                {/* The list is newest first: only the latest attempt of a track can be followed by another. */}
+                {details.data.levelResults.find((x) => x.track === r.track) === r && (
+                  <ReopenTest
+                    studentId={id}
+                    result={r}
+                    track={trackById(tracks, r.track)}
+                    onOpened={() => onReopened(r.id)}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -723,6 +776,7 @@ function ReviewItem({ sub, task, track, onSaved }) {
 
 function Submissions({ tracks }) {
   const { t, pick } = useLang();
+  const { search } = useLocation();
   const [status, setStatus] = useState('pending');
   const [track, setTrack] = useState('');
   const [page, setPage] = useState(1);
@@ -737,6 +791,16 @@ function Submissions({ tracks }) {
     params.set('page', page);
     return api(`/admin/submissions?${params}`);
   }, [status, track, page]);
+
+  // A notification about a new task can come while this list is open. It leads
+  // to the tasks that wait, and a reply being written stays as it is.
+  useArrival(() => {
+    if (!search.includes('tab=submissions')) return;
+    setStatus('pending');
+    setTrack('');
+    setPage(1);
+    subs.refresh();
+  });
 
   // A reviewed item leaves the "pending" list straight away.
   const onSaved = (updated) =>
@@ -860,6 +924,14 @@ function ExportButton() {
 export default function Admin() {
   const { t } = useLang();
   const [tab, setTab] = useState('overview');
+  // A notification leads to a tab (/admin?tab=submissions), also when this page is open already.
+  const { search, key: arrival } = useLocation();
+  const [arrived, setArrived] = useState(null);
+  if (arrived !== arrival) {
+    setArrived(arrival);
+    const asked = new URLSearchParams(search).get('tab');
+    if (TABS.includes(asked)) setTab(asked);
+  }
   // Set when the supervisor follows "show their names" from the overview.
   const [quietOnly, setQuietOnly] = useState(false);
   // Set when the supervisor follows "show the requests" for new passwords.

@@ -52,7 +52,7 @@ import { parseGithubUrl, readGithubCode } from '../../server/src/services/github
 import { HttpError, badRequest, conflict, notFound, unauthorized } from '../../server/src/utils/httpError.js';
 import { VERSION, samplePicture, seedDemo } from './seed.js';
 import { demoAi, demoKey, onAiCall, setDemoKey } from './ai.js';
-import { addOversightRoutes, notify, reviewOf } from './oversight.js';
+import { addOversightRoutes, forgetSubmitted, notify, reviewOf } from './oversight.js';
 import { addCertificateRoutes, awardCertificate, certificateAfterReview, certificatesOf } from './certificates.js';
 
 const VARIANT = [import.meta.env.VITE_DEMO_TRACKS, import.meta.env.VITE_DEMO_GUEST && 'guest']
@@ -153,7 +153,9 @@ function publicUser(u) {
 }
 const withoutAnswers = ({ answers: _a, questions: _q, voided: _v, ...rest }) => rest;
 // A level result as the API sends it, with the date the test opens again.
-const levelOut = (r) => ({ ...withoutAnswers(r), retakeAt: levelRetakeAt(r.createdAt) });
+// Null when a supervisor opened the next attempt: then there is nothing to wait for.
+const retakeAfter = (r) => (r.reopenedAt ? null : levelRetakeAt(r.createdAt));
+const levelOut = (r) => ({ ...withoutAnswers(r), retakeAt: retakeAfter(r) });
 const tokenFor = (u) => `demo.${u.id}.${u.tokenVersion}`;
 
 /** Session token of the built-in visitor, for the no-login demo (VITE_DEMO_GUEST). */
@@ -409,7 +411,7 @@ function assertCanTakeLevelTest(db, user, track) {
   const last = mine(db.levelResults, user.id)
     .filter((r) => r.track === track)
     .sort(byNewest('createdAt'))[0];
-  const retakeAt = levelRetakeAt(last?.createdAt);
+  const retakeAt = last && retakeAfter(last);
   if (retakeAt && retakeAt > new Date()) {
     throw new HttpError(429, 'RETAKE_TOO_SOON', 'You can retake this level test later', { retakeAt });
   }
@@ -517,7 +519,7 @@ route(
     if (!isTrack(params.track)) throw notFound('UNKNOWN_TRACK', 'Unknown track');
     const byTask = Object.fromEntries(mine(db.submissions, user.id).map((s) => [s.taskId, s]));
     const tasks = getTrackContent(params.track).tasks.map((t) => ({ ...t, submission: byTask[t.id] || null }));
-    return { track: getTrack(params.track), tasks };
+    return { track: getTrack(params.track), tasks, ai: !!demoAi() };
   },
   'user'
 );
@@ -570,7 +572,10 @@ route(
       updatedAt: at,
     });
     if (!kept) setCode(db, submission, files ?? [], 'upload');
-    return [201, { submission }];
+    forgetSubmitted(db, submission.id);
+    for (const boss of db.users.filter((u) => u.role === 'admin'))
+      notify(db, { userId: boss.id, actorId: user.id, kind: 'task_submitted', submission: submission.id });
+    return [201, { submission, ai: !!demoAi() }];
   },
   'user'
 );
@@ -1596,8 +1601,30 @@ route(
       updatedAt: at,
     });
     notify(db, { userId: submission.user, actorId: user.id, kind: 'task_review', submission: submission.id });
+    forgetSubmitted(db, submission.id);
     certificateAfterReview(db, submission);
     return { submission: withAuthor(db, submission) };
+  },
+  'admin'
+);
+
+route(
+  'POST',
+  '/admin/students/:id/level-tests/:track/reopen',
+  ({ db, user, params }) => {
+    if (!isTrack(params.track)) throw notFound('UNKNOWN_TRACK', 'Unknown track');
+    const student = db.users.find((u) => u.id === params.id && u.role === 'student');
+    if (!student) throw notFound('UNKNOWN_STUDENT', 'Student not found');
+    const last = mine(db.levelResults, student.id)
+      .filter((r) => r.track === params.track)
+      .sort(byNewest('createdAt'))[0];
+    if (!last) throw notFound('NO_ATTEMPT', 'The student has not taken this test yet');
+    const retakeAt = retakeAfter(last);
+    if (retakeAt && retakeAt > new Date()) {
+      last.reopenedAt = now();
+      notify(db, { userId: student.id, actorId: user.id, kind: 'test_open', track: params.track });
+    }
+    return { open: true };
   },
   'admin'
 );
