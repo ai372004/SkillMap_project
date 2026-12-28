@@ -14,7 +14,10 @@ services:
     rootDir: 1_Website_Code/skillmap
     buildCommand: npm run build
     startCommand: npm start
-    healthCheckPath: /api/health
+    # Render opens this address every few seconds. The home page doesn't touch the
+    # database, so a free Neon database can sleep when nobody uses the site
+    # (/api/health asks the database and would keep it awake all month).
+    healthCheckPath: /
     envVars:
       - key: NODE_ENV
         value: production
