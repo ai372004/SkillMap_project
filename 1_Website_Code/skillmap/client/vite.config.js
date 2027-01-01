@@ -29,10 +29,11 @@ function preloadFonts() {
 
 // The picture that WhatsApp, Facebook and others show with a link to any page
 // of the site. They ask for its full address, which the online build knows from
-// CLIENT_URL (or from Render itself). There is no og:url: this one file serves
+// CLIENT_URL (or from Vercel or Render itself). There is no og:url: this one file serves
 // every page, and with it a shared post would lead to the home page instead.
 export function shareTags(env = process.env) {
-  const site = [...(env.CLIENT_URL || '').split(','), env.RENDER_EXTERNAL_URL || '']
+  const onVercel = env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '';
+  const site = [...(env.CLIENT_URL || '').split(','), onVercel, env.RENDER_EXTERNAL_URL || '']
     .map((url) => url.trim().replace(/\/+$/, ''))
     .find((url) => url.startsWith('https://'));
   const tag = (property, content) => ({ tag: 'meta', attrs: { property, content }, injectTo: 'head' });

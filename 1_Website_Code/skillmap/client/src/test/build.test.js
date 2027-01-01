@@ -18,6 +18,7 @@ it('gives a shared link its picture by the full address of the site', () => {
   expect(online['og:image']).toBe('https://skillmap.example.com/share.jpg');
   expect(online).not.toHaveProperty('og:url'); // a shared post must not lead to the home page
   expect(read({ RENDER_EXTERNAL_URL: 'https://a.onrender.com' })['og:image']).toBe('https://a.onrender.com/share.jpg');
+  expect(read({ VERCEL_PROJECT_PRODUCTION_URL: 'a.vercel.app' })['og:image']).toBe('https://a.vercel.app/share.jpg');
   expect(read({})['og:image']).toBe('/share.jpg');
   expect(existsSync(new URL('../../public/share.jpg', import.meta.url))).toBe(true);
 });
